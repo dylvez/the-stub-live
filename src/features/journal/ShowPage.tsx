@@ -18,7 +18,7 @@ import { VideoList } from './components/VideoList';
 import { stubShowDate } from './lib/dates';
 import { festivalOf } from './lib/festival';
 import { cityLine, formatShowDate, plural, whereLine } from './lib/format';
-import { leadPhoto, photoAlt } from './lib/photos';
+import { leadPhoto, photoAlt, photosMissingAlt } from './lib/photos';
 import { ordinal, relationsFor } from './lib/relations';
 import { songCount } from './lib/setlist';
 import { useMyStubs } from './useMyStubs';
@@ -158,6 +158,7 @@ export function ShowPage(): React.JSX.Element {
   const links = isOwner ? stub.links ?? [] : [];
   const companions = stub.companions ?? [];
   const hero = leadPhoto({ photos });
+  const undescribed = photosMissingAlt(photos).length;
   const city = cityLine(stub);
   const hasDay = !!stubShowDate(stub);
   const pageLink = window.location.href;
@@ -194,7 +195,8 @@ export function ShowPage(): React.JSX.Element {
   }
 
   const facts: { term: string; value: React.ReactNode }[] = [];
-  if (companions.length > 0) facts.push({ term: 'Who came', value: companions.join(', ') });
+  // Other people's names are the owner's to see. A visitor to a public show is not shown them.
+  if (isOwner && companions.length > 0) facts.push({ term: 'Who came', value: companions.join(', ') });
   if (stub.genre) facts.push({ term: 'Genre', value: stub.genre });
   if (relations?.timesSeen) {
     facts.push({ term: 'Times seen', value: `Your ${ordinal(relations.timesSeen.nth)} time seeing ${relations.timesSeen.artist}, of ${relations.timesSeen.total}` });
@@ -342,6 +344,13 @@ export function ShowPage(): React.JSX.Element {
       {photos.length > 0 && (
         <Disclosure title="Photos" detail={plural(photos.length, 'photo')}>
           <PhotoGallery photos={photos} stub={stub} />
+          {isOwner && undescribed > 0 && (
+            <p className="mt-3 text-sm text-stub-text">
+              {undescribed === 1 ? '1 photo has' : `${undescribed} photos have`} no description yet. People using a screen reader
+              hear only “photo”, and the show cannot be made public until each has one.{' '}
+              <Link to={editLink} className={`inline-flex min-h-6 items-center ${textLink}`}>Add descriptions</Link>
+            </p>
+          )}
         </Disclosure>
       )}
 

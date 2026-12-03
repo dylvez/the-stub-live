@@ -985,6 +985,130 @@ Not deployed: Cloud Functions. `appleDeveloperToken` and `appleMatch` need the M
 set as a secret first, so the Playlists page says Apple Music is not set up. The other
 functions are as they were in April.
 
+## Phase 7 as built (2026-12-03)
+
+Built and checked on the emulators, then run on the live project the same day (see "The live
+upload" below). The app changes are not deployed yet.
+
+**The upload** is its own script, `scripts/import-showbook-photos.ts` (`npm run import:photos`),
+with the parts that decide things in `scripts/lib/photos.ts` (tested):
+
+- A dry run by default. `--write` uploads. `--only <showId,…>` does a few shows first.
+- It takes only the owner's own photos (`source: "amazon-photos"`), each with its thumbnail,
+  description, taken time and featured mark, in the order taken. Pictures from reviews and the
+  web, and every poster, are never read.
+- Before contacting anything it reads every file's header. A file that is not a JPEG, is over
+  10 MB, or says where it was taken stops the run. All 2,562 of Dylan's files (1,281 photos and
+  their thumbnails) pass: none carries camera or location data, and the largest side is 1600px.
+- Files go to `users/{uid}/stubs/{stubId}/{id}.jpg` and `{id}-t.jpg`, which the storage rules
+  keep to the owner. They are marked for the browser's own cache only, not shared caches.
+- A stub that already has photos is never touched. The stub is checked again at the moment of
+  writing, and if it gained photos meanwhile the files just uploaded for it are deleted.
+- Running it again does only what is left. A hand-made stub linked to its Showbook show gets
+  that show's photos.
+- `--remove` is the undo: it takes the imported photos off the stubs and deletes their files,
+  and leaves photos added in the app alone. A dry run unless `--write` is given.
+- `--set-cors <addresses>` lets pages at those addresses draw the photos on a canvas, which
+  Wrapped's cover and photo wall need. Today the live bucket allows none, so Wrapped would
+  skip the photos until this is set.
+
+**In the app:**
+
+- The limit is 60 photos a stub, up from 10 (the rules already said 60).
+- Photos added in the app now get a thumbnail (480px) and their size recorded, like imported
+  ones, so grids and cards load small files. The picture is redrawn before upload, which drops
+  whatever the camera wrote into it, including where it was taken.
+- Editing a show: one photo can be chosen for the card ("Show on the card"), or the first is
+  used. Removing a photo now deletes its thumbnail file too; before, the thumbnail was left
+  behind in storage.
+- A show page tells its owner how many photos have no description, with a link to add them.
+- The photo viewer's Previous and Next stay focusable at the first and last photo (the known
+  limit noted in Phase 5).
+
+**What to know about privacy** (for D3):
+
+- The storage rules keep the files to their owner; a public stub opens its own photos to
+  others, and nothing else does. Rules tests cover a second user and a signed-out visitor.
+- Each file also has a long, unguessable link of its own, which is how the app shows it. The
+  links are stored only inside the stub, so they are as private as the stub. Anyone who is
+  given such a link can open that one picture without signing in.
+- The script adds photos only to private stubs, so only Dylan can see them or their links.
+  (This line first said "every imported stub is private". That was wrong for the 5 hand-made
+  stubs; see below.)
+- The files are held by Google (Firebase Storage) in Dylan's own project: about 0.37 GB.
+
+Checked on the emulators with all 1,281 photos:
+
+- Dry run, a three-show upload, then the rest: 125 stubs, 1,281 photos. A second run found
+  nothing to do.
+- A show page with 15 photos and one with 36: the grid loads thumbnails (480px at most), the
+  viewer loads the full picture, every photo has its description, and focus stays put at both
+  ends of the viewer and returns to the grid on closing.
+- Editing: chose a card photo, removed a photo, added a new one, saved. The stub held 15
+  photos with the right one marked; the removed photo's two files were gone; the new one had a
+  thumbnail and its size. No file was left unlisted and no listed file was missing.
+- `--remove` on that show took off the 14 imported photos, deleted 28 files and kept the one
+  added in the app. Uploading again then left that stub alone, as a stub with its own photos.
+- Wrapped for 2026 now makes its Photos slide, and its description matches Showbook's word
+  for word ("I took 301 photos at shows in 2026. A wall of 9 of them from the stage.").
+- axe: no violations in all three themes on the Shows grid with photos, a 36-photo show page,
+  the viewer, and the edit screen. No control under 24px on the edit screen.
+
+The pictures themselves were not looked at during testing: checks read counts, sizes, file
+names and whether each picture loaded.
+
+Not checked: the upload against the real project (it has not been run), how the Shows grid
+feels on a slow phone with 125 thumbnails, a real screen reader, and forced colors on the
+photo screens (they use the same borders and native controls checked before the deploy).
+
+### The live upload (2026-12-03), and a mistake found during it
+
+With Dylan's "Yes, upload them", the photos went to the live project: **1,238 photos on 120
+private stubs**, 2,476 files, 359 MB. Checked afterwards: every photo has its description and
+thumbnail; no file is unlisted and no listed file is missing; a file answers 403 without its
+own link, and 403 at the bucket's plain address; a second dry run finds nothing to do.
+
+**The mistake.** This document said every imported stub is private. That is true of the 124
+stubs the import created. It is not true of the 5 stubs Dylan had made by hand, which the
+import only linked to their Showbook shows: all 5 are **public**. Two things followed.
+
+1. The first two-show trial put 15 photos on one of them (Cory Wong, 2023-02-21). The check
+   run straight after showed a stub with photos that was not private. The photos were taken
+   off and their 30 files deleted about two minutes after they went up.
+2. Phase 1's `--fill-hand-made` had copied "who came" from Showbook onto three of the public
+   stubs (5 names in all), and the show page showed "Who came" to any signed-in visitor.
+
+Who could have seen either: the app has one account, Dylan's, and a public stub can only be
+read by someone signed in. So nobody else was in a position to see them.
+
+What was changed so it cannot happen again:
+
+- The photo script never adds photos to a stub that is not private, and checks again at the
+  moment of writing. It lists such stubs as "Not private" with the number of photos held back.
+- `--fill-hand-made` no longer copies who came, private notes or links onto a stub that is
+  not private. Tests cover public, friends and unmarked stubs.
+- The show page shows "Who came" to the owner only.
+
+Still open, each needing Dylan's word:
+
+- The names on the three public stubs stay. Asked whether to put `companions` back to how it
+  was before the fill, Dylan said to leave them (2026-12-03). Once the app update is deployed,
+  the show page shows "Who came" to him only; the names remain in those public stub documents.
+- **43 photos are held back** from the 5 public stubs. He can make those stubs private and
+  run the script again, or add photos to them himself in the app.
+- The app changes were deployed the same day with Dylan's "Yes, deploy it" (hosting only):
+  the 60-photo limit, thumbnails for new uploads, the card-photo choice, the thumbnail
+  clean-up on removal, and the "Who came" change above. The live site serves that build.
+- The canvas setting was set the same day with Dylan's "Yes, set it": the bucket lets
+  `https://the-stub-live.web.app` and `https://the-stub-live.firebaseapp.com` read files for
+  drawing (GET only). Checked: a request from either address is allowed, one from another
+  site gets no such permission, and a file still answers 403 without its own link. Wrapped on
+  the live site, signed in, is Dylan's to try.
+
+Also learned: the storage service now and then answers "internal error, try again". The first
+full run stopped on one after 25 stubs. The script now retries, and the second run finished
+the remaining 94.
+
 ## Files
 
 | File | Change |

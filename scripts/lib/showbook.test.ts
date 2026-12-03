@@ -401,9 +401,19 @@ describe('planFill', () => {
     narrative: { body: 'My own words.' },
     photos: [{ url: 'https://example.test/p.jpg' }],
     companions: [],
-    visibility: 'public',
+    visibility: 'private',
     status: 'attended',
   };
+
+  it('keeps who came, private notes and links off a stub other people can see', () => {
+    for (const visibility of ['public', 'friends', undefined]) {
+      const plan = planFill({ ...handMade, visibility }, mapped, now);
+      expect(plan.filled, String(visibility)).toEqual(['genre', 'city', 'state', 'country', 'geo', 'sortIndex', 'setlist', 'videos']);
+      expect(plan.patch).not.toHaveProperty('companions');
+      expect(plan.patch).not.toHaveProperty('privateNotes');
+      expect(plan.patch).not.toHaveProperty('links');
+    }
+  });
 
   it('adds what the stub lacks, the show date and the link back', () => {
     const plan = planFill(handMade, mapped, now);

@@ -14,7 +14,8 @@
     "dev:emu": "VITE_USE_EMULATORS=1 vite --port 5199 --strictPort",
     "emulators": "sh scripts/with-java.sh firebase emulators:start --only auth,firestore,storage,functions --project demo-stub-live",
     "fake:apple": "node scripts/fake-apple-music.ts",
-    "import:showbook": "node scripts/import-showbook.ts"
+    "import:showbook": "node scripts/import-showbook.ts",
+    "import:photos": "node scripts/import-showbook-photos.ts"
   },
   "dependencies": {
     "@react-google-maps/api": "^2.20.8",

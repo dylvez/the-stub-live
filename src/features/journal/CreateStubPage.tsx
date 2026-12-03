@@ -24,7 +24,7 @@ import type { SetlistSong } from '@/types';
 import { GENRE_LIST } from '@/utils/constants';
 import { toIsoDay } from './lib/dates';
 import { formatLinks, parseLinks } from './lib/links';
-import { photosMissingAlt } from './lib/photos';
+import { featurePhoto, photosMissingAlt } from './lib/photos';
 import { flatSongs, setsFromFlat } from './lib/setlist';
 
 type Step = 'identify' | 'capture' | 'going' | 'setlist' | 'story' | 'publish';
@@ -1005,13 +1005,25 @@ export function CreateStubPage(): React.JSX.Element {
                 </p>
 
                 {/* Existing photos (edit mode) */}
+                {existingPhotos.length > 1 && (
+                  <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-stub-text">
+                    <input
+                      type="radio"
+                      name="card-photo"
+                      checked={!existingPhotos.some((p) => p.featured)}
+                      onChange={() => setExistingPhotos((prev) => featurePhoto(prev, null))}
+                      className="h-5 w-5 shrink-0 accent-[var(--color-stub-amber)]"
+                    />
+                    Show the first photo on the card
+                  </label>
+                )}
                 {existingPhotos.length > 0 && (
                   <ul className="space-y-3 mb-3">
                     {existingPhotos.map((photo, i) => {
                       const key = photo.storageRef ?? photo.url;
                       return (
                         <li key={key} className="flex gap-3 items-start">
-                          <img src={photo.thumbUrl ?? photo.url} alt="" className="w-20 h-20 rounded-lg object-cover bg-stub-border flex-shrink-0" />
+                          <img src={photo.thumbUrl ?? photo.url} alt="" loading="lazy" decoding="async" className="w-20 h-20 rounded-lg object-cover bg-stub-border flex-shrink-0" />
                           <div className="flex-1 min-w-0">
                             <label htmlFor={`existing-alt-${i}`} className="block text-xs text-stub-muted mb-1">Description of saved photo {i + 1}</label>
                             <input
@@ -1025,14 +1037,27 @@ export function CreateStubPage(): React.JSX.Element {
                             <button
                               type="button"
                               onClick={() => {
-                                const { storageRef } = photo;
-                                if (storageRef) setPhotosToDelete((prev) => [...prev, storageRef]);
+                                // The thumbnail is a file of its own and goes too.
+                                const files = [photo.storageRef, photo.thumbRef].filter((f): f is string => !!f);
+                                if (files.length > 0) setPhotosToDelete((prev) => [...prev, ...files]);
                                 setExistingPhotos((prev) => prev.filter((p) => p !== photo));
                               }}
                               className="mt-1 inline-flex min-h-9 items-center text-sm text-stub-coral underline underline-offset-4"
                             >
                               Remove<span className="sr-only"> saved photo {i + 1}</span>
                             </button>
+                            {existingPhotos.length > 1 && (
+                              <label className="ml-4 inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm text-stub-text">
+                                <input
+                                  type="radio"
+                                  name="card-photo"
+                                  checked={!!photo.featured}
+                                  onChange={() => setExistingPhotos((prev) => featurePhoto(prev, photo.url))}
+                                  className="h-5 w-5 shrink-0 accent-[var(--color-stub-amber)]"
+                                />
+                                Show on the card<span className="sr-only">: saved photo {i + 1}</span>
+                              </label>
+                            )}
                           </div>
                         </li>
                       );

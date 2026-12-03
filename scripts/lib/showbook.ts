@@ -354,6 +354,8 @@ const FILLABLE = [
   'links', 'privateNotes',
 ] as const;
 
+const PERSONAL: ReadonlySet<string> = new Set(['companions', 'links', 'privateNotes']);
+
 const isEmpty = (value: unknown): boolean =>
   value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
 
@@ -396,8 +398,11 @@ export function planFill(existing: Record<string, unknown>, mapped: ImportedStub
   const filled: string[] = [];
   const kept: string[] = [];
 
+  const isPrivate = existing.visibility === 'private';
   for (const field of FILLABLE) {
     if (isEmpty(source[field])) continue;
+    // Who came, private notes and links are personal. They never go onto a stub other people can see.
+    if (!isPrivate && PERSONAL.has(field)) continue;
     if (isEmpty(existing[field])) {
       patch[field] = source[field];
       filled.push(field);

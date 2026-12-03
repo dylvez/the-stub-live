@@ -7,7 +7,7 @@ interface PhotoGalleryProps {
   stub: Pick<StubRecord, 'artistName' | 'venueName'>;
 }
 
-const roundButton = 'inline-flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#8f879c] text-xl text-[#f1eef6] hover:bg-[#2a2337] disabled:border-[#4a4356] disabled:text-[#6f677c]';
+const roundButton = 'inline-flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#8f879c] text-xl text-[#f1eef6] hover:bg-[#2a2337] aria-disabled:cursor-not-allowed aria-disabled:border-[#4a4356] aria-disabled:text-[#8f879c] aria-disabled:hover:bg-transparent';
 
 /**
  * Photos as a grid of buttons. Pressing one opens it large in a native dialog, which keeps
@@ -73,11 +73,11 @@ export function PhotoGallery({ photos, stub }: PhotoGalleryProps): React.JSX.Ele
               </button>
             </div>
             <div className="flex min-h-0 items-center gap-2 px-2">
-              <button type="button" onClick={() => go(-1)} disabled={index === 0} className={`${roundButton} shrink-0`} aria-label="Previous photo">
+              <button type="button" onClick={() => go(-1)} aria-disabled={index === 0} className={`${roundButton} shrink-0`} aria-label="Previous photo">
                 <span aria-hidden="true">←</span>
               </button>
               <img src={current.url} alt={photoAlt(current, stub)} className="h-full min-h-0 w-full min-w-0 flex-1 object-contain" />
-              <button type="button" onClick={() => go(1)} disabled={index === count - 1} className={`${roundButton} shrink-0`} aria-label="Next photo">
+              <button type="button" onClick={() => go(1)} aria-disabled={index === count - 1} className={`${roundButton} shrink-0`} aria-label="Next photo">
                 <span aria-hidden="true">→</span>
               </button>
             </div>
