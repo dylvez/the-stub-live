@@ -3,15 +3,14 @@ import { Link, useLocation } from 'react-router-dom';
 const navItems = [
   { to: '/', label: 'Home', emoji: '🏠' },
   { to: '/search', label: 'Search', emoji: '🔍' },
-  { to: '/create', label: 'Stub It', emoji: '🎫' },
   { to: '/stubs', label: 'Showbook', emoji: '🎟️' },
   { to: '/ask', label: 'The Roadie', emoji: '✨' },
 ];
 
-/** Which nav item a page belongs to. The Make pages are part of Showbook. */
+/** Which nav item a page belongs to. Make and adding a show are part of Showbook. */
 function isCurrent(to: string, pathname: string): boolean {
   if (to === '/') return pathname === '/';
-  if (to === '/stubs') return pathname.startsWith('/stubs') || pathname.startsWith('/make');
+  if (to === '/stubs') return ['/stubs', '/make', '/create'].some((start) => pathname.startsWith(start));
   return pathname.startsWith(to);
 }
 

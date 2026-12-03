@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { StubRecord } from '@/types';
 import type { Festival } from '../lib/festival';
 import { cityLine, formatShowDate, hashOf } from '../lib/format';
-import { leadPhoto } from '../lib/photos';
+import { leadArt } from '../lib/photos';
 
 interface ShowArtProps {
   stub: StubRecord;
@@ -15,19 +15,19 @@ interface ShowArtProps {
 }
 
 /**
- * A stub's picture: its lead photo, or a typographic card made from the artist, venue and
- * date when there is no photo. The typographic layout is picked from the stub's id, so a show
- * always looks the same.
+ * A stub's picture: a photo the owner chose, else the show's poster, else their first photo,
+ * else a typographic card made from the artist, venue and date. The typographic layout is
+ * picked from the stub's id, so a show always looks the same.
  */
 export function ShowArt({ stub, festival, big = false, alt = '' }: ShowArtProps): React.JSX.Element {
-  const photo = leadPhoto(stub);
+  const art = leadArt(stub);
   const longestWord = stub.artistName.split(/\s+/).reduce((n, word) => Math.max(n, word.length), 4);
   const style = { '--len': Math.min(longestWord, 14) } as CSSProperties;
 
   return (
     <div className="sb-art">
-      {photo ? (
-        <img src={photo.thumbUrl ?? photo.url} alt={alt} loading="lazy" decoding="async" />
+      {art ? (
+        <img src={art.src} alt={alt} loading="lazy" decoding="async" className={art.fit === 'contain' ? 'sb-fit' : undefined} />
       ) : (
         <div className={`sb-tp v${hashOf(stub.id) % 4}${big ? ' big' : ''}${festival ? ' stamped' : ''}`} style={style} aria-hidden={alt ? undefined : true}>
           <span className="sb-tp-shape" />

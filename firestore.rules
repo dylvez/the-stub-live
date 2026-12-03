@@ -72,7 +72,9 @@ service cloud.firestore {
         let photos = request.resource.data.get('photos', []);
         let links = request.resource.data.get('links', []);
         let notes = request.resource.data.get('privateNotes', '');
+        let coverage = request.resource.data.get('coveragePhotos', []);
         return photos is list && photos.size() <= 60
+          && coverage is list && coverage.size() <= 40
           && links is list && links.size() <= 20
           && notes is string && notes.size() <= 5000;
       }

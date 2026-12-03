@@ -18,7 +18,7 @@ import { VideoList } from './components/VideoList';
 import { stubShowDate } from './lib/dates';
 import { festivalOf } from './lib/festival';
 import { cityLine, formatShowDate, plural, whereLine } from './lib/format';
-import { leadPhoto, photoAlt, photosMissingAlt } from './lib/photos';
+import { leadArt, leadPhoto, photoAlt, photosMissingAlt, posterKind, safeLink } from './lib/photos';
 import { ordinal, relationsFor } from './lib/relations';
 import { songCount } from './lib/setlist';
 import { useMyStubs } from './useMyStubs';
@@ -158,6 +158,10 @@ export function ShowPage(): React.JSX.Element {
   const links = isOwner ? stub.links ?? [] : [];
   const companions = stub.companions ?? [];
   const hero = leadPhoto({ photos });
+  // Somebody else's pictures of the show: its poster, and photos from reviews. Shown with credit.
+  const poster = stub.poster?.url ? stub.poster : null;
+  const coverage = stub.coveragePhotos ?? [];
+  const art = leadArt({ photos, poster: poster ?? undefined });
   const undescribed = photosMissingAlt(photos).length;
   const city = cityLine(stub);
   const hasDay = !!stubShowDate(stub);
@@ -185,7 +189,8 @@ export function ShowPage(): React.JSX.Element {
     setDeleteError('');
     try {
       // Stored photos go too, so nothing of this show is left behind.
-      await Promise.all((stub.photos ?? []).flatMap((p) => [p.storageRef, p.thumbRef]).filter((ref): ref is string => !!ref).map(deleteStubPhoto));
+      const stored = [...(stub.photos ?? []), ...(stub.coveragePhotos ?? []), ...(stub.poster ? [stub.poster] : [])];
+      await Promise.all(stored.flatMap((p) => [p.storageRef, p.thumbRef]).filter((ref): ref is string => !!ref).map(deleteStubPhoto));
       await deleteDoc(doc(db, 'stubs', stub.id));
       navigate('/stubs', { replace: true });
     } catch {
@@ -234,7 +239,20 @@ export function ShowPage(): React.JSX.Element {
 
       <header className="grid grid-cols-1 gap-5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
         <div className="mx-auto w-full max-w-60 sm:mx-0">
-          <ShowArt stub={{ ...stub, photos }} festival={festival} big alt={hero ? photoAlt(hero, stub) : ''} />
+          <figure>
+            <ShowArt stub={{ ...stub, photos }} festival={festival} big alt={art?.from === 'poster' ? art.alt || `${posterKind(poster ?? {})} for ${stub.artistName}` : hero ? photoAlt(hero, stub) : ''} />
+            {poster && art?.from === 'poster' && (
+              <figcaption className="mt-2 break-words text-xs text-stub-muted">
+                {posterKind(poster)}
+                {safeLink(poster.sourceUrl) && (
+                  <> · <a href={safeLink(poster.sourceUrl)!} target="_blank" rel="noreferrer" className={`inline-flex min-h-6 items-center ${textLink}`}>
+                    {poster.sourceName?.trim() || 'Source'}<span className="sr-only"> (opens in a new tab)</span>
+                  </a></>
+                )}
+                {poster.note?.trim() && ` · ${poster.note.trim()}`}
+              </figcaption>
+            )}
+          </figure>
         </div>
         <div className="min-w-0">
           {festival && <p className="font-mono text-sm uppercase tracking-wider text-stub-amber">{festival.name} {festival.year}</p>}
@@ -351,6 +369,13 @@ export function ShowPage(): React.JSX.Element {
               <Link to={editLink} className={`inline-flex min-h-6 items-center ${textLink}`}>Add descriptions</Link>
             </p>
           )}
+        </Disclosure>
+      )}
+
+      {coverage.length > 0 && (
+        <Disclosure title="From reviews" detail={plural(coverage.length, 'photo')}>
+          <p className="mb-3 text-sm text-stub-muted">Pictures other people took of this show. Each is credited, with a link to where it was found.</p>
+          <PhotoGallery photos={coverage} stub={stub} />
         </Disclosure>
       )}
 

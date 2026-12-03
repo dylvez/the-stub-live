@@ -15,7 +15,8 @@
     "emulators": "sh scripts/with-java.sh firebase emulators:start --only auth,firestore,storage,functions --project demo-stub-live",
     "fake:apple": "node scripts/fake-apple-music.ts",
     "import:showbook": "node scripts/import-showbook.ts",
-    "import:photos": "node scripts/import-showbook-photos.ts"
+    "import:photos": "node scripts/import-showbook-photos.ts",
+    "import:posters": "node scripts/import-showbook-posters.ts"
   },
   "dependencies": {
     "@react-google-maps/api": "^2.20.8",

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StubPhoto, StubRecord } from '@/types';
-import { photoAlt } from '../lib/photos';
+import { creditLine, photoAlt, safeLink } from '../lib/photos';
 
 interface PhotoGalleryProps {
   photos: StubPhoto[];
@@ -50,6 +50,7 @@ export function PhotoGallery({ photos, stub }: PhotoGalleryProps): React.JSX.Ele
                 className="h-full w-full object-cover"
               />
             </button>
+            {creditLine(photo) && <p className="mt-1 break-words text-xs text-stub-muted">{creditLine(photo)}</p>}
           </li>
         ))}
       </ul>
@@ -83,7 +84,17 @@ export function PhotoGallery({ photos, stub }: PhotoGalleryProps): React.JSX.Ele
             </div>
             <div className="p-3 text-center">
               {current.caption && <p className="text-base">{current.caption}</p>}
-              {current.takenAt && <p className="font-mono text-sm text-[#b2a9c2]">Taken {current.takenAt.replace('T', ' at ')}</p>}
+              {current.takenAt && !creditLine(current) && <p className="font-mono text-sm text-[#b2a9c2]">Taken {current.takenAt.replace('T', ' at ')}</p>}
+              {creditLine(current) && (
+                <p className="text-sm text-[#b2a9c2]">
+                  {creditLine(current)}
+                  {safeLink(current.sourceUrl) && (
+                    <> · <a href={safeLink(current.sourceUrl)!} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center text-[#f1eef6] underline underline-offset-4">
+                      {current.sourceName?.trim() || 'Source'}<span className="sr-only"> (opens in a new tab)</span>
+                    </a></>
+                  )}
+                </p>
+              )}
             </div>
           </div>
         )}

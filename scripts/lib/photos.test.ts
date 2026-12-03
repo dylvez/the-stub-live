@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_STUB_PHOTOS, canReceivePhotos, downloadUrl, importedPhotosOn, isPrivateStub, jpegInfo, ownPhotos, toStubPhoto } from './photos.ts';
+import {
+  MAX_COVERAGE_PHOTOS, MAX_STUB_PHOTOS, canReceivePhotos, coveragePhotos, downloadUrl, importedPhotosOn, isPrivateStub, jpegInfo, ownPhotos, posterOf,
+  toStubPhoto, toStubPoster,
+} from './photos.ts';
 
 const own = (id: string, takenAt: string, extra: Record<string, unknown> = {}) => ({
   type: 'image', source: 'amazon-photos', nodeId: id, src: `media/show/${id}.jpg`, thumb: `media/show/${id}-t.jpg`, takenAt, alt: `Photo ${id}`, ...extra,
@@ -138,5 +141,63 @@ describe('what is stored', () => {
     expect(importedPhotosOn(stub, 'users/u1/stubs/s1', planned).map((p) => p.url)).toEqual(['1']);
     expect(importedPhotosOn(stub, 'users/u2/stubs/s1', planned)).toEqual([]);
     expect(importedPhotosOn({}, 'users/u1/stubs/s1', planned)).toEqual([]);
+  });
+});
+
+describe('pictures other people took', () => {
+  const web = (id: string, extra: Record<string, unknown> = {}) => ({
+    type: 'image', source: 'web', nodeId: id, src: `media/show/${id}.jpg`, thumb: `media/show/${id}-t.jpg`, takenAt: '', alt: `Review photo ${id}`,
+    credit: 'Jane Roe', sourceUrl: 'https://example.test/review', sourceName: 'Example Review', ...extra,
+  });
+
+  it('takes pictures from reviews with their credit and source, and none of the owner\'s', () => {
+    const found = coveragePhotos([own('mine', '2023-02-21T20:00'), web('r1'), { type: 'video', provider: 'youtube', videoId: 'x' }]);
+    expect(found).toEqual([{
+      src: 'media/show/r1.jpg', thumb: 'media/show/r1-t.jpg', fileName: 'c-r1.jpg', thumbName: 'c-r1-t.jpg', alt: 'Review photo r1', takenAt: '', featured: false,
+      credit: 'Jane Roe', sourceUrl: 'https://example.test/review', sourceName: 'Example Review',
+    }]);
+  });
+
+  it('keeps only a real web address as the source link', () => {
+    expect(coveragePhotos([web('r1', { sourceUrl: 'javascript:alert(1)' })])[0]).not.toHaveProperty('sourceUrl');
+    expect(coveragePhotos([web('r1', { sourceUrl: null, credit: '' })])[0]).toMatchObject({ sourceName: 'Example Review' });
+  });
+
+  it('never mixes with the owner\'s photos, whose list stays the owner\'s alone', () => {
+    const media = [own('mine', '2023-02-21T20:00'), web('r1')];
+    expect(ownPhotos(media).map((p) => p.fileName)).toEqual(['mine.jpg']);
+    expect(coveragePhotos(media).map((p) => p.fileName)).toEqual(['c-r1.jpg']);
+  });
+
+  it('stops at the limit', () => {
+    expect(coveragePhotos(Array.from({ length: 50 }, (_, i) => web(`r${i}`)))).toHaveLength(MAX_COVERAGE_PHOTOS);
+  });
+
+  it('carries the credit onto the stub', () => {
+    const [planned] = coveragePhotos([web('r1')]);
+    expect(toStubPhoto({ planned, path: 'p/c-r1.jpg', url: 'https://x/r1', thumbPath: 'p/c-r1-t.jpg', thumbUrl: 'https://x/r1-t', width: 1200, height: 800 })).toEqual({
+      url: 'https://x/r1', storageRef: 'p/c-r1.jpg', thumbUrl: 'https://x/r1-t', thumbRef: 'p/c-r1-t.jpg', alt: 'Review photo r1', width: 1200, height: 800,
+      credit: 'Jane Roe', sourceUrl: 'https://example.test/review', sourceName: 'Example Review',
+    });
+  });
+});
+
+describe('posters', () => {
+  const poster = { src: 'media/show/poster.jpg', thumb: 'media/show/poster-t.jpg', w: 1800, h: 491, kind: 'event art', sourceUrl: 'https://example.test/art', sourceName: 'Example', note: 'Festival banner', alt: 'Festival banner art', private: true };
+
+  it('reads a poster with what it is and where it came from', () => {
+    expect(posterOf(poster)).toEqual({ src: 'media/show/poster.jpg', thumb: 'media/show/poster-t.jpg', alt: 'Festival banner art', kind: 'event art', sourceUrl: 'https://example.test/art', sourceName: 'Example', note: 'Festival banner' });
+    expect(posterOf(null)).toBeNull();
+    expect(posterOf({ src: '' })).toBeNull();
+    expect(posterOf({ src: 'media/show/poster.png' })).toBeNull();
+  });
+
+  it('writes the stub\'s poster, leaving out what it lacks', () => {
+    const stored = { path: 'p/poster.jpg', url: 'https://x/p', thumbPath: 'p/poster-t.jpg', thumbUrl: 'https://x/p-t', width: 1800, height: 491 };
+    expect(toStubPoster(posterOf(poster)!, stored)).toEqual({
+      url: 'https://x/p', storageRef: 'p/poster.jpg', thumbUrl: 'https://x/p-t', thumbRef: 'p/poster-t.jpg', alt: 'Festival banner art', width: 1800, height: 491,
+      kind: 'event art', sourceUrl: 'https://example.test/art', sourceName: 'Example', note: 'Festival banner',
+    });
+    expect(toStubPoster(posterOf({ src: 'media/show/poster.jpg' })!, { ...stored, thumbPath: null, thumbUrl: null })).toEqual({ url: 'https://x/p', storageRef: 'p/poster.jpg', width: 1800, height: 491 });
   });
 });

@@ -96,6 +96,12 @@ describe('stubs: updating and deleting', () => {
 });
 
 describe('stubs: size limits', () => {
+  it('allows 40 pictures from reviews and refuses 41', async () => {
+    await assertSucceeds(setDoc(doc(alice, 'stubs/press'), stub(ALICE, { coveragePhotos: photos(40), poster: { url: 'https://example.test/poster.jpg', kind: 'tour poster' } })));
+    await assertFails(setDoc(doc(alice, 'stubs/press-over'), stub(ALICE, { coveragePhotos: photos(41) })));
+    await assertFails(updateDoc(doc(alice, 'stubs/press'), { coveragePhotos: 'not a list' }));
+  });
+
   it('allows 60 photos and refuses 61', async () => {
     await assertSucceeds(setDoc(doc(alice, 'stubs/ok'), stub(ALICE, { photos: photos(60) })));
     await assertFails(setDoc(doc(alice, 'stubs/over'), stub(ALICE, { photos: photos(61) })));

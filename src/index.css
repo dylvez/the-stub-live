@@ -325,6 +325,8 @@ textarea {
 }
 a:hover > .sb-art, a:focus-visible > .sb-art { transform: translateY(-3px) rotate(-.4deg); }
 .sb-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A wide banner or logo is shown whole, not cropped to the frame. */
+.sb-art img.sb-fit { object-fit: contain; }
 
 /* Typographic card: stands in when a show has no photo. Four ink layouts, picked from the
    show's id so a show always gets the same one. */

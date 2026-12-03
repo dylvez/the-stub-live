@@ -1109,6 +1109,74 @@ Also learned: the storage service now and then answers "internal error, try agai
 full run stopped on one after 25 stubs. The script now retries, and the second run finished
 the remaining 94.
 
+## Posters and review pictures (2026-12-03)
+
+This reverses a non-goal. The plan left posters and review photos in local Showbook as "other
+people's artwork", and Showbook's own code marks every poster `private`: "fine in a personal
+catalog, never published". On 2026-12-03 Dylan said there is nothing wrong with having them,
+and chose to bring them in **and let them show on public stubs too**, each with its credit and
+a link to where it was found. Built and checked on the emulators, then **uploaded to the
+live project the same day with his "Yes, upload them"**: 128 posters and 121 review pictures.
+Checked afterwards: every review picture has its credit, no file is unlisted and none is
+missing, a second dry run finds nothing to do, and his own 1,238 photos are untouched and
+still only on private stubs. Posters are on all 5 public stubs, as chosen. The site and the
+Firestore rules were deployed the same day with his "Yes, deploy them"; the live site serves
+that build. Signed-in use is Dylan's to try.
+
+What they are, in Showbook today: 128 posters (87 of them a photo of the artist standing in
+for a poster, 24 tour posters, 10 show posters, 7 pieces of event art) and 121 pictures from
+reviews across 47 shows. 67.6 MB with thumbnails. Every review picture has a credit and a
+source link. One poster (Butcher Brown, 2023-08-04, an artist photo) names no source.
+
+**Data.** Two new optional fields on a stub, kept apart from `photos` so that everything that
+means "the owner's own photos" (Wrapped, the photo counts, the photo filter, the 60 limit)
+stays true:
+
+- `poster`: the picture, its thumbnail, description, size, what it is (`kind`), `sourceUrl`,
+  `sourceName` and a note.
+- `coveragePhotos`: up to 40 photos, each a `StubPhoto` with `credit`, `sourceUrl` and
+  `sourceName`. The rules enforce the 40 (one new rules test).
+
+Files sit in the stub's own storage folder as `poster.jpg`, `poster-t.jpg` and `c-<id>.jpg`.
+
+**The upload** is `scripts/import-showbook-posters.ts` (`npm run import:posters`): a dry run
+by default, `--write`, `--only`, and `--remove` as the undo. A stub that already has a poster
+keeps it; one that already has review pictures keeps those. Unlike the owner's own photos,
+these go onto every linked stub, public ones included, and the dry run lists the stubs other
+people can see.
+
+**In the app:**
+
+- The card's picture is, in order: a photo the owner chose for the card, the poster, the
+  owner's first photo, the typographic card. Showbook always puts the poster first; here an
+  explicit choice of the owner's wins. A wide banner or logo is shown whole, not cropped.
+- A show page puts what the poster is, a link to its source and its note under it.
+- A "From reviews" section holds the review pictures. Each has its credit under it, and the
+  viewer shows the credit with a link to the source.
+- Deleting a show deletes its poster and review pictures too. Editing and saving keeps them.
+- Wrapped is unchanged: it uses the owner's own photos only.
+- **The "Stub It" tab is gone** from the bottom bar (Dylan: no longer needed with Showbook).
+  Adding a show is "Add a show" in Showbook, and the "Stub It" buttons on events still start
+  a stub for that event. The Showbook tab stays lit on the add-a-show screens.
+
+Checked on the emulators: 128 posters and 121 review pictures uploaded, and a second run found
+nothing to do; the grid shows 127 posters, one chosen photo and one typographic card; a show
+page shows the poster with its caption and link, and the review gallery with all credits;
+deleting a show left no file behind; `--remove` on one show deleted its 6 files and left its
+37 own photos alone; editing and saving kept the poster and review pictures. axe: no
+violations in all three themes on the grid, a show page and the viewer. No sideways scrolling
+at 320px.
+
+**Worth knowing.** These are other people's pictures. On a private stub only Dylan sees them.
+On a public stub anyone signed in sees them, with credit and link. Wikimedia Commons pictures
+are licensed for reuse with credit; most of the rest (press photos, posters, review photos)
+are not licensed to him. That is a small risk while the app has one user, and a real question
+before other people are invited in or stubs are shared widely.
+
+Not checked: the upload against the real project, a visitor's view of a public stub with a
+poster (the code shows it to everyone; the storage rules that allow it are tested), a real
+screen reader, and forced colors on the new caption and credits.
+
 ## Files
 
 | File | Change |

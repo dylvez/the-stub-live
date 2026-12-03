@@ -4,7 +4,7 @@ export type { VenueData, VenueType, VenueAccessibility, VenueStats } from './ven
 export type { EventData, EventStatus, EventPriceRange, AiEventBriefing } from './event';
 export type {
   StubRecord, StubData, StubVisibility, StubStatus, ReactionType, VibeRating, SetlistSong, SetlistSet,
-  StubSetlist, StubNarrative, StubPhoto, StubVideo, StubLink, StubImport, StubImportSource,
+  StubSetlist, StubNarrative, StubPhoto, StubPoster, StubVideo, StubLink, StubImport, StubImportSource,
   StubImportConfidence, StubReaction, StubComment, SetlistSource,
 } from './stub';
 export type { FeedItemData, FeedItemType, FeedItemPreview } from './feed';

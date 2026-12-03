@@ -76,6 +76,29 @@ export interface StubPhoto {
   height?: number;
   /** Preferred for cards, the home slideshow and Wrapped. */
   featured?: boolean;
+  /** For a picture someone else took: who, and where it was found. Always shown with it. */
+  credit?: string;
+  sourceUrl?: string;
+  sourceName?: string;
+}
+
+/**
+ * A show's poster, or a picture standing in for one: somebody else's artwork, kept with where
+ * it came from. It is the card's picture unless the owner chose one of their own photos.
+ */
+export interface StubPoster {
+  url: string;
+  storageRef?: string;
+  thumbUrl?: string;
+  thumbRef?: string;
+  alt?: string;
+  width?: number;
+  height?: number;
+  /** "show poster", "tour poster", "event art" or "artist photo". */
+  kind?: string;
+  sourceUrl?: string;
+  sourceName?: string;
+  note?: string;
 }
 
 export interface StubVideo {
@@ -155,6 +178,10 @@ export interface StubRecord {
   narrative?: StubNarrative;
   photoCount?: number;
   photos?: StubPhoto[];
+  /** The show's poster or stand-in picture. Not the owner's work. */
+  poster?: StubPoster;
+  /** Pictures of the show from reviews and the web, each with its credit. Not the owner's work. */
+  coveragePhotos?: StubPhoto[];
   videos?: StubVideo[];
   links?: StubLink[];
   /** Owner-only working notes. Never shown on a public stub. */

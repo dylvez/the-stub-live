@@ -1,20 +1,27 @@
 // Showbook's own photos as stub photos. Pure: no file system, no network. The script that uses
 // this (import-showbook.ts) reads the files and does the uploading.
 
-import type { StubPhoto } from '../../src/types/stub.ts';
+import type { StubPhoto, StubPoster } from '../../src/types/stub.ts';
 
 /** A stub holds at most this many photos (firestore.rules says the same). */
 export const MAX_STUB_PHOTOS = 60;
+/** And at most this many pictures from reviews and the web. */
+export const MAX_COVERAGE_PHOTOS = 40;
 
 interface ShowbookMedia {
   type?: string;
   source?: string;
+  provider?: string;
+  videoId?: string;
   nodeId?: string;
   src?: string;
   thumb?: string;
   takenAt?: string;
   alt?: string;
   featured?: boolean;
+  credit?: string;
+  sourceUrl?: string | null;
+  sourceName?: string;
 }
 
 export interface PlannedPhoto {
@@ -27,6 +34,10 @@ export interface PlannedPhoto {
   alt: string;
   takenAt: string;
   featured: boolean;
+  /** Only for pictures someone else took. */
+  credit?: string;
+  sourceUrl?: string;
+  sourceName?: string;
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -63,6 +74,98 @@ export function ownPhotos(media: readonly ShowbookMedia[] | null | undefined): P
   const featured = sorted.filter((p) => p.featured).slice(0, 1);
   const rest = sorted.filter((p) => !featured.includes(p)).slice(0, MAX_STUB_PHOTOS - featured.length);
   return sorted.filter((p) => featured.includes(p) || rest.includes(p));
+}
+
+const webAddress = (value: unknown): string => (/^https?:\/\//i.test(text(value)) ? text(value) : '');
+
+/**
+ * Pictures of a show that other people took, found in reviews and on the web, in Showbook's
+ * order. Each keeps its credit and where it was found. The owner's own photos are not here.
+ */
+export function coveragePhotos(media: readonly ShowbookMedia[] | null | undefined): PlannedPhoto[] {
+  const found: PlannedPhoto[] = [];
+  const seen = new Set<string>();
+  for (const m of media ?? []) {
+    if (m?.type !== 'image' || m.source === 'amazon-photos') continue;
+    const src = text(m.src);
+    const id = safeId(text(m.nodeId));
+    if (!src || !id || seen.has(id) || !/\.jpe?g$/i.test(src)) continue;
+    seen.add(id);
+    const thumb = text(m.thumb);
+    const credit = text(m.credit);
+    const sourceUrl = webAddress(m.sourceUrl);
+    const sourceName = text(m.sourceName);
+    found.push({
+      src,
+      thumb: thumb || null,
+      // "c-" keeps these apart from the owner's photos in the same folder.
+      fileName: `c-${id}.jpg`,
+      thumbName: thumb ? `c-${id}-t.jpg` : null,
+      alt: text(m.alt),
+      takenAt: '',
+      featured: false,
+      ...(credit ? { credit } : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
+      ...(sourceName ? { sourceName } : {}),
+    });
+  }
+  return found.slice(0, MAX_COVERAGE_PHOTOS);
+}
+
+interface ShowbookPoster {
+  src?: string;
+  thumb?: string;
+  w?: number;
+  h?: number;
+  kind?: string;
+  sourceUrl?: string | null;
+  sourceName?: string;
+  note?: string;
+  alt?: string;
+}
+
+export interface PlannedPoster {
+  src: string;
+  thumb: string | null;
+  alt: string;
+  kind: string;
+  sourceUrl: string;
+  sourceName: string;
+  note: string;
+}
+
+/** The show's poster as Showbook has it, or null when it has none. */
+export function posterOf(poster: ShowbookPoster | null | undefined): PlannedPoster | null {
+  const src = text(poster?.src);
+  if (!poster || !src || !/\.jpe?g$/i.test(src)) return null;
+  return {
+    src,
+    thumb: text(poster.thumb) || null,
+    alt: text(poster.alt),
+    kind: text(poster.kind),
+    sourceUrl: webAddress(poster.sourceUrl),
+    sourceName: text(poster.sourceName),
+    note: text(poster.note),
+  };
+}
+
+export const POSTER_FILE = 'poster.jpg';
+export const POSTER_THUMB_FILE = 'poster-t.jpg';
+
+/** A stub's `poster` for an uploaded poster. Empty fields are left out. */
+export function toStubPoster(planned: PlannedPoster, stored: { path: string; url: string; thumbPath: string | null; thumbUrl: string | null; width: number; height: number }): StubPoster {
+  return {
+    url: stored.url,
+    storageRef: stored.path,
+    ...(stored.thumbUrl && stored.thumbPath ? { thumbUrl: stored.thumbUrl, thumbRef: stored.thumbPath } : {}),
+    ...(planned.alt ? { alt: planned.alt } : {}),
+    width: stored.width,
+    height: stored.height,
+    ...(planned.kind ? { kind: planned.kind } : {}),
+    ...(planned.sourceUrl ? { sourceUrl: planned.sourceUrl } : {}),
+    ...(planned.sourceName ? { sourceName: planned.sourceName } : {}),
+    ...(planned.note ? { note: planned.note } : {}),
+  };
 }
 
 export interface JpegInfo {
@@ -155,6 +258,9 @@ export function toStubPhoto(u: UploadedPhoto): StubPhoto {
     width: u.width,
     height: u.height,
     ...(u.planned.featured ? { featured: true } : {}),
+    ...(u.planned.credit ? { credit: u.planned.credit } : {}),
+    ...(u.planned.sourceUrl ? { sourceUrl: u.planned.sourceUrl } : {}),
+    ...(u.planned.sourceName ? { sourceName: u.planned.sourceName } : {}),
   };
 }
 
