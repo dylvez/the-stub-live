@@ -941,6 +941,50 @@ Known limits:
   is true of every screen in the app, not new here.
 - The choice of year or artist and an unsaved playlist are forgotten on leaving the page.
 
+## Forced colors, Reduce Motion, and the first deploy (2026-12-03)
+
+Before deploying, the two checks the earlier phases had left open were run in a real
+Chromium (Playwright, kept outside the repo) against the emulators, on every Showbook screen:
+Shows (grid, filters, list, calendar), a show page, Stats, Import, Make, Wrapped and its
+story, Playlists and its dialog, the wizard's first step, Home and Profile.
+
+**Forced colors** (light palette, and a dark palette with the app left on its light theme,
+which is the worst case). Found and fixed:
+
+- Filled buttons ("Make my Wrapped", "Play as a story", "Build playlist") lost their edge and
+  read as loose text. Filled buttons and links now get an outline in this mode.
+- The palette swatches on Wrapped and the story's progress bars went blank. They now keep
+  their own colours.
+- Charts kept the theme's colours, so on a dark palette with the light theme the bars and
+  their labels were nearly invisible. Charts now use the system's colours: marks and words in
+  the text colour, the picked-out mark in the highlight colour, grid lines in grey.
+- Map labels smeared, because their halo kept the theme's surface colour. It takes the page
+  colour now.
+- The focus ring on a chart mark kept the theme's colour (1.8:1 on a dark palette). The ring
+  uses the system highlight colour in this mode.
+
+Already right: borders on cards, fields and outline buttons; the current tab, selected view
+and pressed buttons (outlined); ratings (★ and ☆ are different characters); calendar days.
+
+**Reduce Motion**, with the real setting emulated: the story opens paused and stays on its
+first slide; no animation was left running and no transition was longer than a blink; smooth
+scrolling is off.
+
+Not checked, still: a real screen reader, a real phone, Windows' own high-contrast themes
+(the emulation uses Chromium's two built-in palettes), and the older screens (search, artist,
+venue, event, The Roadie), which were restyled but not audited. Home's loading placeholders
+are plain blocks that vanish in forced colors; the page still loads normally.
+
+**Deployed** to `the-stub-live` the same day, with Dylan's "Check, then deploy": Hosting (the
+new build), Firestore rules and Storage rules. Checked afterwards: the live site serves the
+new build and service worker (`stub-live-v48`), a deep link answers, and a signed-out visit
+to `/stubs` goes to the sign-in page with no console errors. Signed-in use on the live site
+is Dylan's to try.
+
+Not deployed: Cloud Functions. `appleDeveloperToken` and `appleMatch` need the MusicKit key
+set as a secret first, so the Playlists page says Apple Music is not set up. The other
+functions are as they were in April.
+
 ## Files
 
 | File | Change |

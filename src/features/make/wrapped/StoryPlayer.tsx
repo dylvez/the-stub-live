@@ -107,7 +107,7 @@ export function StoryPlayer({ slides, year, onClose, onShare, onDownload, status
         // On a short screen (or zoomed far in) the slide keeps a readable height and the story scrolls.
         <div className="mx-auto grid h-full max-w-xl grid-rows-[auto_minmax(16rem,1fr)_auto] gap-2 p-3">
           <div>
-            <div aria-hidden="true" className="flex gap-1">
+            <div aria-hidden="true" className="sb-keep-colours flex gap-1">
               {slides.map((s, i) => (
                 <span key={s.fileName} className="h-1 flex-1 overflow-hidden rounded-full bg-[#4a4356]">
                   <span className="block h-full bg-[#f1eef6]" style={{ width: `${i < index ? 100 : i === index ? Math.min(100, (elapsed / SLIDE_MS) * 100) : 0}%` }} />

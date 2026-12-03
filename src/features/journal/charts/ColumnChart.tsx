@@ -69,7 +69,7 @@ export function ColumnChart({ data, unit, unitPlural, highlightMax = false, ever
   return (
     <div ref={ref}>
       {measured > 0 && (
-        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy} className="block max-w-full font-mono text-xs">
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy} className="sb-chart block max-w-full font-mono text-xs">
           {ticksFor(max).map((t) => (
             <g key={t}>
               <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="text-stub-border" stroke="currentColor" />

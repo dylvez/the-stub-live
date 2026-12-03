@@ -174,7 +174,7 @@ export function WrappedPage(): React.JSX.Element {
                 {PALETTE_KEYS.map((key) => (
                   <label key={key} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-stub-text">
                     <input type="radio" name={`${id}-palette`} checked={palette === key} onChange={() => choosePalette(key)} className="h-5 w-5 accent-[var(--color-stub-amber)]" />
-                    <span aria-hidden="true" className="flex overflow-hidden rounded border border-stub-border-light">
+                    <span aria-hidden="true" className="sb-keep-colours flex overflow-hidden rounded border border-stub-border-light">
                       {PALETTES[key].themes.map(([bg], i) => <span key={i} className="block h-5 w-4" style={{ background: bg }} />)}
                     </span>
                     {PALETTES[key].name}

@@ -38,7 +38,7 @@ export function BarChart({ rows, unit, unitPlural, labelledBy, describedBy }: Ba
   return (
     <div ref={ref}>
       {measured > 0 && (
-        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy} className="block max-w-full font-mono text-xs">
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy} className="sb-chart block max-w-full font-mono text-xs">
           <line x1={labelWidth} x2={labelWidth} y1={T} y2={H - 4} className="text-stub-border-light" stroke="currentColor" />
           {rows.map((row, i) => {
             const top = T + i * rowHeight;

@@ -133,7 +133,30 @@ textarea {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+
+  /* A filled button has no edge of its own once its background is taken away. */
+  :is(button, a):is([class*="bg-stub-amber"], [class*="bg-stub-coral"], [class*="bg-stub-cyan"], [class*="bg-stub-violet"], [class*="bg-stub-green"]):not(:focus-visible):not([aria-pressed="true"]):not([aria-current]) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  /* Charts keep their own colours in this mode, so they are given the system's here:
+     marks and words in the text colour, the picked-out mark in the highlight colour. */
+  .sb-chart .text-stub-violet,
+  .sb-chart .text-stub-text,
+  .sb-chart .text-stub-muted { color: CanvasText; }
+  .sb-chart .text-stub-amber { color: Highlight; }
+  .sb-chart .text-stub-border,
+  .sb-chart .text-stub-border-light { color: GrayText; }
+  /* The halo that keeps map labels readable over lines takes the page colour. */
+  .sb-chart text[stroke] { stroke: Canvas; }
+
+  /* Inside a chart the focus ring would keep the theme's colour, which may not show here. */
+  :focus-visible { outline-color: Highlight; }
 }
+
+/* Colours that are the point (palette swatches, the story's progress bars) stay as they are. */
+.sb-keep-colours { forced-color-adjust: none; }
 
 .sr-only-focusable:not(:focus):not(:focus-within) {
   position: absolute;

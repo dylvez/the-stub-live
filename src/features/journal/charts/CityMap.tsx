@@ -86,7 +86,7 @@ export function CityMap({ cities, home, labelledBy, describedBy }: CityMapProps)
   return (
     <div ref={ref}>
       {measured > 0 && placed.length > 0 && (
-        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy} className="block max-w-full font-mono text-xs">
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy} className="sb-chart block max-w-full font-mono text-xs">
           <g className="text-stub-border" stroke="currentColor">
             {latLines.map((lat) => { const a = project({ lat, lng: minLng }); const b = project({ lat, lng: maxLng }); return <line key={`lat${lat}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />; })}
             {lngLines.map((lng) => { const a = project({ lat: minLat, lng }); const b = project({ lat: maxLat, lng }); return <line key={`lng${lng}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />; })}
