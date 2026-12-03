@@ -1,14 +1,17 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Ticket, MapPin, Music, LogOut, Edit2, Check, X, Star, Link2, ExternalLink, ChevronRight,
 } from 'lucide-react';
-import { doc, updateDoc, Timestamp, collection, query, where, orderBy, getDocs } from 'firebase/firestore';
+import { doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { Card, Button, Input, Badge } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
 import { db } from '@/services/firebase/config';
-import type { StubVisibility, SocialLinks } from '@/types';
+import { useMyStubs } from '@/features/journal/useMyStubs';
+import { artistKeys } from '@/features/journal/lib/artists';
+import { THEMES, setTheme, useTheme } from '@/utils/theme';
+import type { SocialLinks } from '@/types';
 
 const SOCIAL_PLATFORMS = [
   { key: 'instagram' as const, label: 'Instagram', prefix: 'instagram.com/', iconPath: '/images/platform-instagram.svg', urlBase: 'https://instagram.com/' },
@@ -18,18 +21,6 @@ const SOCIAL_PLATFORMS = [
   { key: 'threads' as const, label: 'Threads', prefix: 'threads.net/@', iconPath: '/images/platform-threads.svg', urlBase: 'https://threads.net/@' },
   { key: 'youtube' as const, label: 'YouTube', prefix: 'youtube.com/@', iconPath: '/images/platform-youtube.svg', urlBase: 'https://youtube.com/@' },
 ] as const;
-
-interface StubRecord {
-  id: string;
-  artistName?: string;
-  venueName?: string;
-  artistImage?: string;
-  date: { toDate?: () => Date } | string;
-  rating?: number;
-  highlights?: string[];
-  visibility: StubVisibility;
-  status?: string;
-}
 
 function getDate(val: { toDate?: () => Date } | string | undefined): Date {
   if (!val) return new Date();
@@ -46,31 +37,15 @@ export function ProfilePage(): React.JSX.Element {
   const [editBio, setEditBio] = useState(userData?.bio ?? '');
   const [editHandle, setEditHandle] = useState(userData?.handle ?? '');
   const [editSocialLinks, setEditSocialLinks] = useState<SocialLinks>(userData?.socialLinks ?? {});
-  const [stubs, setStubs] = useState<StubRecord[]>([]);
-  const [stubsLoading, setStubsLoading] = useState(true);
-
-  // Fetch user's stubs
-  useEffect(() => {
-    if (!user) { setStubsLoading(false); return; }
-    getDocs(
-      query(collection(db, 'stubs'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'))
-    ).then((snapshot) => {
-      setStubs(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as StubRecord));
-    }).catch(() => {
-      // Fallback to localStorage
-      try {
-        const raw = localStorage.getItem('stub:my-stubs');
-        if (raw) setStubs(JSON.parse(raw));
-      } catch { /* ignore */ }
-    }).finally(() => setStubsLoading(false));
-  }, [user]);
+  const { stubs, loading: stubsLoading } = useMyStubs();
+  const theme = useTheme();
 
   // Compute stats from actual stubs
   const computedStats = useMemo(() => {
     const artistSet = new Set<string>();
     const venueSet = new Set<string>();
     for (const s of stubs) {
-      if (s.artistName) artistSet.add(s.artistName.toLowerCase());
+      for (const key of artistKeys(s.artistName ?? '')) artistSet.add(key);
       if (s.venueName) venueSet.add(s.venueName.toLowerCase());
     }
     return { totalShows: stubs.length, totalArtists: artistSet.size, totalVenues: venueSet.size };
@@ -105,7 +80,6 @@ export function ProfilePage(): React.JSX.Element {
   const handle = isEditing ? editHandle : (userData?.handle ?? user?.email?.split('@')[0] ?? 'user');
   const avatar = userData?.avatar ?? user?.photoURL ?? '';
   const bio = isEditing ? editBio : (userData?.bio ?? '');
-  const stats = userData?.stats;
 
   return (
     <div className="px-4 py-4">
@@ -146,24 +120,27 @@ export function ProfilePage(): React.JSX.Element {
             <>
               <button
                 onClick={handleSaveProfile}
-                className="p-2 text-stub-amber hover:bg-stub-amber/10 transition-colors rounded-lg"
+                aria-label="Save profile"
+                className="inline-flex h-11 w-11 items-center justify-center text-stub-amber hover:bg-stub-amber/10 transition-colors rounded-lg"
               >
-                <Check className="w-5 h-5" />
+                <Check className="w-5 h-5" aria-hidden="true" />
               </button>
               <button
                 onClick={() => { setIsEditing(false); setEditBio(userData?.bio ?? ''); setEditHandle(userData?.handle ?? ''); setEditSocialLinks(userData?.socialLinks ?? {}); }}
-                className="p-2 text-stub-muted hover:text-stub-text transition-colors rounded-lg"
+                aria-label="Cancel editing"
+                className="inline-flex h-11 w-11 items-center justify-center text-stub-muted hover:text-stub-text transition-colors rounded-lg"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </>
           ) : (
             <>
               <button
                 onClick={() => { setIsEditing(true); setEditBio(userData?.bio ?? ''); setEditHandle(userData?.handle ?? ''); setEditSocialLinks(userData?.socialLinks ?? {}); }}
-                className="p-2 text-stub-muted hover:text-stub-text transition-colors rounded-lg hover:bg-stub-surface"
+                aria-label="Edit profile"
+                className="inline-flex h-11 w-11 items-center justify-center text-stub-muted hover:text-stub-text transition-colors rounded-lg hover:bg-stub-surface"
               >
-                <Edit2 className="w-5 h-5" />
+                <Edit2 className="w-5 h-5" aria-hidden="true" />
               </button>
             </>
           )}
@@ -339,18 +316,43 @@ export function ProfilePage(): React.JSX.Element {
       )}
 
       {/* Analytics link */}
-      <Card hover className="cursor-pointer mt-6" onClick={() => navigate('/analytics')}>
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-stub-amber/10 flex items-center justify-center">
-            <Star className="w-5 h-5 text-stub-amber" />
-          </div>
-          <div className="flex-1">
-            <div className="text-sm font-semibold text-stub-text">Concert Stats</div>
-            <div className="text-xs text-stub-muted">Your live music journey, by the numbers</div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-stub-muted" />
+      <Link
+        to="/stubs/stats"
+        className="mt-6 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-stub-border-light bg-stub-surface p-4 hover:bg-stub-surface-hover"
+      >
+        <span>
+          <span className="block text-sm font-semibold text-stub-text">Concert stats</span>
+          <span className="block text-xs text-stub-muted">Your live music journey, by the numbers</span>
+        </span>
+        <ChevronRight className="w-4 h-4 text-stub-muted" aria-hidden="true" />
+      </Link>
+
+      {/* Theme */}
+      <fieldset className="mt-6 pt-6 border-t border-stub-border">
+        <legend className="float-left w-full font-mono text-xs uppercase tracking-wider text-stub-muted">Theme</legend>
+        <div className="clear-both grid grid-cols-1 gap-2 pt-2 sm:grid-cols-3">
+          {THEMES.map((option) => (
+            <label
+              key={option.name}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border-2 p-3
+                ${theme === option.name ? 'border-stub-amber bg-stub-surface' : 'border-stub-border-light'}`}
+            >
+              <input
+                type="radio"
+                name="theme"
+                value={option.name}
+                checked={theme === option.name}
+                onChange={() => setTheme(option.name)}
+                className="h-5 w-5 accent-[var(--color-stub-amber)]"
+              />
+              <span>
+                <span className="block text-sm font-semibold text-stub-text">{option.label}</span>
+                <span className="block text-xs text-stub-muted">{option.description}</span>
+              </span>
+            </label>
+          ))}
         </div>
-      </Card>
+      </fieldset>
 
       {/* Sign out */}
       <div className="mt-6 pt-6 border-t border-stub-border">

@@ -4,11 +4,14 @@ const { generateEventBriefing } = require("./generateEventBriefing");
 const { generateVenueBriefing } = require("./generateVenueBriefing");
 const { searchArtistImage } = require("./searchArtistImage");
 const { askStub } = require("./askStub");
+const { appleDeveloperToken, appleMatch } = require("./appleMusic");
 exports.generateArtistBriefing = generateArtistBriefing;
 exports.generateEventBriefing = generateEventBriefing;
 exports.generateVenueBriefing = generateVenueBriefing;
 exports.searchArtistImage = searchArtistImage;
 exports.askStub = askStub;
+exports.appleDeveloperToken = appleDeveloperToken;
+exports.appleMatch = appleMatch;
 
 /**
  * Proxy for setlist.fm API (CORS-restricted).

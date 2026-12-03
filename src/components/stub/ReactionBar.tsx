@@ -12,6 +12,15 @@ interface ReactionBarProps {
   onReactionsChange?: (reactions: StubReaction[]) => void;
 }
 
+const REACTION_NAMES: Record<string, string> = {
+  '🔥': 'Fire',
+  '🎶': 'Great music',
+  '💀': 'Slayed',
+  '🤘': 'Rock on',
+  '❤️': 'Love',
+  '😭': 'Moved to tears',
+};
+
 export function ReactionBar({
   stubId,
   reactions,
@@ -86,19 +95,21 @@ export function ReactionBar({
         return (
           <button
             key={emoji}
+            type="button"
             onClick={() => handleReaction(type)}
             disabled={!currentUserId}
+            aria-pressed={isActive}
+            aria-label={`${REACTION_NAMES[emoji] ?? 'React'}, ${count} so far`}
             className={`
-              flex items-center gap-1 px-2.5 py-1 rounded-full text-sm transition-all
+              flex items-center gap-1 min-h-11 min-w-11 justify-center px-3 rounded-full text-sm transition-all border
               ${isActive
-                ? 'bg-stub-amber/15 border border-stub-amber/40 scale-105'
-                : 'bg-stub-surface border border-stub-border hover:border-stub-border-light'
+                ? 'bg-stub-amber/15 border-stub-amber'
+                : 'bg-stub-surface border-stub-border-light hover:bg-stub-surface-hover'
               }
-              ${!currentUserId ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:scale-105 active:scale-95'}
+              ${!currentUserId ? 'cursor-not-allowed' : 'cursor-pointer'}
             `}
-            title={!currentUserId ? 'Sign in to react' : undefined}
           >
-            <span className="text-base">{emoji}</span>
+            <span className="text-base" aria-hidden="true">{emoji}</span>
             <AnimatePresence mode="wait">
               {count > 0 && (
                 <motion.span
@@ -116,8 +127,8 @@ export function ReactionBar({
         );
       })}
       {!currentUserId && (
-        <p className="text-xs text-stub-muted mt-2">
-          <Link to="/login" className="text-stub-amber hover:underline">Sign in</Link> to react
+        <p className="text-sm text-stub-muted">
+          <Link to="/login" className="inline-flex min-h-6 items-center text-stub-amber underline underline-offset-4">Sign in</Link> to react
         </p>
       )}
     </div>

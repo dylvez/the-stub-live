@@ -90,21 +90,21 @@ function FeedStubCard({ item, onClick }: { item: FeedItem; onClick: () => void }
                 weekday: 'short', month: 'short', day: 'numeric',
               })}
             </div>
-            {item.rating > 0 && (
+            {(item.rating ?? 0) > 0 && (
               <div className="flex items-center gap-0.5 mt-2">
                 {[1, 2, 3, 4, 5].map((i) => (
                   <img
                     key={i}
-                    src={i <= item.rating ? '/images/star-filled.png' : '/images/star-empty.png'}
+                    src={i <= (item.rating ?? 0) ? '/images/star-filled.png' : '/images/star-empty.png'}
                     alt=""
                     className="w-3.5 h-3.5"
                   />
                 ))}
               </div>
             )}
-            {item.highlights.length > 0 && (
+            {(item.highlights ?? []).length > 0 && (
               <div className="flex flex-wrap gap-1 mt-2">
-                {item.highlights.slice(0, 3).map((h) => (
+                {(item.highlights ?? []).slice(0, 3).map((h) => (
                   <Badge key={h} variant="amber" className="text-[9px]">{h}</Badge>
                 ))}
               </div>

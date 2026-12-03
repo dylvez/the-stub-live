@@ -1,2 +1,2 @@
-export { MyStubsPage } from './MyStubsPage';
+export { ShowsPage } from './ShowsPage';
 export { CreateStubPage } from './CreateStubPage';

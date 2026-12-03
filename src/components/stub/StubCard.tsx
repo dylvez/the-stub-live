@@ -3,6 +3,7 @@ import { MapPin, Calendar, Music, MessageCircle } from 'lucide-react';
 import { ACTION_ICONS } from '@/utils/constants';
 import { Badge } from '@/components/ui';
 import { ReactionIcon } from '@/components/ui/ReactionIcon';
+import { songCount } from '@/features/journal/lib/setlist';
 import type { StubData } from '@/types';
 
 interface StubCardProps {
@@ -212,7 +213,7 @@ export function StubCard({
               {stub.setlist && (
                 <Badge variant="cyan">
                   <Music className="w-3 h-3 mr-1" />
-                  {stub.setlist.songs.length} songs
+                  {songCount(stub.setlist)} songs
                 </Badge>
               )}
               <button

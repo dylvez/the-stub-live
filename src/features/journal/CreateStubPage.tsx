@@ -8,7 +8,7 @@ import {
   ChevronUp, ChevronDown,
 } from 'lucide-react';
 import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
-import { doc, setDoc, getDoc, Timestamp as FsTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, deleteField, Timestamp as FsTimestamp } from 'firebase/firestore';
 import { Button, Card, Input } from '@/components/ui';
 import { SearchResults } from '@/components/search';
 import { useSearch } from '@/hooks/useSearch';
@@ -21,6 +21,11 @@ import { enrichSetlistWithGenius } from '@/services/api/enrichSetlist';
 import { isEventInFuture } from '@/utils/formatDate';
 import type { EventData, ArtistData, VenueData } from '@/types';
 import type { SetlistSong } from '@/types';
+import { GENRE_LIST } from '@/utils/constants';
+import { toIsoDay } from './lib/dates';
+import { formatLinks, parseLinks } from './lib/links';
+import { photosMissingAlt } from './lib/photos';
+import { flatSongs, setsFromFlat } from './lib/setlist';
 
 type Step = 'identify' | 'capture' | 'going' | 'setlist' | 'story' | 'publish';
 type ResultCategory = 'events' | 'artists' | 'venues';
@@ -36,6 +41,8 @@ interface PhotoItem {
   file: File;
   preview: string;
   caption: string;
+  /** Description for screen readers. */
+  alt: string;
 }
 
 type StepDef = { key: Step; label: string; icon: typeof Search };
@@ -116,6 +123,17 @@ export function CreateStubPage(): React.JSX.Element {
   const [editLoading, setEditLoading] = useState(false);
   const [existingPhotos, setExistingPhotos] = useState<StubPhoto[]>([]);
   const [photosToDelete, setPhotosToDelete] = useState<string[]>([]);
+  const [existingShowDate, setExistingShowDate] = useState<string | undefined>(undefined);
+
+  // More about the show
+  const [genre, setGenre] = useState('');
+  const [city, setCity] = useState('');
+  const [region, setRegion] = useState('');
+  const [linksText, setLinksText] = useState('');
+  const [privateNotes, setPrivateNotes] = useState('');
+  const [setlistUrl, setSetlistUrl] = useState<string | undefined>(undefined);
+  // The performer as the setlist's source names them. Kept while the setlist is the same one.
+  const [setlistArtist, setSetlistArtist] = useState<string | undefined>(undefined);
   const isEditMode = editId !== null;
 
   const { user } = useAuth();
@@ -224,18 +242,22 @@ export function CreateStubPage(): React.JSX.Element {
       if (data.narrative?.body) setNarrative(data.narrative.body);
       if (data.visibility) setVisibility(data.visibility);
       if (data.photos?.length > 0) setExistingPhotos(data.photos);
+      if (data.showDate) setExistingShowDate(data.showDate);
+      if (data.genre) setGenre(data.genre);
+      if (data.city) setCity(data.city);
+      if (data.state) setRegion(data.state);
+      if (data.links) setLinksText(formatLinks(data.links));
+      if (data.privateNotes) setPrivateNotes(data.privateNotes);
 
-      if (data.setlist?.songs) {
-        setSongs(data.setlist.songs.map((s: SetlistSong, i: number) => ({
-          id: `edit-${i}`,
-          title: s.title,
-          encore: s.encore ?? false,
-          isCover: s.isCover ?? false,
-          notes: s.notes,
-          originalArtist: s.originalArtist,
-        })));
+      // Read the setlist through flatSongs, which understands both the sets form and the older
+      // flat list, and keeps each song's notes, cover credit and Genius link.
+      const loadedSongs = flatSongs(data.setlist);
+      if (loadedSongs.length > 0) {
+        setSongs(loadedSongs.map((s: SetlistSong, i: number) => ({ ...s, id: `edit-${i}` })));
         if (data.setlist.source) setSetlistSource(data.setlist.source);
         if (data.setlist.setlistfmId) setSetlistfmId(data.setlist.setlistfmId);
+        if (data.setlist.url) setSetlistUrl(data.setlist.url);
+        if (data.setlist.artist) setSetlistArtist(data.setlist.artist);
       }
 
       // Reconstruct selectedShow from stub data
@@ -307,7 +329,6 @@ export function CreateStubPage(): React.JSX.Element {
       tags: [],
       images: { primary: '', gallery: [] },
       externalIds: {},
-      lastUpdated: Timestamp.now(),
     };
 
     const venue: VenueData | undefined = manualSelectedVenue ?? (manualVenue.trim() ? {
@@ -356,7 +377,7 @@ export function CreateStubPage(): React.JSX.Element {
 
       // 1. Upload NEW photos to Cloud Storage (post-event only)
       const { photos: uploadedPhotos, failedCount } = !isPreEvent && photos.length > 0
-        ? await uploadStubPhotos(stubId, photos.map((p) => ({ file: p.file, caption: p.caption })))
+        ? await uploadStubPhotos(user.uid, stubId, photos.map((p) => ({ file: p.file, caption: p.caption, alt: p.alt })))
         : { photos: [], failedCount: 0 };
 
       if (failedCount > 0) {
@@ -369,20 +390,30 @@ export function CreateStubPage(): React.JSX.Element {
       }
 
       // Merge existing photos (minus deleted) with newly uploaded
-      const keptPhotos = existingPhotos.filter((p) => !photosToDelete.includes(p.storageRef));
+      const keptPhotos = existingPhotos.filter((p) => !p.storageRef || !photosToDelete.includes(p.storageRef));
       const allPhotos = [...keptPhotos, ...uploadedPhotos];
 
-      // 2. Build setlist if any songs were entered
-      const filledSongs = songs.filter((s) => s.title.trim().length > 0);
-      const setlist = filledSongs.length > 0
+      // 2. Build the setlist as sets. Each song keeps its notes, cover credit and Genius link.
+      const sets = setsFromFlat(songs
+        .filter((s) => s.title.trim().length > 0)
+        .map((s) => ({
+          title: s.title.trim(),
+          encore: s.encore,
+          isCover: s.isCover,
+          ...(s.notes ? { notes: s.notes } : {}),
+          ...(s.originalArtist ? { originalArtist: s.originalArtist } : {}),
+          ...(s.tape ? { tape: true } : {}),
+          ...(s.geniusId != null ? { geniusId: s.geniusId } : {}),
+          ...(s.geniusSongDescription ? { geniusSongDescription: s.geniusSongDescription } : {}),
+          ...(s.geniusUrl ? { geniusUrl: s.geniusUrl } : {}),
+        })));
+      const setlist = sets.length > 0
         ? {
-            songs: filledSongs.map(({ title, encore, isCover }) => ({
-              title: title.trim(),
-              encore,
-              isCover,
-            })),
+            sets,
             source: setlistSource,
             ...(setlistfmId ? { setlistfmId } : {}),
+            ...(setlistUrl ? { url: setlistUrl } : {}),
+            ...(setlistArtist ? { artist: setlistArtist } : {}),
           }
         : undefined;
 
@@ -391,65 +422,81 @@ export function CreateStubPage(): React.JSX.Element {
         ? { body: narrative.trim(), aiPromptResponses: [] }
         : undefined;
 
-      // 4. Compose the StubData document — branched on pre/post-event
-      const baseData = {
-        id: stubId,
-        userId: user.uid,
-        eventId: selectedShow.event.id,
-        artistIds: selectedShow.artist?.id ? [selectedShow.artist.id] : [],
-        artistName: selectedShow.artist?.name ?? 'Unknown Artist',
-        venueId: selectedShow.venue?.id ?? '',
-        venueName: selectedShow.venue?.name ?? 'Unknown Venue',
-        artistImage: selectedShow.artist?.images.primary ?? '',
-        date: selectedShow.event.date,
-        visibility,
-        ...(isEditMode ? {} : { reactions: [], comments: [], shares: 0, createdAt: now }),
-        updatedAt: now,
-        ...(isEditMode ? {} : { publishedAt: now }),
+      const { links } = parseLinks(linksText);
+      const companions = companionsText.split(',').map((c) => c.trim()).filter(Boolean);
+
+      // 4. The fields this form can change. When editing, a field that was emptied is removed
+      // from the stub; on a new stub it is simply left out.
+      const optional = (value: unknown): unknown => (value === undefined && isEditMode ? deleteField() : value);
+      const withoutEmpty = (data: Record<string, unknown>): Record<string, unknown> =>
+        Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
+
+      const details = {
+        genre: optional(genre.trim() || undefined),
+        city: optional(city.trim() || undefined),
+        state: optional(region.trim().toUpperCase() || undefined),
+        links: optional(links.length > 0 ? links : undefined),
+        privateNotes: optional(privateNotes.trim() || undefined),
       };
 
-      const stubData = isPreEvent
+      const editable = isPreEvent
         ? {
-            ...baseData,
             status: 'going' as const,
-            companions: companionsText.split(',').map((c) => c.trim()).filter(Boolean),
+            visibility,
+            companions,
             photos: allPhotos,
+            photoCount: allPhotos.length,
             highlights: [],
+            ...details,
+            updatedAt: now,
           }
         : {
-            ...baseData,
             status: 'attended' as const,
+            visibility,
             rating,
             vibeRating: vibes,
             highlights: Array.from(selectedHighlights),
-            companions: companionsText.split(',').map((c) => c.trim()).filter(Boolean),
+            companions,
             photos: allPhotos,
-            ...(setlist ? { setlist } : {}),
-            ...(narrativeData ? { narrative: narrativeData } : {}),
+            photoCount: allPhotos.length,
+            setlist: optional(setlist),
+            narrative: optional(narrativeData),
+            ...details,
+            updatedAt: now,
           };
 
-      // Save to Firestore (merge in edit mode to preserve reactions/comments)
-      await setDoc(doc(db, 'stubs', stubId), stubData, isEditMode ? { merge: true } : {});
+      if (isEditMode) {
+        // updateDoc replaces each named field whole (so an old flat song list does not linger
+        // beside the new sets) and leaves reactions, comments and everything else alone.
+        await updateDoc(doc(db, 'stubs', stubId), withoutEmpty({
+          ...editable,
+          ...(existingShowDate ? {} : { showDate: toIsoDay(selectedShow.event.date.toDate()) }),
+        }));
+      } else {
+        await setDoc(doc(db, 'stubs', stubId), withoutEmpty({
+          id: stubId,
+          userId: user.uid,
+          eventId: selectedShow.event.id,
+          artistIds: selectedShow.artist?.id ? [selectedShow.artist.id] : [],
+          artistName: selectedShow.artist?.name ?? 'Unknown Artist',
+          venueId: selectedShow.venue?.id ?? '',
+          venueName: selectedShow.venue?.name ?? 'Unknown Venue',
+          artistImage: selectedShow.artist?.images.primary ?? '',
+          date: selectedShow.event.date,
+          showDate: toIsoDay(selectedShow.event.date.toDate()),
+          reactions: [],
+          comments: [],
+          shares: 0,
+          createdAt: now,
+          publishedAt: now,
+          ...editable,
+        }));
+      }
 
       // Fire-and-forget: enrich setlist songs with Genius metadata
-      if (setlist && setlist.songs.length > 0 && selectedShow?.artist?.name) {
-        enrichSetlistWithGenius(stubId, setlist.songs, selectedShow.artist.name).catch(() => {});
+      if (setlist && selectedShow?.artist?.name) {
+        enrichSetlistWithGenius(stubId, sets, selectedShow.artist.name).catch(() => {});
       }
-
-      // Also save locally as fallback
-      const localStubs = JSON.parse(localStorage.getItem('stub:my-stubs') ?? '[]');
-      if (isEditMode) {
-        const idx = localStubs.findIndex((s: { id: string }) => s.id === stubId);
-        if (idx >= 0) localStubs[idx] = { ...stubData, date: selectedShow.event.date.toDate().toISOString() };
-      } else {
-        localStubs.unshift({
-          ...stubData,
-          date: selectedShow.event.date.toDate().toISOString(),
-          createdAt: new Date().toISOString(),
-          publishedAt: new Date().toISOString(),
-        });
-      }
-      localStorage.setItem('stub:my-stubs', JSON.stringify(localStubs));
 
       navigate(`/stub/${stubId}`, { state: { justPublished: true } });
     } catch (err) {
@@ -474,6 +521,7 @@ export function CreateStubPage(): React.JSX.Element {
         file,
         preview: URL.createObjectURL(file),
         caption: '',
+        alt: '',
       });
     }
 
@@ -552,6 +600,8 @@ export function CreateStubPage(): React.JSX.Element {
       );
       setSetlistSource('setlistfm');
       setSetlistfmId(matched.id);
+      setSetlistUrl(matched.url);
+      setSetlistArtist(undefined);
     } catch (err) {
       console.error('Setlist import failed:', err);
     } finally {
@@ -560,6 +610,10 @@ export function CreateStubPage(): React.JSX.Element {
   }
 
   const stepIndex = STEPS.findIndex((s) => s.key === currentStep);
+
+  // A show cannot be made public while any of its photos has no description.
+  const undescribedPhotos = photosMissingAlt(existingPhotos).length + photos.filter((p) => !p.alt.trim()).length;
+  const publicBlocked = visibility === 'public' && undescribedPhotos > 0;
 
   function nextStep(): void {
     if (stepIndex < STEPS.length - 1) {
@@ -586,28 +640,34 @@ export function CreateStubPage(): React.JSX.Element {
   }
 
   return (
-    <div className="px-4 py-4 max-w-lg mx-auto">
-      {/* Progress bar */}
-      <div className="flex items-center gap-1 mb-6">
+    <div className="px-4 py-4 max-w-lg mx-auto overflow-x-clip">
+      <h1 className="font-display text-2xl font-extrabold uppercase text-stub-text mb-4">
+        {isEditMode ? 'Edit this show' : 'Add a show'}
+      </h1>
+
+      {/* Progress */}
+      <ol aria-label="Steps" className="flex items-start gap-1 mb-6">
         {STEPS.map((step, i) => {
           const Icon = step.icon;
           const isActive = i === stepIndex;
           const isDone = i < stepIndex;
           return (
-            <div key={step.key} className="flex-1 flex flex-col items-center gap-1">
+            <li key={step.key} aria-current={isActive ? 'step' : undefined} className="flex-1 flex flex-col items-center gap-1 text-center">
               <div
+                aria-hidden="true"
                 className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors
-                  ${isDone ? 'bg-stub-amber text-stub-bg' : isActive ? 'bg-stub-amber/20 text-stub-amber border-2 border-stub-amber' : 'bg-stub-surface text-stub-muted border border-stub-border'}`}
+                  ${isDone ? 'bg-stub-amber text-stub-bg' : isActive ? 'bg-stub-amber/20 text-stub-amber border-2 border-stub-amber' : 'bg-stub-surface text-stub-muted border border-stub-border-light'}`}
               >
                 {isDone ? <Check className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
               </div>
-              <span className={`text-[10px] ${isActive ? 'text-stub-amber' : 'text-stub-muted'}`}>
+              <span className={`text-xs ${isActive ? 'text-stub-amber font-semibold' : 'text-stub-muted'}`}>
                 {step.label}
+                {isDone && <span className="sr-only"> (done)</span>}
               </span>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
 
       {/* Event header — visible on steps 2-5 when a show is selected */}
       {selectedShow && currentStep !== 'identify' && (
@@ -630,6 +690,7 @@ export function CreateStubPage(): React.JSX.Element {
 
               <Input
                 icon="search"
+                aria-label="Search for the artist, venue or event"
                 placeholder="Search artist, venue, or event..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -712,8 +773,9 @@ export function CreateStubPage(): React.JSX.Element {
                     <h3 className="font-display font-bold text-stub-text text-sm mb-3">Enter Show Details</h3>
                     <div className="space-y-3">
                       <div className="relative">
-                        <label className="text-[10px] text-stub-muted uppercase tracking-wider block mb-1">Artist *</label>
+                        <label htmlFor="manual-artist" className="text-xs text-stub-muted uppercase tracking-wider block mb-1">Artist (needed)</label>
                         <input
+                          id="manual-artist"
                           type="text"
                           value={manualArtist}
                           onChange={(e) => {
@@ -750,7 +812,7 @@ export function CreateStubPage(): React.JSX.Element {
                                 </div>
                                 <div className="truncate">{a.name}</div>
                                 {a.genres.length > 0 && (
-                                  <span className="text-[10px] text-stub-muted ml-auto shrink-0">{a.genres[0]}</span>
+                                  <span className="text-xs text-stub-muted ml-auto shrink-0">{a.genres[0]}</span>
                                 )}
                               </button>
                             ))}
@@ -758,8 +820,9 @@ export function CreateStubPage(): React.JSX.Element {
                         )}
                       </div>
                       <div className="relative">
-                        <label className="text-[10px] text-stub-muted uppercase tracking-wider block mb-1">Venue</label>
+                        <label htmlFor="manual-venue" className="text-xs text-stub-muted uppercase tracking-wider block mb-1">Venue</label>
                         <input
+                          id="manual-venue"
                           type="text"
                           value={manualVenue}
                           onChange={(e) => {
@@ -788,21 +851,22 @@ export function CreateStubPage(): React.JSX.Element {
                               >
                                 <MapPin className="w-4 h-4 text-stub-muted shrink-0" />
                                 <div className="truncate">{v.name}</div>
-                                <span className="text-[10px] text-stub-muted ml-auto shrink-0">{v.city}</span>
+                                <span className="text-xs text-stub-muted ml-auto shrink-0">{v.city}</span>
                               </button>
                             ))}
                           </div>
                         )}
                       </div>
                       <div>
-                        <label className="text-[10px] text-stub-muted uppercase tracking-wider block mb-1">Date *</label>
+                        <label htmlFor="manual-date" className="text-xs text-stub-muted uppercase tracking-wider block mb-1">Date (needed)</label>
                         <input
+                          id="manual-date"
                           type="date"
                           value={manualDate}
                           onChange={(e) => setManualDate(e.target.value)}
                           className="w-full bg-stub-bg border border-stub-border rounded-lg px-3 py-2 text-sm text-stub-text
                             focus:outline-none focus:border-stub-amber/50 transition-colors
-                            [color-scheme:dark]"
+                            "
                         />
                       </div>
                       <div className="flex gap-2 pt-1">
@@ -826,17 +890,19 @@ export function CreateStubPage(): React.JSX.Element {
                 </div>
               ) : !selectedShow && (
                 <div className="mt-4 space-y-2">
-                  <Card hover onClick={() => setManualEntry(true)} className="cursor-pointer">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-lg bg-stub-border flex items-center justify-center text-stub-muted">
-                        <Calendar className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-sm font-semibold text-stub-text">Enter details manually</div>
-                        <div className="text-xs text-stub-muted">Artist, venue, and date</div>
-                      </div>
-                    </div>
-                  </Card>
+                  <button
+                    type="button"
+                    onClick={() => setManualEntry(true)}
+                    className="flex w-full items-center gap-3 rounded-xl border border-stub-border-light bg-stub-surface p-4 text-left hover:bg-stub-surface-hover"
+                  >
+                    <span className="w-12 h-12 rounded-lg bg-stub-surface-hover flex items-center justify-center text-stub-muted" aria-hidden="true">
+                      <Calendar className="w-5 h-5" />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold text-stub-text">Enter details manually</span>
+                      <span className="block text-xs text-stub-muted">Artist, venue, and date</span>
+                    </span>
+                  </button>
                 </div>
               )}
             </div>
@@ -849,50 +915,71 @@ export function CreateStubPage(): React.JSX.Element {
               <p className="text-sm text-stub-muted mb-6">Rate the show and capture the vibe.</p>
 
               <div className="text-center mb-6">
-                <p className="text-xs text-stub-muted uppercase tracking-wider mb-2">Overall Rating</p>
-                <div className="flex justify-center gap-2">
+                <p id="rating-label" className="text-xs text-stub-muted uppercase tracking-wider mb-2">Overall rating</p>
+                <div role="group" aria-labelledby="rating-label" className="flex justify-center gap-1">
                   {[1, 2, 3, 4, 5].map((i) => (
-                    <button key={i} onClick={() => setRating(i)}>
+                    <button
+                      key={i}
+                      type="button"
+                      aria-label={`${i} ${i === 1 ? 'star' : 'stars'}`}
+                      aria-pressed={rating === i}
+                      onClick={() => setRating(rating === i ? 0 : i)}
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-full"
+                    >
                       <Star
-                        className={`w-8 h-8 transition-colors ${i <= rating ? 'fill-stub-amber text-stub-amber' : 'text-stub-border-light hover:text-stub-muted'}`}
+                        aria-hidden="true"
+                        className={`w-8 h-8 transition-colors ${i <= rating ? 'fill-stub-amber text-stub-amber' : 'text-stub-border-light'}`}
                       />
                     </button>
                   ))}
                 </div>
+                <p className="mt-1 text-sm text-stub-muted" aria-live="polite">
+                  {rating > 0 ? `${rating} out of 5. Press the same star again to clear.` : 'Not rated'}
+                </p>
               </div>
 
               <div className="space-y-4 mb-6">
                 {(['energy', 'crowd', 'sound', 'intimacy'] as const).map((key) => (
-                  <div key={key}>
+                  <div key={key} role="group" aria-labelledby={`vibe-${key}`}>
                     <div className="flex justify-between items-center mb-1">
-                      <span className="text-sm text-stub-text capitalize">{key}</span>
-                      <span className="text-xs font-mono text-stub-muted">{vibes[key]}/5</span>
+                      <span id={`vibe-${key}`} className="text-sm text-stub-text capitalize">{key}</span>
+                      <span className="text-xs font-mono text-stub-muted">{vibes[key]} out of 5</span>
                     </div>
                     <div className="flex gap-1">
                       {[1, 2, 3, 4, 5].map((i) => (
                         <button
                           key={i}
-                          onClick={() => setVibes((v) => ({ ...v, [key]: i }))}
-                          className={`flex-1 h-3 rounded-full transition-colors
-                            ${i <= vibes[key] ? 'bg-stub-amber' : 'bg-stub-border hover:bg-stub-border-light'}`}
-                        />
+                          type="button"
+                          aria-label={`${i} out of 5`}
+                          aria-pressed={vibes[key] === i}
+                          onClick={() => setVibes((v) => ({ ...v, [key]: v[key] === i ? 0 : i }))}
+                          className="flex h-8 flex-1 items-center"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`block h-3 w-full rounded-full border transition-colors
+                              ${i <= vibes[key] ? 'bg-stub-amber border-stub-amber' : 'bg-stub-surface border-stub-border-light'}`}
+                          />
+                        </button>
                       ))}
                     </div>
                   </div>
                 ))}
               </div>
 
-              <div className="mb-6">
-                <p className="text-sm text-stub-text mb-2">Highlight moments</p>
+              <div className="mb-6" role="group" aria-labelledby="highlights-label">
+                <p id="highlights-label" className="text-sm text-stub-text mb-2">Highlight moments</p>
                 <div className="flex flex-wrap gap-2">
                   {['Incredible solo', 'Crowd energy', 'Surprise song', 'Sound was perfect', 'Emotional moment', 'Pit went off'].map((h) => (
                     <button
                       key={h}
+                      type="button"
+                      aria-pressed={selectedHighlights.has(h)}
                       onClick={() => toggleHighlight(h)}
-                      className={`px-3 py-1.5 text-xs rounded-full transition-colors
+                      className={`min-h-9 px-3 text-sm rounded-full border transition-colors
                         ${selectedHighlights.has(h)
-                          ? 'bg-stub-amber/20 border border-stub-amber text-stub-amber'
-                          : 'bg-stub-surface border border-stub-border text-stub-muted hover:border-stub-amber hover:text-stub-amber'
+                          ? 'bg-stub-amber/20 border-stub-amber text-stub-amber'
+                          : 'bg-stub-surface border-stub-border-light text-stub-muted hover:text-stub-text'
                         }`}
                     >
                       {h}
@@ -912,62 +999,86 @@ export function CreateStubPage(): React.JSX.Element {
                   </span>
                 </div>
 
+                <p className="mb-3 text-sm text-stub-muted">
+                  Describe each photo in a few words for people who cannot see it. A show can only be
+                  made public once every photo has a description.
+                </p>
+
                 {/* Existing photos (edit mode) */}
                 {existingPhotos.length > 0 && (
-                  <div className="space-y-3 mb-3">
-                    {existingPhotos.map((photo) => (
-                      <div key={photo.storageRef} className="flex gap-3 items-start">
-                        <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-stub-border flex-shrink-0 group">
-                          <img src={photo.url} alt="" className="w-full h-full object-cover" />
-                          <button
-                            onClick={() => {
-                              setPhotosToDelete((prev) => [...prev, photo.storageRef]);
-                              setExistingPhotos((prev) => prev.filter((p) => p.storageRef !== photo.storageRef));
-                            }}
-                            aria-label="Remove photo"
-                            className="absolute top-0.5 right-0.5 p-0.5 bg-stub-bg/80 rounded-full text-stub-muted hover:text-stub-text
-                              opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                        <div className="flex-1 text-xs text-stub-muted self-center">
-                          {photo.caption || 'Existing photo'}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <ul className="space-y-3 mb-3">
+                    {existingPhotos.map((photo, i) => {
+                      const key = photo.storageRef ?? photo.url;
+                      return (
+                        <li key={key} className="flex gap-3 items-start">
+                          <img src={photo.thumbUrl ?? photo.url} alt="" className="w-20 h-20 rounded-lg object-cover bg-stub-border flex-shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <label htmlFor={`existing-alt-${i}`} className="block text-xs text-stub-muted mb-1">Description of saved photo {i + 1}</label>
+                            <input
+                              id={`existing-alt-${i}`}
+                              type="text"
+                              value={photo.alt ?? ''}
+                              onChange={(e) => setExistingPhotos((prev) => prev.map((p) => (p === photo ? { ...p, alt: e.target.value } : p)))}
+                              placeholder="What the photo shows"
+                              className="w-full min-h-11 bg-stub-surface border rounded-lg px-3 text-base text-stub-text placeholder:text-stub-muted"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const { storageRef } = photo;
+                                if (storageRef) setPhotosToDelete((prev) => [...prev, storageRef]);
+                                setExistingPhotos((prev) => prev.filter((p) => p !== photo));
+                              }}
+                              className="mt-1 inline-flex min-h-9 items-center text-sm text-stub-coral underline underline-offset-4"
+                            >
+                              Remove<span className="sr-only"> saved photo {i + 1}</span>
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
 
-                {/* New photo grid */}
+                {/* New photos */}
                 {photos.length > 0 && (
-                  <div className="space-y-3 mb-3">
-                    {photos.map((photo) => (
-                      <div key={photo.id} className="flex gap-3 items-start">
-                        <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-stub-border flex-shrink-0 group">
-                          <img src={photo.preview} alt="" className="w-full h-full object-cover" />
+                  <ul className="space-y-3 mb-3">
+                    {photos.map((photo, i) => (
+                      <li key={photo.id} className="flex gap-3 items-start">
+                        <img src={photo.preview} alt="" className="w-20 h-20 rounded-lg object-cover bg-stub-border flex-shrink-0" />
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div>
+                            <label htmlFor={`alt-${photo.id}`} className="block text-xs text-stub-muted mb-1">Description of new photo {i + 1}</label>
+                            <input
+                              id={`alt-${photo.id}`}
+                              type="text"
+                              value={photo.alt}
+                              onChange={(e) => setPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, alt: e.target.value } : p)))}
+                              placeholder="What the photo shows"
+                              className="w-full min-h-11 bg-stub-surface border rounded-lg px-3 text-base text-stub-text placeholder:text-stub-muted"
+                            />
+                          </div>
+                          <div>
+                            <label htmlFor={`caption-${photo.id}`} className="block text-xs text-stub-muted mb-1">Caption (optional)</label>
+                            <input
+                              id={`caption-${photo.id}`}
+                              type="text"
+                              value={photo.caption}
+                              onChange={(e) => setPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, caption: e.target.value } : p)))}
+                              className="w-full min-h-11 bg-stub-surface border rounded-lg px-3 text-base text-stub-text"
+                            />
+                          </div>
                           <button
+                            type="button"
                             onClick={() => removePhoto(photo.id)}
-                            aria-label="Remove photo"
-                            className="absolute top-0.5 right-0.5 p-0.5 bg-stub-bg/80 rounded-full text-stub-muted hover:text-stub-text
-                              opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="inline-flex min-h-9 items-center text-sm text-stub-coral underline underline-offset-4"
                           >
-                            <X className="w-3 h-3" />
+                            Remove<span className="sr-only"> new photo {i + 1}</span>
                           </button>
                         </div>
-                        <input
-                          type="text"
-                          value={photo.caption}
-                          onChange={(e) => setPhotos((prev) => prev.map((p) =>
-                            p.id === photo.id ? { ...p, caption: e.target.value } : p
-                          ))}
-                          placeholder="Add a caption..."
-                          className="flex-1 bg-stub-surface border border-stub-border rounded-lg px-3 py-2 text-sm text-stub-text
-                            placeholder:text-stub-muted/50 focus:outline-none focus:border-stub-amber/50 transition-colors"
-                        />
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
 
                 <input
@@ -977,20 +1088,23 @@ export function CreateStubPage(): React.JSX.Element {
                   multiple
                   onChange={handlePhotoSelect}
                   className="hidden"
+                  tabIndex={-1}
+                  aria-hidden="true"
                 />
                 {(existingPhotos.length + photos.length) < MAX_PHOTOS && (
                   <button
+                    type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full p-4 border-2 border-dashed border-stub-border rounded-xl text-center
-                      hover:border-stub-amber/50 transition-colors"
+                    className="w-full p-4 border-2 border-dashed border-stub-border-light rounded-xl text-center
+                      hover:bg-stub-surface-hover transition-colors"
                   >
-                    <Image className="w-6 h-6 mx-auto mb-1.5 text-stub-muted" />
-                    <p className="text-sm text-stub-muted">
-                      {photos.length > 0 ? 'Add more photos' : 'Tap to add photos'}
-                    </p>
-                    <p className="text-xs text-stub-muted/60 mt-0.5">
-                      JPEG, PNG or WebP · Max 10 MB each
-                    </p>
+                    <Image className="w-6 h-6 mx-auto mb-1.5 text-stub-muted" aria-hidden="true" />
+                    <span className="block text-sm text-stub-text">
+                      {photos.length > 0 ? 'Add more photos' : 'Add photos'}
+                    </span>
+                    <span className="block text-xs text-stub-muted mt-0.5">
+                      JPEG, PNG or WebP. 10 MB each at most.
+                    </span>
                   </button>
                 )}
               </div>
@@ -1001,11 +1115,90 @@ export function CreateStubPage(): React.JSX.Element {
                 </p>
                 <Input
                   placeholder="Names or handles, separated by commas..."
+                  aria-label="Who were you with? Names separated by commas"
                   value={companionsText}
                   onChange={(e) => setCompanionsText(e.target.value)}
                 />
-                <p className="text-[10px] text-stub-muted mt-1">e.g. Sarah, @mikejones, my brother</p>
+                <p className="text-xs text-stub-muted mt-1">e.g. Sarah, @mikejones, my brother</p>
               </div>
+
+              <fieldset className="mt-6 border-t border-stub-border pt-4">
+                <legend className="text-sm font-semibold text-stub-text">More about the show (optional)</legend>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_5rem]">
+                  <div>
+                    <label htmlFor="stub-genre" className="block text-xs text-stub-muted mb-1">Genre</label>
+                    <input
+                      id="stub-genre"
+                      type="text"
+                      list="stub-genres"
+                      value={genre}
+                      onChange={(e) => setGenre(e.target.value)}
+                      maxLength={40}
+                      className="w-full min-h-11 bg-stub-surface border rounded-lg px-3 text-base text-stub-text"
+                    />
+                    <datalist id="stub-genres">
+                      {GENRE_LIST.map((g) => <option key={g} value={g} />)}
+                    </datalist>
+                  </div>
+                  <div>
+                    <label htmlFor="stub-city" className="block text-xs text-stub-muted mb-1">City</label>
+                    <input
+                      id="stub-city"
+                      type="text"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      maxLength={80}
+                      autoComplete="address-level2"
+                      className="w-full min-h-11 bg-stub-surface border rounded-lg px-3 text-base text-stub-text"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="stub-state" className="block text-xs text-stub-muted mb-1">State</label>
+                    <input
+                      id="stub-state"
+                      type="text"
+                      value={region}
+                      onChange={(e) => setRegion(e.target.value)}
+                      maxLength={3}
+                      autoComplete="address-level1"
+                      className="w-full min-h-11 bg-stub-surface border rounded-lg px-3 text-base uppercase text-stub-text"
+                    />
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <label htmlFor="stub-links" className="block text-xs text-stub-muted mb-1">Links, one per line</label>
+                  <textarea
+                    id="stub-links"
+                    value={linksText}
+                    onChange={(e) => setLinksText(e.target.value)}
+                    aria-describedby="stub-links-help"
+                    rows={3}
+                    className="w-full bg-stub-surface border rounded-lg p-3 text-base text-stub-text"
+                  />
+                  <p id="stub-links-help" className="text-xs text-stub-muted mt-1">
+                    A web address, or a name and an address: Review | https://example.com/review
+                  </p>
+                  {parseLinks(linksText).rejected.length > 0 && (
+                    <p role="status" className="text-sm text-stub-coral mt-1">
+                      {parseLinks(linksText).rejected.length === 1 ? 'One line is' : `${parseLinks(linksText).rejected.length} lines are`} not
+                      a web address and will be left out.
+                    </p>
+                  )}
+                </div>
+                <div className="mt-3">
+                  <label htmlFor="stub-notes" className="block text-xs text-stub-muted mb-1">Private notes</label>
+                  <textarea
+                    id="stub-notes"
+                    value={privateNotes}
+                    onChange={(e) => setPrivateNotes(e.target.value)}
+                    aria-describedby="stub-notes-help"
+                    rows={3}
+                    maxLength={5000}
+                    className="w-full bg-stub-surface border rounded-lg p-3 text-base text-stub-text"
+                  />
+                  <p id="stub-notes-help" className="text-xs text-stub-muted mt-1">Only you see these, even if the show is public.</p>
+                </div>
+              </fieldset>
             </div>
           )}
 
@@ -1036,62 +1229,65 @@ export function CreateStubPage(): React.JSX.Element {
               </button>
 
               {/* Song list */}
-              <div className="space-y-2 mb-4">
-                {songs.map((song, idx) => (
-                  <div key={song.id} className="flex items-center gap-2">
-                    <span className="w-6 text-center text-xs font-mono text-stub-muted shrink-0">
-                      {idx + 1}
-                    </span>
-                    <input
-                      value={song.title}
-                      onChange={(e) => updateSong(song.id, { title: e.target.value })}
-                      placeholder={`Song ${idx + 1}…`}
-                      className="flex-1 min-w-0 bg-stub-surface border border-stub-border rounded-lg px-3 py-2
-                        text-sm text-stub-text placeholder:text-stub-muted/50
-                        focus:outline-none focus:border-stub-amber/50 focus:ring-1 focus:ring-stub-amber/20"
-                    />
-                    {/* Encore toggle */}
-                    <button
-                      onClick={() => updateSong(song.id, { encore: !song.encore })}
-                      aria-label={song.encore ? 'Remove encore' : 'Mark as encore'}
-                      className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold transition-colors
-                        ${song.encore
-                          ? 'bg-stub-amber/20 text-stub-amber border border-stub-amber'
-                          : 'bg-stub-surface text-stub-muted border border-stub-border hover:border-stub-amber/50'
-                        }`}
-                    >
-                      ENC
-                    </button>
-                    {/* Reorder */}
-                    <div className="flex flex-col gap-0.5 shrink-0">
-                      <button
-                        onClick={() => moveSong(song.id, 'up')}
-                        disabled={idx === 0}
-                        aria-label="Move song up"
-                        className="p-0.5 text-stub-muted hover:text-stub-text disabled:opacity-30 disabled:cursor-not-allowed"
-                      >
-                        <ChevronUp className="w-3 h-3" />
-                      </button>
-                      <button
-                        onClick={() => moveSong(song.id, 'down')}
-                        disabled={idx === songs.length - 1}
-                        aria-label="Move song down"
-                        className="p-0.5 text-stub-muted hover:text-stub-text disabled:opacity-30 disabled:cursor-not-allowed"
-                      >
-                        <ChevronDown className="w-3 h-3" />
-                      </button>
-                    </div>
-                    {/* Remove */}
-                    <button
-                      onClick={() => removeSong(song.id)}
-                      aria-label="Remove song"
-                      className="shrink-0 p-1 text-stub-muted hover:text-stub-coral transition-colors"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
+              <ol className="space-y-3 mb-4">
+                {songs.map((song, idx) => {
+                  const name = song.title.trim() || `song ${idx + 1}`;
+                  const smallButton = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-xs font-mono font-bold disabled:cursor-not-allowed disabled:text-stub-border disabled:border-stub-border';
+                  return (
+                    <li key={song.id} className="flex flex-wrap items-center gap-2">
+                      <span aria-hidden="true" className="w-6 text-center text-xs font-mono text-stub-muted shrink-0">
+                        {idx + 1}
+                      </span>
+                      <input
+                        value={song.title}
+                        onChange={(e) => updateSong(song.id, { title: e.target.value })}
+                        aria-label={`Song ${idx + 1} title`}
+                        placeholder={`Song ${idx + 1}`}
+                        className="flex-1 min-w-[9rem] min-h-11 bg-stub-surface border rounded-lg px-3
+                          text-base text-stub-text placeholder:text-stub-muted"
+                      />
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => updateSong(song.id, { encore: !song.encore })}
+                          aria-pressed={song.encore}
+                          className={`${smallButton} ${song.encore
+                            ? 'bg-stub-amber/20 text-stub-amber border-stub-amber'
+                            : 'bg-stub-surface text-stub-muted border-stub-border-light'}`}
+                        >
+                          Encore<span className="sr-only">: {name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveSong(song.id, 'up')}
+                          disabled={idx === 0}
+                          aria-label={`Move ${name} up`}
+                          className={`${smallButton} border-stub-border-light text-stub-text`}
+                        >
+                          <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveSong(song.id, 'down')}
+                          disabled={idx === songs.length - 1}
+                          aria-label={`Move ${name} down`}
+                          className={`${smallButton} border-stub-border-light text-stub-text`}
+                        >
+                          <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSong(song.id)}
+                          aria-label={`Remove ${name}`}
+                          className={`${smallButton} border-stub-border-light text-stub-coral`}
+                        >
+                          <X className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
 
               <Button variant="ghost" size="sm" className="w-full" onClick={addSong}>
                 + Add song
@@ -1172,7 +1368,7 @@ export function CreateStubPage(): React.JSX.Element {
                   value={companionsText}
                   onChange={(e) => setCompanionsText(e.target.value)}
                 />
-                <p className="text-[10px] text-stub-muted mt-1">e.g. Sarah, @mikejones, my brother</p>
+                <p className="text-xs text-stub-muted mt-1">e.g. Sarah, @mikejones, my brother</p>
               </div>
 
               <div>
@@ -1214,31 +1410,52 @@ export function CreateStubPage(): React.JSX.Element {
               <h2 className="font-display font-bold text-stub-text text-xl mb-1">Ready to publish?</h2>
               <p className="text-sm text-stub-muted mb-6">Choose who can see your Stub.</p>
 
-              <div className="space-y-2 mb-6">
+              <div className="space-y-2 mb-6" role="group" aria-label="Who can see this show">
                 {([
-                  { value: 'public' as const, label: 'Public', desc: 'Anyone can see this Stub' },
+                  { value: 'public' as const, label: 'Public', desc: 'Anyone signed in can see this show' },
                   { value: 'friends' as const, label: 'Friends Only', desc: 'Only your followers' },
                   { value: 'private' as const, label: 'Private', desc: 'Just for you' },
                 ]).map(({ value, label, desc }) => (
                   <button
                     key={value}
+                    type="button"
+                    aria-pressed={visibility === value}
                     onClick={() => setVisibility(value)}
-                    className={`w-full text-left p-3 rounded-lg transition-colors
+                    className={`w-full text-left p-3 rounded-lg transition-colors border-2
                       ${visibility === value
-                        ? 'bg-stub-amber/10 border-2 border-stub-amber'
-                        : 'bg-stub-surface border border-stub-border hover:border-stub-amber/50'
+                        ? 'bg-stub-amber/10 border-stub-amber'
+                        : 'bg-stub-surface border-stub-border-light hover:bg-stub-surface-hover'
                       }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="text-sm font-semibold text-stub-text">{label}</div>
-                        <div className="text-xs text-stub-muted">{desc}</div>
-                      </div>
-                      {visibility === value && <Check className="w-4 h-4 text-stub-amber" />}
-                    </div>
+                    <span className="flex items-center justify-between">
+                      <span>
+                        <span className="block text-sm font-semibold text-stub-text">{label}</span>
+                        <span className="block text-xs text-stub-muted">{desc}</span>
+                      </span>
+                      {visibility === value && <Check className="w-4 h-4 text-stub-amber" aria-hidden="true" />}
+                    </span>
                   </button>
                 ))}
               </div>
+
+              {publicBlocked && (
+                <div role="alert" className="mb-6 rounded-lg border border-stub-coral p-3">
+                  <p className="text-sm font-semibold text-stub-text">
+                    {undescribedPhotos === 1 ? 'One photo has' : `${undescribedPhotos} photos have`} no description yet.
+                  </p>
+                  <p className="mt-1 text-sm text-stub-muted">
+                    A public show needs a description on every photo, so people using a screen reader are not left out.
+                    Add the descriptions, or keep this show private for now.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep(isPreEvent ? 'going' : 'capture')}
+                    className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-stub-amber underline underline-offset-4"
+                  >
+                    Go back and describe the photos
+                  </button>
+                </div>
+              )}
 
               {/* Photo summary */}
               {photos.length > 0 && (
@@ -1265,7 +1482,7 @@ export function CreateStubPage(): React.JSX.Element {
                 size="lg"
                 className="w-full"
                 onClick={handlePublish}
-                disabled={isPublishing}
+                disabled={isPublishing || publicBlocked}
               >
                 {isPublishing
                   ? (isEditMode ? 'Updating...' : 'Publishing...')

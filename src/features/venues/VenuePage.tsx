@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
   ArrowLeft, MapPin, Calendar, Accessibility, Star,
-  ExternalLink, Clock, ChevronDown, Lightbulb, Music,
+  Clock, ChevronDown, Lightbulb, Music,
   Video, Play,
   Navigation, Phone, Globe, Ticket,
 } from 'lucide-react';

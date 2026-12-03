@@ -2,12 +2,16 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
     // Users: authenticated users can read any profile, only owner can write own doc.
     // Other users can update ONLY the followers array (for follow/unfollow).
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow create, delete: if request.auth != null && request.auth.uid == userId;
-      allow update: if request.auth != null && (
+      allow read: if signedIn();
+      allow create, delete: if signedIn() && request.auth.uid == userId;
+      allow update: if signedIn() && (
         request.auth.uid == userId ||
         onlyFollowersChanged()
       );
@@ -15,38 +19,87 @@ service cloud.firestore {
       function onlyFollowersChanged() {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followers']);
       }
+
+      // Saved playlists and import batches: private to their owner.
+      match /playlists/{playlistId} {
+        allow read, delete: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn() && request.auth.uid == userId
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 200
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 1000
+          && request.resource.data.tracks is list
+          && request.resource.data.tracks.size() <= 500;
+      }
+      match /imports/{batchId} {
+        allow read, write: if signedIn() && request.auth.uid == userId;
+
+        // The rows of an import: what was typed and what it was matched to.
+        match /rows/{rowId} {
+          allow read, write: if signedIn() && request.auth.uid == userId;
+        }
+      }
     }
 
     // Stubs: public stubs readable by any authenticated user,
     // friends-only/private stubs readable only by owner.
     // Owner can CRUD. Other users can update reactions/comments on public stubs.
     match /stubs/{stubId} {
-      allow read: if request.auth != null && (
+      allow read: if signedIn() && (
         resource.data.visibility == 'public' ||
         resource.data.userId == request.auth.uid
       );
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow update: if request.auth != null && (
-        resource.data.userId == request.auth.uid ||
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && withinLimits();
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && (
+        (
+          resource.data.userId == request.auth.uid
+          // A stub cannot be handed to another user.
+          && request.resource.data.userId == resource.data.userId
+          && withinLimits()
+        ) ||
         (resource.data.visibility == 'public' && onlyEngagementChanged())
       );
 
       function onlyEngagementChanged() {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'comments']);
       }
+
+      // Size limits that keep a stub well under Firestore's 1 MB document limit.
+      function withinLimits() {
+        let photos = request.resource.data.get('photos', []);
+        let links = request.resource.data.get('links', []);
+        let notes = request.resource.data.get('privateNotes', '');
+        return photos is list && photos.size() <= 60
+          && links is list && links.size() <= 20
+          && notes is string && notes.size() <= 5000;
+      }
     }
+
     match /briefings/{artistId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
       allow write: if false;
+    }
+
+    // Apple Music matches, shared by all users. Written only by Cloud Functions.
+    match /appleSongs/{songKey} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // How many Apple Music lookups each person has used today. Cloud Functions only.
+    match /appleUsage/{userId} {
+      allow read, write: if false;
     }
 
     // Venue notes: users can only read/write their own notes
     match /venueNotes/{noteId} {
-      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
     }
   }
 }

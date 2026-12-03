@@ -47,7 +47,7 @@ export function DiscoveryPage(): React.JSX.Element {
   const [carouselTab, setCarouselTab] = useState<'tonight' | 'venues'>('venues');
   const { location: userLocation } = useAppLocation();
 
-  const { events, artists, venues, isLoading, error, hasMore, loadMore, refresh, totalResults } = useEvents({
+  const { events, artists, venues, isLoading, error, hasMore, loadMore, refresh } = useEvents({
     genre: activeGenre !== 'All' ? activeGenre : undefined,
   });
 
@@ -416,7 +416,7 @@ export function DiscoveryPage(): React.JSX.Element {
             <button
               onClick={() => setViewMode('map')}
               className={`flex items-center gap-1 px-2.5 py-1.5 text-xs transition-colors ${
-                viewMode === 'map' ? 'bg-stub-amber/10 text-stub-amber' : 'text-stub-muted hover:text-stub-text'
+                (viewMode as 'list' | 'map') === 'map' ? 'bg-stub-amber/10 text-stub-amber' : 'text-stub-muted hover:text-stub-text'
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" />

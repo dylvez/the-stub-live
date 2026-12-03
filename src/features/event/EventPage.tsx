@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft, MapPin, Calendar, Clock, Globe,
+  ArrowLeft, MapPin,
   Ticket, Music, Lightbulb, Headphones, Share2, Navigation,
 } from 'lucide-react';
 import { Card, Badge, Button, EmptyState } from '@/components/ui';
@@ -107,12 +107,6 @@ export function EventPage(): React.JSX.Element {
     day: 'numeric',
     year: 'numeric',
   });
-  const doorsTimeStr = event.doorsTime
-    ? toDate(event.doorsTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-    : null;
-  const showTimeStr = event.showTime
-    ? toDate(event.showTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-    : doorsTimeStr;
 
   const hasSupportActs = supportActNames.length > 0 || event.artistIds.length > 1;
   const hasTicketUrl = Boolean(resolvedTicketUrl);

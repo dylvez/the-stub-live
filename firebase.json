@@ -33,7 +33,9 @@
       "codebase": "default",
       "ignore": [
         "node_modules",
-        ".git"
+        ".git",
+        ".env.local",
+        ".secret.local"
       ]
     }
   ],
@@ -54,5 +56,23 @@
   },
   "storage": {
     "rules": "storage.rules"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8686
+    },
+    "functions": {
+      "port": 5001
+    },
+    "storage": {
+      "port": 9199
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
   }
 }

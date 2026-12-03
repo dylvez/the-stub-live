@@ -139,9 +139,9 @@ export function useArtist(id: string | undefined): UseArtistReturn {
 
       // Enrich in parallel (non-blocking — UI shows base data immediately)
       const enrichmentPromises: Promise<void>[] = [];
-      let lfmInfo: { bio?: string; listeners?: number } | null = null; // captured for AI briefing
-      let discogsData: DiscogsArtistInfo | null = null; // captured for AI briefing
-      let geniusData: GeniusArtistInfo | null = null; // captured for AI briefing
+      let lfmInfo = null as { bio?: string; listeners?: number } | null; // captured for AI briefing
+      let discogsData = null as DiscogsArtistInfo | null; // captured for AI briefing
+      let geniusData = null as GeniusArtistInfo | null; // captured for AI briefing
       let geniusSongDescs: string[] = []; // captured for AI briefing
 
       // Last.fm enrichment

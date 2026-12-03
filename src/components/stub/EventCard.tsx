@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { MapPin, Calendar, Clock, ExternalLink, Users, Ticket } from 'lucide-react';
+import { MapPin, Calendar, Clock, Users, Ticket } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { StubItButton } from '@/components/ui/StubItButton';
 import { getArtistDisplayImage } from '@/utils/artistImage';
@@ -75,8 +75,6 @@ export function EventCard({
   venueNeighborhood,
   date,
   doorsTime,
-  priceMin,
-  priceMax,
   matchScore,
   ticketUrl,
   isTonight,

@@ -1,7 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GoogleMap, useJsApiLoader, MarkerF, InfoWindowF } from '@react-google-maps/api';
-import { Calendar, MapPin, PenTool } from 'lucide-react';
 import { apiKeys } from '@/services/api/config';
 import type { EventData, VenueData, ArtistData } from '@/types';
 

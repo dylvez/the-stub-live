@@ -25,9 +25,10 @@ export function TopBar(): React.JSX.Element {
                 navigate('/');
               }
             }}
-            className="flex items-center gap-2"
+            aria-label="The Stub Live, home"
+            className="flex min-h-11 items-center gap-2"
           >
-            <img src="/images/logo-stub-v4.png" alt="The Stub Live" className="w-8 h-8 rounded-lg hidden sm:block" />
+            <img src="/images/logo-stub-v4.png" alt="" className="w-8 h-8 rounded-lg hidden sm:block" />
             <span className="font-display font-bold text-stub-text text-sm tracking-tight">
               THE STUB LIVE
             </span>
@@ -52,6 +53,7 @@ export function TopBar(): React.JSX.Element {
                 </button>
                 <button
                   onClick={() => navigate('/profile')}
+                  aria-label="Your profile"
                   className="w-8 h-8 rounded-full overflow-hidden ml-1 border-2 border-transparent hover:border-stub-amber transition-colors"
                 >
                   {user.photoURL ? (

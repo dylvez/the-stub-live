@@ -3,6 +3,9 @@
 import { apiFetch, apiKeys, isSetlistFmConfigured } from './config';
 import { cacheGet, cacheSet, CacheTTL } from './cache';
 import type { SetlistSong } from '@/types';
+import {
+  candidateFromSetlistFm, sfmDate, type Candidate, type SetlistQuery, type SfmSetlist as RawSetlist,
+} from '@/features/journal/import/match';
 
 const PROXY_BASE = '/api/setlistfm/rest/1.0';
 
@@ -120,4 +123,20 @@ export async function getArtistSetlists(mbid: string, limit = 5): Promise<Setlis
 
   cacheSet(cacheKey, results, CacheTTL.SETLISTFM, true);
   return results;
+}
+
+/**
+ * Find shows for the import: an artist on a date, in a year, or (with neither) their recent
+ * shows. Throws when the lookup fails, so the caller can tell "nothing found" from "could not
+ * ask". Not cached: each row of an import is looked up once and its answer is saved with it.
+ */
+export async function findSetlists(query: SetlistQuery): Promise<Candidate[]> {
+  if (!isSetlistFmConfigured) throw new Error('setlist.fm is not set up for this app.');
+  const params = new URLSearchParams({ artistName: query.artistName, p: '1' });
+  if (query.date) params.set('date', sfmDate(query.date));
+  else if (query.year) params.set('year', query.year);
+  if (query.cityName) params.set('cityName', query.cityName);
+  if (query.stateCode) params.set('stateCode', query.stateCode);
+  const raw = await fetchSetlists(`/search/setlists?${params.toString()}`) as unknown as RawSetlist[];
+  return raw.map(candidateFromSetlistFm).filter((c): c is Candidate => c !== null);
 }

@@ -4,6 +4,8 @@ export type StubVisibility = 'public' | 'friends' | 'private';
 export type StubStatus = 'going' | 'attended';
 export type ReactionType = '🔥' | '🎶' | '💀' | '🤘' | '❤️' | '😭';
 export type SetlistSource = 'setlistfm' | 'user' | 'ai_assisted';
+export type StubImportSource = 'showbook' | 'paste' | 'csv';
+export type StubImportConfidence = 'exact' | 'likely' | 'unmatched';
 
 export interface VibeRating {
   energy: number;
@@ -18,21 +20,42 @@ export interface SetlistSong {
   notes?: string;
   isCover: boolean;
   originalArtist?: string;
+  /** Intro or outro played from tape, not performed. Left out of playlists. */
+  tape?: boolean;
   // Genius enrichment (populated async after Stub save)
   geniusId?: number;
   geniusSongDescription?: string;
   geniusUrl?: string;
 }
 
-export interface StubSetlist {
+export interface SetlistSet {
+  name?: string;
+  /** 0 or absent = main set, 1 = first encore, 2 = second encore. */
+  encore?: number;
   songs: SetlistSong[];
+}
+
+/**
+ * A stored setlist. New writes use `sets`; older stubs have a flat `songs` list.
+ * Always read through `normalizeSetlist()` / `flatSongs()` in features/journal/lib/setlist.
+ */
+export interface StubSetlist {
+  sets?: SetlistSet[];
+  songs?: SetlistSong[];
+  /**
+   * Who played, as the setlist's source names them, when that is not how the stub names them
+   * ("King Gizzard & the Lizard Wizard" on a stub that says "King Gizzard"). Acts sharing a
+   * bill are separated by " / ". Used to credit songs in playlists.
+   */
+  artist?: string;
   source: SetlistSource;
   setlistfmId?: string;
+  url?: string;
 }
 
 export interface StubNarrative {
   body: string;
-  aiPromptResponses: {
+  aiPromptResponses?: {
     prompt: string;
     response: string;
   }[];
@@ -43,6 +66,42 @@ export interface StubPhoto {
   storageRef?: string;
   caption?: string;
   timestamp?: Timestamp;
+  thumbUrl?: string;
+  thumbRef?: string;
+  /** Description for screen readers. Required before a stub can be made public. */
+  alt?: string;
+  /** "YYYY-MM-DDTHH:mm", wall-clock time at the venue. */
+  takenAt?: string;
+  width?: number;
+  height?: number;
+  /** Preferred for cards, the home slideshow and Wrapped. */
+  featured?: boolean;
+}
+
+export interface StubVideo {
+  provider: 'youtube';
+  videoId: string;
+  title: string;
+  channel?: string;
+  publishedAt?: string;
+}
+
+export interface StubLink {
+  label: string;
+  url: string;
+}
+
+export interface StubImport {
+  source: StubImportSource;
+  /** The Showbook show id, or the row number in a pasted list or sheet. */
+  sourceId?: string;
+  batchId: string;
+  confidence: StubImportConfidence;
+  /**
+   * True when the stub was made by hand before the import, which only linked it to its source
+   * and filled in what was missing. Undoing the batch must never delete such a stub.
+   */
+  linkedOnly?: boolean;
 }
 
 export interface StubReaction {
@@ -57,6 +116,67 @@ export interface StubComment {
   timestamp: Timestamp;
 }
 
+/**
+ * A stub as it is stored in Firestore (`stubs/{id}`): flat artist and venue names.
+ * Every field added for the Showbook archive is optional, so older stubs stay valid.
+ * See docs/superpowers/specs/2026-12-03-showbook-archive-design.md, section 1.
+ */
+export interface StubRecord {
+  id: string;
+  userId: string;
+  eventId?: string;
+  artistIds?: string[];
+  artistName: string;
+  venueId?: string;
+  venueName: string;
+  artistImage?: string;
+  /** Kept for existing queries. Readers should prefer `showDate` (see lib/dates). */
+  date: Timestamp | string;
+  /** "YYYY-MM-DD", the date at the venue. Canonical for the archive. */
+  showDate?: string;
+  /** Running order for shows on the same day (festival sets). */
+  sortIndex?: number;
+  genre?: string;
+  city?: string;
+  state?: string;
+  /** ISO 3166-1 alpha-2. Absent means "US". */
+  country?: string;
+  /** City centre, set when the stub is created or imported. */
+  geo?: { lat: number; lng: number };
+
+  rating?: number;
+  vibeRating?: VibeRating;
+  highlights?: string[];
+  standoutSong?: string;
+  /** Free-text names of who came along. Never includes the owner. */
+  companions?: string[];
+
+  setlist?: StubSetlist;
+  narrative?: StubNarrative;
+  photoCount?: number;
+  photos?: StubPhoto[];
+  videos?: StubVideo[];
+  links?: StubLink[];
+  /** Owner-only working notes. Never shown on a public stub. */
+  privateNotes?: string;
+  import?: StubImport;
+
+  status?: StubStatus;
+  visibility: StubVisibility;
+  reactions?: StubReaction[];
+  comments?: StubComment[];
+  shares?: number;
+  displayName?: string;
+  createdAt: Timestamp | string;
+  updatedAt: Timestamp | string;
+  publishedAt?: Timestamp | string;
+}
+
+/**
+ * @deprecated The normalised shape from the original spec. Nothing stores it; only the
+ * unused `StubCard` component still reads it. Use `StubRecord`. Goes away when the archive
+ * screens are rebuilt.
+ */
 export interface StubData {
   id: string;
   userId: string;

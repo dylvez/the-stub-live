@@ -28,12 +28,12 @@ export function Input({
       )}
       <div className="relative">
         {icon === 'search' && (
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stub-muted" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stub-muted" aria-hidden="true" />
         )}
         <input
           id={inputId}
           className={`w-full bg-stub-surface border border-stub-border rounded-lg px-3 py-2
-            text-stub-text placeholder:text-stub-muted/50
+            text-stub-text placeholder:text-stub-muted
             focus:outline-none focus:border-stub-amber/50 focus:ring-1 focus:ring-stub-amber/20
             transition-colors
             ${icon ? 'pl-10' : ''}
@@ -45,7 +45,7 @@ export function Input({
           <button
             type="button"
             onClick={onClear}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-stub-muted hover:text-stub-text transition-colors"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center text-stub-muted hover:text-stub-text transition-colors"
             aria-label="Clear search"
           >
             <X className="w-4 h-4" />

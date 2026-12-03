@@ -1,15 +1,49 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Stub photos: stubs/{stubId}/{photoId}
-    match /stubs/{stubId}/{photoId} {
-      // Anyone can read (images may be embedded in public stubs)
-      allow read: if true;
+    function signedIn() {
+      return request.auth != null;
+    }
 
-      // Only authenticated users can write; enforce 10 MB size limit and allowed types
-      allow write: if request.auth != null
-        && request.resource.size <= 10 * 1024 * 1024
+    function stubPath(stubId) {
+      return /databases/(default)/documents/stubs/$(stubId);
+    }
+
+    // True when the stub document exists and belongs to this user.
+    function stubOwnedBy(stubId, uid) {
+      return firestore.exists(stubPath(stubId))
+        && firestore.get(stubPath(stubId)).data.userId == uid;
+    }
+
+    // True when the stub document exists, belongs to this user, and is public.
+    function publicStubOf(stubId, uid) {
+      return stubOwnedBy(stubId, uid)
+        && firestore.get(stubPath(stubId)).data.visibility == 'public';
+    }
+
+    function validImage() {
+      return request.resource.size <= 10 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    // Stub photos: users/{uid}/stubs/{stubId}/{fileName}
+    // Only the owner writes. The owner always reads; anyone reads once the stub is public.
+    // Photos are uploaded before the stub document is saved, so writes do not depend on it.
+    match /users/{uid}/stubs/{stubId}/{fileName} {
+      allow read: if (signedIn() && request.auth.uid == uid) || publicStubOf(stubId, uid);
+      allow create, update: if signedIn() && request.auth.uid == uid && validImage();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Photos uploaded before December 2026: stubs/{stubId}/{photoId}
+    // No new uploads here. The owner of the stub can read and delete; anyone reads once the
+    // stub is public.
+    match /stubs/{stubId}/{photoId} {
+      allow read: if (signedIn() && stubOwnedBy(stubId, request.auth.uid))
+        || (firestore.exists(stubPath(stubId))
+            && firestore.get(stubPath(stubId)).data.visibility == 'public');
+      allow create, update: if false;
+      allow delete: if signedIn() && stubOwnedBy(stubId, request.auth.uid);
     }
   }
 }

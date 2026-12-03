@@ -1,26 +1,89 @@
 @import "tailwindcss";
 
+/*
+ * Themes. Three palettes, chosen with data-theme on <html> (see src/utils/theme.ts):
+ *   night (default)  purple-dark with amber
+ *   stage            light paper with dark amber and stage purple
+ *   mono             black on white
+ * They come from the Showbook catalog. Every text and control pairing is checked against
+ * WCAG 2.2 AA by tests/unit/contrast.test.ts; change a colour here and that test must still pass.
+ *
+ * The stub-* names are the app's long-standing tokens, so every screen follows the theme.
+ * "amber" is the accent in every theme (it is dark amber on light paper, black in mono).
+ */
 @theme {
-  /* Moody Concert Hall palette */
-  --color-stub-bg: #0A0A12;
-  --color-stub-surface: #161324;
-  --color-stub-surface-hover: #1E1A30;
-  --color-stub-amber: #E8A838;
-  --color-stub-amber-dim: #B8852C;
-  --color-stub-coral: #FF4F6D;
-  --color-stub-cyan: #4FC4FF;
-  --color-stub-violet: #7B68EE;
-  --color-stub-green: #2ECC71;
-  --color-stub-orange: #F59E0B;
-  --color-stub-text: #EEEAF0;
-  --color-stub-muted: #7A7688;
-  --color-stub-border: #2A2730;
-  --color-stub-border-light: #3A3740;
+  /* night: also the fallback when no theme is set */
+  --color-stub-bg: #15121c;
+  --color-stub-surface: #1f1a29;
+  --color-stub-surface-hover: #2a2337;
+  --color-stub-text: #f1eef6;
+  --color-stub-muted: #b2a9c2;
+  --color-stub-border: #332c40;        /* hairlines and card edges: decoration */
+  --color-stub-border-light: #857c94;  /* edges of controls: 3:1 or better on every surface */
+  --color-stub-amber: #ffc15e;
+  --color-stub-amber-dim: #ffb238;
+  --color-stub-coral: #ff8597;
+  --color-stub-cyan: #6fcfff;
+  --color-stub-violet: #c4a6ff;
+  --color-stub-green: #5fdc94;
+  --color-stub-orange: #ffb347;
+  --color-stub-focus: #d9c6ff;
+  --color-stub-spot: #ffb238;          /* amber spot ink: decoration only, never text */
+  --color-stub-on-spot: #15121c;       /* text on a spot-ink block */
 
   /* Typography */
-  --font-display: 'Outfit', system-ui, sans-serif;
-  --font-body: 'DM Sans', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
+  --font-body: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --sb-shadow: 0 1px 0 rgba(0, 0, 0, .4), 0 10px 28px -12px rgba(0, 0, 0, .8);
+}
+
+:root[data-theme="stage"] {
+  color-scheme: light;
+  --color-stub-bg: #eceaf0;
+  --color-stub-surface: #f8f7fa;
+  --color-stub-surface-hover: #e2deea;
+  --color-stub-text: #1d1726;
+  --color-stub-muted: #50485c;
+  --color-stub-border: #cbc6d2;
+  --color-stub-border-light: #77717f;
+  --color-stub-amber: #6b4600;
+  --color-stub-amber-dim: #543600;
+  --color-stub-coral: #971429;
+  --color-stub-cyan: #004f71;
+  --color-stub-violet: #4b2a7a;
+  --color-stub-green: #125434;
+  --color-stub-orange: #6e3b00;
+  --color-stub-focus: #4b2a7a;
+  --color-stub-spot: #ffb238;
+  --color-stub-on-spot: #1d1726;
+  --sb-shadow: 0 1px 0 rgba(29, 23, 38, .06), 0 8px 24px -12px rgba(29, 23, 38, .25);
+}
+
+:root[data-theme="mono"] {
+  color-scheme: light;
+  --color-stub-bg: #ffffff;
+  --color-stub-surface: #ffffff;
+  --color-stub-surface-hover: #ededed;
+  --color-stub-text: #000000;
+  --color-stub-muted: #3a3a3a;
+  --color-stub-border: #c8c8c8;
+  --color-stub-border-light: #6e6e6e;
+  --color-stub-amber: #000000;
+  --color-stub-amber-dim: #333333;
+  --color-stub-coral: #000000;
+  --color-stub-cyan: #000000;
+  --color-stub-violet: #000000;
+  --color-stub-green: #000000;
+  --color-stub-orange: #000000;
+  --color-stub-focus: #0b57d0;
+  --color-stub-spot: #000000;
+  --color-stub-on-spot: #ffffff;
+  --sb-shadow: none;
 }
 
 body {
@@ -28,10 +91,70 @@ body {
   margin: 0;
 }
 
+/*
+ * These rules are outside Tailwind's layers on purpose, so they win over utility classes such
+ * as focus:outline-none that older screens still carry.
+ */
+
+/* Keep a focused control clear of the fixed top bar and bottom navigation. */
+html {
+  scroll-padding-top: 5rem;
+  scroll-padding-bottom: 6rem;
+}
+
+/* Keyboard focus is always visible, in every theme and in forced-colors mode. */
+:focus-visible {
+  outline: 2px solid var(--color-stub-focus);
+  outline-offset: 2px;
+}
+
+/* The edge of a form control must stand out from the page (3:1). */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  border-color: var(--color-stub-border-light);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Forced colors removes backgrounds, so a chosen item needs an outline to show it is chosen. */
+@media (forced-colors: active) {
+  [aria-pressed="true"],
+  [aria-current="page"],
+  [aria-current="date"],
+  [aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.sr-only-focusable:not(:focus):not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 #root {
   min-height: 100svh;
   display: flex;
   flex-direction: column;
+}
+
+/* A flex child may not grow wider than the screen, so wide content scrolls inside its own
+   box (the shows table, for one) and the page never scrolls sideways. */
+#root > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 ::-webkit-scrollbar {
@@ -134,17 +257,149 @@ body {
    Opacity scale: /10 icon bg, /15 badges+tinted buttons, /20 badge hover,
    /25 tinted button hover, /30 accent borders, /50 border hover+focus rings */
 .glow-amber {
-  box-shadow: 0 0 20px rgba(232, 168, 56, 0.15), 0 0 40px rgba(232, 168, 56, 0.05);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--color-stub-amber) 15%, transparent), 0 0 40px color-mix(in srgb, var(--color-stub-amber) 5%, transparent);
 }
 
 .glow-coral {
-  box-shadow: 0 0 20px rgba(255, 79, 109, 0.15), 0 0 40px rgba(255, 79, 109, 0.05);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--color-stub-coral) 15%, transparent), 0 0 40px color-mix(in srgb, var(--color-stub-coral) 5%, transparent);
 }
 
 .glow-cyan {
-  box-shadow: 0 0 20px rgba(79, 196, 255, 0.15), 0 0 40px rgba(79, 196, 255, 0.05);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--color-stub-cyan) 15%, transparent), 0 0 40px color-mix(in srgb, var(--color-stub-cyan) 5%, transparent);
 }
 
 .glow-violet {
-  box-shadow: 0 0 20px rgba(123, 104, 238, 0.15), 0 0 40px rgba(123, 104, 238, 0.05);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--color-stub-violet) 15%, transparent), 0 0 40px color-mix(in srgb, var(--color-stub-violet) 5%, transparent);
 }
+
+/* ---------- Showbook: the archive ---------- */
+
+/* Big screenprint heading with a two-ink misregistration shadow. */
+.sb-display {
+  font-family: var(--font-display);
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: .92;
+  letter-spacing: .005em;
+}
+.sb-print {
+  text-shadow:
+    .045em .03em 0 color-mix(in srgb, var(--color-stub-spot) 85%, transparent),
+    -.03em -.02em 0 color-mix(in srgb, var(--color-stub-violet) 55%, transparent);
+}
+:root[data-theme="mono"] .sb-print { text-shadow: none; }
+
+/* A show card's picture area: a photo, or the typographic card below. */
+.sb-art {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 2px solid var(--color-stub-text);
+  border-radius: 4px;
+  background: var(--color-stub-surface);
+  box-shadow: var(--sb-shadow);
+  transition: transform .15s ease;
+}
+a:hover > .sb-art, a:focus-visible > .sb-art { transform: translateY(-3px) rotate(-.4deg); }
+.sb-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Typographic card: stands in when a show has no photo. Four ink layouts, picked from the
+   show's id so a show always gets the same one. */
+.sb-tp {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: .9rem .85rem;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.sb-tp-name {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  line-height: .95;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.25rem, calc((100cqw - 1.7rem) / (var(--len, 8) * .52)), 3.2rem);
+}
+.sb-tp-name > span { background: var(--tpbg); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 .12em; }
+.sb-tp-foot {
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
+  margin: 0;
+  background: var(--tpbg);
+  padding: .3rem .45rem .2rem 0;
+  font: 600 .75rem/1.25 var(--font-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.sb-tp-shape { position: absolute; z-index: 1; border-radius: 50%; }
+.sb-tp.v0 { --tpbg: var(--color-stub-violet); background: var(--tpbg); color: var(--color-stub-bg); }
+.sb-tp.v0 .sb-tp-shape { width: 85%; aspect-ratio: 1; right: -30%; bottom: -18%; background: var(--color-stub-spot); }
+.sb-tp.v1 { --tpbg: var(--color-stub-surface); background: var(--tpbg); color: var(--color-stub-text); }
+.sb-tp.v1 .sb-tp-shape { width: 120%; aspect-ratio: 1; left: -40%; top: 28%; background: var(--color-stub-spot); }
+.sb-tp.v2 { --tpbg: var(--color-stub-spot); background: var(--tpbg); color: var(--color-stub-on-spot); }
+.sb-tp.v2 .sb-tp-shape { width: 70%; aspect-ratio: 1; right: -12%; top: -14%; background: var(--color-stub-violet); }
+.sb-tp.v3 { --tpbg: var(--color-stub-text); background: var(--tpbg); color: var(--color-stub-bg); }
+.sb-tp.v3 .sb-tp-shape { width: 100%; height: 34%; left: 0; bottom: 0; border-radius: 0; background: var(--color-stub-violet); }
+/* Leave room at the top for a festival stamp, so it never covers the name. */
+.sb-tp.stamped { padding-top: 3.1rem; }
+.sb-tp.big { padding: 1.4rem; }
+.sb-tp.big .sb-tp-name { font-size: clamp(2rem, calc((100cqw - 3rem) / (var(--len, 8) * .5)), 5.2rem); }
+.sb-tp.big .sb-tp-foot { font-size: .85rem; }
+
+/* Festival stamp on a card. */
+.sb-stamp {
+  position: absolute;
+  z-index: 3;
+  top: .5rem;
+  right: .5rem;
+  max-width: calc(100% - 1rem);
+  padding: .2rem .45rem;
+  border: 2px solid var(--color-stub-text);
+  border-radius: 3px;
+  background: var(--color-stub-surface);
+  color: var(--color-stub-text);
+  font: 700 .75rem/1.2 var(--font-mono);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  transform: rotate(3deg);
+}
+
+/* The ticket edge: a row of punched holes between a stub's header and its body. */
+.sb-perf {
+  height: 0;
+  border-top: 2px dashed var(--color-stub-border-light);
+}
+
+/* Photo lightbox. Always dark, whatever the theme, so photos read well. */
+dialog.sb-lightbox {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #0d0b12;
+  color: #f1eef6;
+  /* Always dark, whatever the theme, so the focus ring is always the light one (12.5:1 here). */
+  --color-stub-focus: #d9c6ff;
+}
+dialog.sb-lightbox::backdrop { background: #0d0b12; }
+dialog.sb-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 2px solid var(--color-stub-text);
+  border-radius: 8px;
+  background: var(--color-stub-surface);
+  color: var(--color-stub-text);
+}
+dialog.sb-dialog::backdrop { background: rgba(0, 0, 0, .6); }

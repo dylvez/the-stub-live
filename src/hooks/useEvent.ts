@@ -53,9 +53,9 @@ export function useEvent(id: string | undefined): UseEventResult {
     // 2. Scan localStorage caches for the event
     const found = scanCacheForEvent(id);
     if (found) {
-      setEvent(found.event);
-      setArtist(found.artist);
-      setVenue(found.venue);
+      setEvent(found.event ?? null);
+      setArtist(found.artist ?? null);
+      setVenue(found.venue ?? null);
       setIsLoading(false);
       return;
     }
@@ -101,8 +101,8 @@ function scanCacheForEvent(eventId: string): EventRouterState | null {
         const venueMap = new Map(venues);
         return {
           event: matchedEvent,
-          artist: primaryArtistId ? artistMap.get(primaryArtistId) ?? null : null,
-          venue: matchedEvent.venueId ? venueMap.get(matchedEvent.venueId) ?? null : null,
+          artist: primaryArtistId ? artistMap.get(primaryArtistId) : undefined,
+          venue: matchedEvent.venueId ? venueMap.get(matchedEvent.venueId) : undefined,
         };
       }
     }

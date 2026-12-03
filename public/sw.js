@@ -1,4 +1,6 @@
-const CACHE_NAME = 'stub-live-v47';
+// Bumped to v48 when Firebase traffic stopped being cached: activating this version deletes
+// the older caches, which may hold copies of private stub photos.
+const CACHE_NAME = 'stub-live-v48';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -23,8 +25,28 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Sign-in, the database and stored photos can be private. They are never copied into this
+// cache, which outlives sign-out. Firestore keeps its own offline copy, cleared at sign-out.
+const PRIVATE_HOSTS = [
+  'firebasestorage.googleapis.com',
+  'firestore.googleapis.com',
+  'identitytoolkit.googleapis.com',
+  'securetoken.googleapis.com',
+];
+
+function isPrivateRequest(request) {
+  const url = new URL(request.url);
+  if (request.headers.has('authorization')) return true;
+  if (PRIVATE_HOSTS.includes(url.hostname)) return true;
+  if (url.hostname.endsWith('.firebasestorage.app') || url.hostname.endsWith('.firebaseapp.com')) return true;
+  // Local Firebase emulators (npm run emulators) on another port of this machine.
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  return local && url.origin !== self.location.origin;
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (isPrivateRequest(event.request)) return;
 
   event.respondWith(
     fetch(event.request)

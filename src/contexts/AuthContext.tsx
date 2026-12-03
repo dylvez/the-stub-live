@@ -9,7 +9,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '@/services/firebase/config';
+import { auth, db, isFirebaseConfigured, clearLocalCache } from '@/services/firebase/config';
 import type { UserData } from '@/types';
 
 interface AuthContextValue {
@@ -44,6 +44,7 @@ async function ensureUserDoc(firebaseUser: User): Promise<UserData> {
     bio: '',
     location: { city: 'Richmond', state: 'VA', lat: 37.5407, lng: -77.436, radiusMiles: 50 },
     musicPreferences: { genres: [], moods: [], freeformDescription: '' },
+    spotifyConnected: false,
     appleMusicConnected: false,
     stats: { totalShows: 0, totalVenues: 0, totalArtists: 0, memberSince: now },
     following: [],
@@ -106,6 +107,9 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
     if (!isFirebaseConfigured) return;
     await firebaseSignOut(auth);
     setUserData(null);
+    // Remove the signed-out user's cached stubs from this device, then start clean.
+    await clearLocalCache();
+    window.location.assign('/');
   }
 
   function refreshUserData(): void {

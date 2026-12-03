@@ -94,14 +94,14 @@ export function CommentSection({
 
   return (
     <div className="mt-4">
-      <h3 className="text-xs font-mono text-stub-muted uppercase tracking-wider mb-3 flex items-center gap-1.5">
-        <MessageCircle className="w-3.5 h-3.5" />
+      <h2 className="text-xs font-mono text-stub-muted uppercase tracking-wider mb-3 flex items-center gap-1.5">
+        <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
         Comments {localComments.length > 0 && `(${localComments.length})`}
-      </h3>
+      </h2>
 
       {!currentUserId && localComments.length === 0 && (
         <p className="text-sm text-stub-muted text-center py-4">
-          <Link to="/login" className="text-stub-amber hover:underline">Sign in</Link> to join the conversation
+          <Link to="/login" className="inline-flex min-h-6 items-center text-stub-amber underline underline-offset-4">Sign in</Link> to join the conversation
         </p>
       )}
 
@@ -127,7 +127,7 @@ export function CommentSection({
                   <img src={author.avatar} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-stub-amber/30 to-stub-coral/30 flex items-center justify-center">
-                    <span className="text-[10px] font-bold text-stub-amber/60">
+                    <span className="text-xs font-bold text-stub-amber" aria-hidden="true">
                       {(author?.displayName ?? 'U').charAt(0)}
                     </span>
                   </div>
@@ -136,9 +136,9 @@ export function CommentSection({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-stub-text">{author?.displayName ?? 'User'}</span>
-                  <span className="text-[10px] text-stub-muted">{timeAgo(ts)}</span>
+                  <span className="text-xs text-stub-muted">{timeAgo(ts)}</span>
                 </div>
-                <p className="text-sm text-stub-text/90 mt-0.5">{comment.body}</p>
+                <p className="text-sm text-stub-text mt-0.5">{comment.body}</p>
               </div>
             </motion.div>
           );
@@ -148,28 +148,32 @@ export function CommentSection({
       {/* Comment input */}
       {currentUserId && (
         <div className="flex items-center gap-2">
+          <label htmlFor={`comment-${stubId}`} className="sr-only">Add a comment</label>
           <input
+            id={`comment-${stubId}`}
             type="text"
             value={newComment}
             onChange={(e) => setNewComment(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
-            placeholder="Add a comment..."
-            className="flex-1 bg-stub-surface border border-stub-border rounded-full px-4 py-2 text-sm text-stub-text
-              placeholder:text-stub-muted focus:outline-none focus:border-stub-amber/50 transition-colors"
+            placeholder="Add a comment"
+            className="flex-1 min-w-0 min-h-11 bg-stub-surface border rounded-full px-4 text-base text-stub-text
+              placeholder:text-stub-muted"
           />
           <button
+            type="button"
             onClick={handleSubmit}
             disabled={!newComment.trim() || sending}
-            className="p-2 rounded-full bg-stub-amber text-stub-bg hover:bg-stub-amber-dim transition-colors
-              disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Send comment"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stub-amber text-stub-bg hover:bg-stub-amber-dim
+              disabled:bg-stub-surface-hover disabled:text-stub-muted disabled:cursor-not-allowed"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}
       {!currentUserId && localComments.length > 0 && (
         <p className="text-sm text-stub-muted text-center py-3 border-t border-stub-border mt-2">
-          <Link to="/login" className="text-stub-amber hover:underline">Sign in</Link> to join the conversation
+          <Link to="/login" className="inline-flex min-h-6 items-center text-stub-amber underline underline-offset-4">Sign in</Link> to join the conversation
         </p>
       )}
     </div>

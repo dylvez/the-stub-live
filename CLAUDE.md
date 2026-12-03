@@ -126,6 +126,11 @@ VITE_LASTFM_API_KEY=
 
 ## Design Tokens
 
+> **Out of date below.** Since December 2026 the tokens live in `src/index.css`: three themes
+> (Night, Stage light, Mono) set by `data-theme`, fonts Big Shoulders Display / Archivo / IBM Plex
+> Mono, and `tests/unit/contrast.test.ts` guards every colour pairing. Accessibility target is
+> WCAG 2.2 AA. See docs/superpowers/specs/2026-12-03-showbook-archive-design.md.
+
 ### Colors (Tailwind config)
 ```js
 colors: {
@@ -174,7 +179,11 @@ This is the single most important visual element in the app. It should feel like
 | Routing | Feature-based lazy loading | Each feature directory is a route chunk for performance |
 
 ## Testing
-- **Vitest** for unit tests
+- **Vitest** for unit tests: `npm test`
+- Security rules: `npm run test:rules` (starts the Firestore and Storage emulators; needs Java, found automatically from Homebrew's openjdk)
+- The app against local emulators with no real data: `npm run emulators`, then `npm run dev:emu` (http://localhost:5199)
+- Playlists and Apple Music locally: `npm run fake:apple` first (a stand-in catalog on port 8787 with a throwaway key), then the two commands above. The emulators also run the Cloud Functions (port 5001)
+- `npm run build` must pass before a phase is called done
 - **React Testing Library** for component tests
 - **Firebase Emulator Suite** for Firestore rules and Cloud Functions
 - **Manual QA** for AI-generated content quality (briefings, prompts, recommendations)

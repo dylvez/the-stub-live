@@ -340,7 +340,7 @@ export function mapJbPerformerToArtistData(performer: JbPerformer): ArtistData {
     tags: genres,
     images: {
       primary: sanitizeArtistImage(performer.image) ?? '',
-      gallery: sanitizeArtistImage(performer.image) ? [performer.image] : [],
+      gallery: performer.image && sanitizeArtistImage(performer.image) ? [performer.image] : [],
     },
     externalIds: {
       jambaseId: perfId,

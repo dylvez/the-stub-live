@@ -27,7 +27,7 @@ export function LocationPicker({
   const [results, setResults] = useState<CityEntry[]>([]);
   const [searching, setSearching] = useState(false);
   const [radius, setRadius] = useState(currentLocation.radiusMiles);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Debounced async city search
   useEffect(() => {
