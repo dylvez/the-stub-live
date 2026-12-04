@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Music } from 'lucide-react';
@@ -28,6 +29,7 @@ export function LoginPage(): React.JSX.Element {
 
   return (
     <div className="min-h-screen bg-stub-bg flex flex-col items-center justify-center px-6">
+      <Helmet><title>Sign in — The Stub Live</title></Helmet>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

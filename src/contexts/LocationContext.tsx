@@ -6,8 +6,11 @@ interface LocationContextValue {
   location: UserLocation;
   isDetecting: boolean;
   locationSource: 'auto' | 'manual' | 'default';
+  /** Why the last "use my location" did not work, or null. */
+  detectError: string | null;
   setLocation: (location: UserLocation) => void;
-  detectLocation: () => Promise<void>;
+  /** Ask the device where it is. Resolves true when the location changed. */
+  detectLocation: () => Promise<boolean>;
 }
 
 const STORAGE_KEY = 'stub:user-location';
@@ -48,6 +51,7 @@ export function getStoredLocation(): UserLocation {
 export function LocationProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const [location, setLocationState] = useState<UserLocation>(() => loadSavedLocation() ?? defaultLocation);
   const [isDetecting, setIsDetecting] = useState(false);
+  const [detectError, setDetectError] = useState<string | null>(null);
   const [locationSource, setLocationSource] = useState<'auto' | 'manual' | 'default'>(() => {
     return loadSavedLocation() ? 'manual' : 'default';
   });
@@ -55,13 +59,18 @@ export function LocationProvider({ children }: { children: ReactNode }): React.J
   const setLocation = useCallback((loc: UserLocation) => {
     setLocationState(loc);
     setLocationSource('manual');
+    setDetectError(null);
     saveLocation(loc);
   }, []);
 
-  const detectLocation = useCallback(async () => {
-    if (!navigator.geolocation) return;
+  const detectLocation = useCallback(async (): Promise<boolean> => {
+    if (!navigator.geolocation) {
+      setDetectError('This browser cannot share your location. Choose a city instead.');
+      return false;
+    }
 
     setIsDetecting(true);
+    setDetectError(null);
     try {
       const position = await new Promise<GeolocationPosition>((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
@@ -86,22 +95,28 @@ export function LocationProvider({ children }: { children: ReactNode }): React.J
       setLocationState(detectedLocation);
       setLocationSource('auto');
       saveLocation(detectedLocation);
+      return true;
     } catch {
-      // Geolocation denied or failed — keep current location
+      // Denied or failed: keep the current location, and say why nothing changed.
+      setDetectError('Your location was not shared. Choose a city instead, or allow location for this site in your browser settings.');
+      return false;
     } finally {
       setIsDetecting(false);
     }
   }, [location.radiusMiles]);
 
-  // Auto-detect on first load if no saved location
+  // With no saved location, find it silently only where the person has already allowed it.
+  // Otherwise wait for them to ask: a permission prompt on arrival, before they have done
+  // anything, is easy to refuse by reflex and hard to undo.
   useEffect(() => {
-    if (!loadSavedLocation() && navigator.geolocation) {
-      detectLocation();
-    }
+    if (loadSavedLocation() || !navigator.geolocation || !navigator.permissions?.query) return;
+    navigator.permissions.query({ name: 'geolocation' })
+      .then((status) => { if (status.state === 'granted') void detectLocation(); })
+      .catch(() => { /* permissions API unavailable: wait for the button */ });
   }, [detectLocation]);
 
   return (
-    <LocationContext.Provider value={{ location, isDetecting, locationSource, setLocation, detectLocation }}>
+    <LocationContext.Provider value={{ location, isDetecting, locationSource, detectError, setLocation, detectLocation }}>
       {children}
     </LocationContext.Provider>
   );

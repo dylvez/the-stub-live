@@ -86,7 +86,7 @@ export function SearchResults({
                 <Icon className="w-3.5 h-3.5" />
                 {label}
                 {count > 0 && (
-                  <span className={`ml-0.5 text-[10px] ${isActive ? 'text-stub-bg' : 'text-stub-muted'}`}>
+                  <span className={`ml-0.5 text-xs ${isActive ? 'text-stub-bg' : 'text-stub-muted'}`}>
                     {count}
                   </span>
                 )}
@@ -143,7 +143,7 @@ export function SearchResults({
                       {artist?.name ?? 'Unknown Artist'}
                     </div>
                     {supportActs.length > 0 && (
-                      <div className="text-[10px] text-stub-muted/70 truncate">
+                      <div className="text-xs text-stub-muted/70 truncate">
                         w/ {supportActs.slice(0, 2).join(', ')}{supportActs.length > 2 ? ` +${supportActs.length - 2}` : ''}
                       </div>
                     )}
@@ -158,7 +158,7 @@ export function SearchResults({
                     {eventDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: eventDate.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined })}
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {isPast && <Badge variant="muted" className="text-[9px]">Past</Badge>}
+                    {isPast && <Badge variant="muted" className="text-xs">Past</Badge>}
                     {event.source === 'setlistfm' && <img width={12} height={12} src="/images/platform-setlistfm.svg" alt="setlist.fm" className="h-3" />}
                     {event.source === 'bandsintown' && <img width={12} height={12} src="/images/platform-bandsintown.svg" alt="Bandsintown" className="h-3" />}
                     {event.ticketUrl && !isPast && (
@@ -167,7 +167,7 @@ export function SearchResults({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-0.5 text-[10px] text-stub-amber hover:underline"
+                        className="flex items-center gap-0.5 text-xs text-stub-amber hover:underline"
                       >
                         <ExternalLink className="w-2.5 h-2.5" />
                         Tickets
@@ -206,7 +206,7 @@ export function SearchResults({
                 {artist.genres.length > 0 && (
                   <div className="flex gap-1 mt-0.5 flex-wrap">
                     {artist.genres.slice(0, 3).map((g) => (
-                      <Badge key={g} variant="muted" className="text-[10px]">{g}</Badge>
+                      <Badge key={g} variant="muted" className="text-xs">{g}</Badge>
                     ))}
                   </div>
                 )}
@@ -258,8 +258,8 @@ export function SearchResults({
       {/* No results at all */}
       {!isSearching && !hasResults && query.length >= 2 && (
         <div className="text-center py-8 text-stub-muted text-sm">
-          <Search className="w-6 h-6 mx-auto mb-2 text-stub-border-light" />
-          <p>{emptyMessage ?? `No results for \u201c${query}\u201d`}</p>
+          <Search className="w-6 h-6 mx-auto mb-2 text-stub-border-light" aria-hidden="true" />
+          <p role="status">{emptyMessage ?? `No results for \u201c${query}\u201d`}</p>
         </div>
       )}
     </div>

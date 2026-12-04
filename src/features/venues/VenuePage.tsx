@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
@@ -87,6 +87,8 @@ export function VenuePage(): React.JSX.Element {
   type ShowsTab = 'upcoming' | 'recent' | 'youtube';
   const [showsTab, setShowsTab] = useState<ShowsTab>('upcoming');
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
+  const [videosState, setVideosState] = useState<'loading' | 'done' | 'failed'>('loading');
+  const videosAsked = useRef(false);
 
   // AI venue briefing
   const [venueBriefing, setVenueBriefing] = useState<VenueBriefing | null>(null);
@@ -106,6 +108,7 @@ export function VenuePage(): React.JSX.Element {
   const [sfmPastEvents, setSfmPastEvents] = useState<EventData[]>([]);
   const [sfmArtists, setSfmArtists] = useState<Map<string, ArtistData>>(new Map());
   const [sfmLoading, setSfmLoading] = useState(false);
+  const [sfmFailed, setSfmFailed] = useState(false);
 
   useEffect(() => {
     if (!venue?.name || !isSetlistFmConfigured) return;
@@ -117,16 +120,19 @@ export function VenuePage(): React.JSX.Element {
         setSfmPastEvents(converted.events);
         setSfmArtists(converted.artists);
       })
-      .catch(() => {})
+      .catch(() => setSfmFailed(true))
       .finally(() => setSfmLoading(false));
   }, [venue?.name]);
 
   // Fetch YouTube videos when YouTube tab is selected
   useEffect(() => {
-    if (showsTab === 'youtube' && venue && videos.length === 0) {
-      searchLivePerformances(venue.name, 6).then(setVideos).catch(() => {});
+    if (showsTab === 'youtube' && venue && !videosAsked.current) {
+      videosAsked.current = true;
+      searchLivePerformances(venue.name, 6)
+        .then((found) => { setVideos(found); setVideosState('done'); })
+        .catch(() => { videosAsked.current = false; setVideosState('failed'); }); // reopening the tab tries again
     }
-  }, [showsTab, venue, videos.length]);
+  }, [showsTab, venue]);
 
   if (isLoading) {
     return (
@@ -366,7 +372,7 @@ export function VenuePage(): React.JSX.Element {
                 <Icon className="w-4 h-4" aria-hidden="true" />
                 <span className="truncate max-w-[120px]">{label}</span>
                 {count > 0 && (
-                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full
+                  <span className={`text-xs font-mono px-1.5 py-0.5 rounded-full
                     ${showsTab === key ? 'bg-stub-amber/15 text-stub-amber' : 'bg-stub-border text-stub-muted'}`}>
                     {count}
                   </span>
@@ -421,9 +427,11 @@ export function VenuePage(): React.JSX.Element {
                   ))}
                 </div>
               ) : !sfmLoading ? (
-                <div className="text-center py-6 text-stub-muted text-sm">
-                  No recent shows found at this venue.
-                </div>
+                <p className="text-center py-6 text-stub-muted text-sm" role="status">
+                  {sfmFailed && allPastEvents.length === 0
+                    ? 'Could not load past shows from setlist.fm. Check your connection and try again later.'
+                    : 'No recent shows found at this venue.'}
+                </p>
               ) : null}
             </>
           )}
@@ -453,9 +461,11 @@ export function VenuePage(): React.JSX.Element {
                   </a>
                 ))
               ) : (
-                <div className="text-center py-6 text-stub-muted text-sm">
-                  Loading videos...
-                </div>
+                <p className="text-center py-6 text-stub-muted text-sm" role="status">
+                  {videosState === 'failed'
+                    ? 'Could not load videos from YouTube. Check your connection, then open this tab again.'
+                    : videosState === 'done' ? `No live videos found for ${venue.name}.` : 'Loading videos…'}
+                </p>
               )}
             </div>
           )}
@@ -485,6 +495,13 @@ function EventRow({
   const now = new Date();
   const isSetlistFm = event.source === 'setlistfm';
 
+  const dateLabel = eventDate.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: eventDate.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+  });
+
   return (
     <Card hover className={`${isPast ? 'opacity-80 hover:opacity-100 transition-opacity' : ''} ${onEventClick ? 'cursor-pointer' : ''}`} onClick={onEventClick}>
       <div className="flex flex-wrap items-center gap-3">
@@ -499,21 +516,30 @@ function EventRow({
         </div>
         <div className="flex-1 min-w-32">
           <button
+            type="button"
             onClick={onArtistClick}
-            className="text-sm font-semibold text-stub-text hover:text-stub-amber transition-colors truncate block"
+            className="block min-h-6 max-w-full truncate text-left text-sm font-semibold text-stub-text hover:text-stub-amber transition-colors"
           >
             {artist?.name ?? 'Unknown Artist'}
           </button>
           <div className="text-xs font-mono text-stub-muted flex items-center gap-2 flex-wrap">
-            <span className="flex items-center gap-1">
-              <Calendar className="w-3 h-3" />
-              {eventDate.toLocaleDateString('en-US', {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-                year: eventDate.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
-              })}
-            </span>
+            {/* The row opens the event for a pointer; the date is the way in by keyboard. */}
+            {onEventClick ? (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onEventClick(); }}
+                className="flex min-h-6 items-center gap-1 underline-offset-4 hover:underline hover:text-stub-text"
+              >
+                <Calendar className="w-3 h-3" aria-hidden="true" />
+                {dateLabel}
+                <span className="sr-only">: details for {artist?.name ?? 'this show'}</span>
+              </button>
+            ) : (
+              <span className="flex items-center gap-1">
+                <Calendar className="w-3 h-3" aria-hidden="true" />
+                {dateLabel}
+              </span>
+            )}
             {isSetlistFm && event.ticketUrl ? (
               <a
                 href={event.ticketUrl}
@@ -521,10 +547,10 @@ function EventRow({
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
               >
-                <Badge variant="cyan" className="text-[8px] hover:bg-stub-cyan/25 transition-colors cursor-pointer">setlist.fm</Badge>
+                <Badge variant="cyan" className="text-xs hover:bg-stub-cyan/25 transition-colors cursor-pointer">setlist.fm</Badge>
               </a>
             ) : isSetlistFm ? (
-              <Badge variant="cyan" className="text-[8px]">setlist.fm</Badge>
+              <Badge variant="cyan" className="text-xs">setlist.fm</Badge>
             ) : null}
           </div>
         </div>

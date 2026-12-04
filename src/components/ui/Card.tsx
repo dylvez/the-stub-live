@@ -17,6 +17,12 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
   /** Apply torn-edge-right class (a ticket stub tear on the right edge) */
   torn?: boolean;
   padding?: boolean;
+  /**
+   * The whole card is one control: it takes keyboard focus and Enter or Space runs onClick.
+   * Only for cards with no buttons or links inside; a card that holds controls needs its own
+   * keyboard way in instead.
+   */
+  pressable?: boolean;
 }
 
 const accentBorder: Record<AccentColor, string> = {
@@ -35,10 +41,25 @@ export function Card({
   accent,
   torn = false,
   padding = true,
+  pressable = false,
   className = '',
   ...props
 }: CardProps): React.JSX.Element {
   const borderClass = accent ? accentBorder[accent] : 'border-stub-border';
+  const control = pressable && props.onClick
+    ? {
+        role: props.role ?? 'button',
+        tabIndex: 0,
+        onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+          props.onKeyDown?.(e);
+          if (e.defaultPrevented || e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.currentTarget.click();
+          }
+        },
+      }
+    : {};
   return (
     <div
       className={`bg-stub-surface rounded-xl border paper-grain
@@ -49,6 +70,7 @@ export function Card({
         ${padding ? 'p-4' : ''}
         ${className}`}
       {...props}
+      {...control}
     >
       {children}
     </div>

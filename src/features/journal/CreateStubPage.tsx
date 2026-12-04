@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Timestamp } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -682,6 +683,7 @@ export function CreateStubPage(): React.JSX.Element {
 
   return (
     <div className="px-4 py-4 max-w-lg mx-auto overflow-x-clip">
+      <Helmet><title>Add a show — The Stub Live</title></Helmet>
       <h1 className="font-display text-2xl font-extrabold uppercase text-stub-text mb-4">
         {isEditMode ? 'Edit this show' : 'Add a show'}
       </h1>

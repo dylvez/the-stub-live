@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { shareLink, shareMessage } from '@/utils/share';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
@@ -32,23 +33,36 @@ export function ArtistPage(): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<ArtistTab>(initialTab);
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [setlists, setSetlists] = useState<SetlistResult[]>([]);
+  // Each list is loading, done (possibly empty) or failed, so an empty answer and a failed
+  // one are told apart, and neither looks like it is still loading.
+  const [videosState, setVideosState] = useState<'loading' | 'done' | 'failed'>('loading');
+  const [setlistsState, setSetlistsState] = useState<'loading' | 'done' | 'failed'>('loading');
+  // Each list is asked for once, the first time its tab is open.
+  const asked = useRef({ videos: false, setlists: false });
+  const [shareStatus, setShareStatus] = useState('');
   const [briefing, setBriefing] = useState<AiBriefing | null>(artist?.aiBriefing ?? null);
   const [searchedImageUrl, setSearchedImageUrl] = useState<string | null>(null);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
   // Fetch YouTube videos when YouTube tab is selected
   useEffect(() => {
-    if (activeTab === 'youtube' && artist && videos.length === 0) {
-      searchLivePerformances(artist.name, 6).then(setVideos).catch(() => {});
+    if (activeTab === 'youtube' && artist && !asked.current.videos) {
+      asked.current.videos = true;
+      searchLivePerformances(artist.name, 6)
+        .then((found) => { setVideos(found); setVideosState('done'); })
+        .catch(() => { asked.current.videos = false; setVideosState('failed'); }); // reopening the tab tries again
     }
-  }, [activeTab, artist, videos.length]);
+  }, [activeTab, artist]);
 
   // Fetch setlists when Recent Shows tab is selected
   useEffect(() => {
-    if (activeTab === 'recent' && mbArtist && setlists.length === 0) {
-      getArtistSetlists(mbArtist.mbid, 5).then(setSetlists).catch(() => {});
+    if (activeTab === 'recent' && mbArtist && !asked.current.setlists) {
+      asked.current.setlists = true;
+      getArtistSetlists(mbArtist.mbid, 5)
+        .then((found) => { setSetlists(found); setSetlistsState('done'); })
+        .catch(() => { asked.current.setlists = false; setSetlistsState('failed'); }); // reopening the tab tries again
     }
-  }, [activeTab, mbArtist, setlists.length]);
+  }, [activeTab, mbArtist]);
 
   // Trigger AI briefing generation via Cloud Function if not already available
   useEffect(() => {
@@ -164,15 +178,12 @@ export function ArtistPage(): React.JSX.Element {
 
       <div className="px-4 -mt-2 relative z-10">
         {/* Action buttons */}
+        <p role="status" className="text-sm text-stub-text">{shareStatus}</p>
         <div className="flex flex-wrap gap-2 mb-6">
           <Button variant="tinted" tintColor="cyan" shape="pill" size="sm"
             onClick={() => {
-              const url = window.location.href;
-              if (navigator.share) {
-                navigator.share({ title: artist.name, text: `Check out ${artist.name} on The Stub Live`, url }).catch(() => {});
-              } else {
-                navigator.clipboard.writeText(url).catch(() => {});
-              }
+              void shareLink(window.location.href, artist.name, `Check out ${artist.name} on The Stub Live`)
+                .then((outcome) => setShareStatus(shareMessage(outcome)));
             }}
             icon={<Share2 className="w-4 h-4" />}
           >
@@ -255,13 +266,13 @@ export function ArtistPage(): React.JSX.Element {
                     <div className="text-sm font-display font-bold text-stub-text">
                       {lastfmInfo.listeners.toLocaleString()}
                     </div>
-                    <div className="text-[10px] text-stub-muted">Listeners</div>
+                    <div className="text-xs text-stub-muted">Listeners</div>
                   </div>
                   <div>
                     <div className="text-sm font-display font-bold text-stub-text">
                       {lastfmInfo.playcount.toLocaleString()}
                     </div>
-                    <div className="text-[10px] text-stub-muted">Plays</div>
+                    <div className="text-xs text-stub-muted">Plays</div>
                   </div>
                 </div>
               )}
@@ -293,7 +304,7 @@ export function ArtistPage(): React.JSX.Element {
                 <Icon className="w-4 h-4" aria-hidden="true" />
                 <span className="truncate max-w-[120px]">{label}</span>
                 {count > 0 && (
-                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full
+                  <span className={`text-xs font-mono px-1.5 py-0.5 rounded-full
                     ${activeTab === key ? 'bg-stub-amber/15 text-stub-amber' : 'bg-stub-border text-stub-muted'}`}>
                     {count}
                   </span>
@@ -318,17 +329,23 @@ export function ArtistPage(): React.JSX.Element {
                       <div className="flex items-center justify-between">
                         <div>
                           <div className="flex items-center gap-1.5 text-sm text-stub-text">
-                            <MapPin className="w-3.5 h-3.5 text-stub-muted" />
+                            <MapPin className="w-3.5 h-3.5 text-stub-muted" aria-hidden="true" />
                             {venue?.name ?? 'Unknown Venue'}
                             {venue?.city && <span className="text-stub-muted">· {venue.city}</span>}
                           </div>
-                          <div className="text-xs font-mono text-stub-muted mt-1">
+                          {/* The row opens the event for a pointer; the date is the way in by keyboard. */}
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); navigate(`/event/${event.id}`, { state: { event, artist, venue } }); }}
+                            className="min-h-6 text-left text-xs font-mono text-stub-muted mt-1 underline-offset-4 hover:underline hover:text-stub-text"
+                          >
                             {event.date.toDate().toLocaleDateString('en-US', {
                               weekday: 'long',
                               month: 'long',
                               day: 'numeric',
                             })}
-                          </div>
+                            <span className="sr-only">: details for {artist.name} at {venue?.name ?? 'this venue'}</span>
+                          </button>
                         </div>
                         <div className="flex items-center gap-2">
                           {event.ticketUrl && (
@@ -380,9 +397,11 @@ export function ArtistPage(): React.JSX.Element {
                   </a>
                 ))
               ) : (
-                <div className="text-center py-6 text-stub-muted text-sm">
-                  Loading videos...
-                </div>
+                <p className="text-center py-6 text-stub-muted text-sm" role="status">
+                  {videosState === 'failed'
+                    ? 'Could not load videos from YouTube. Check your connection, then open this tab again.'
+                    : videosState === 'done' ? `No live videos found for ${artist.name}.` : 'Loading videos…'}
+                </p>
               )}
             </div>
           )}
@@ -421,7 +440,7 @@ export function ArtistPage(): React.JSX.Element {
                             {song.title}
                             {song.isCover && <span className="text-stub-muted ml-1">({song.originalArtist} cover)</span>}
                           </span>
-                          {song.encore && <Badge variant="amber" className="text-[9px]">Encore</Badge>}
+                          {song.encore && <Badge variant="amber" className="text-xs">Encore</Badge>}
                         </div>
                       ))}
                       {setlist.songs.length > 8 && (
@@ -433,7 +452,7 @@ export function ArtistPage(): React.JSX.Element {
                         href={setlist.url || `https://www.setlist.fm/setlist/-/-${setlist.id}.html`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-[10px] hover:opacity-80 transition-opacity"
+                        className="flex items-center gap-1 text-xs hover:opacity-80 transition-opacity"
                         style={{ color: '#85b146' }}
                       >
                         <ExternalLink className="w-2.5 h-2.5" />
@@ -444,8 +463,12 @@ export function ArtistPage(): React.JSX.Element {
                 ))
               ) : (
                 <div className="flex flex-col items-center text-center py-6 text-stub-muted text-sm">
-                  <img width={128} height={128} src="/images/empty-no-setlists.jpg" alt="No setlists found" className="w-32 h-32 mb-4 opacity-80" />
-                  {mbArtist ? 'Loading setlists...' : 'No setlist data available'}
+                  <img width={128} height={128} src="/images/empty-no-setlists.jpg" alt="" className="w-32 h-32 mb-4 opacity-80" />
+                  <p role="status">
+                    {!mbArtist ? 'No setlist data available'
+                      : setlistsState === 'failed' ? 'Could not load setlists from setlist.fm. Check your connection, then open this tab again.'
+                      : setlistsState === 'done' ? `No recent setlists for ${artist.name}.` : 'Loading setlists…'}
+                  </p>
                 </div>
               )}
             </div>

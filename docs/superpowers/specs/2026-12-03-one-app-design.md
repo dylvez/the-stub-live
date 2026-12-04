@@ -563,3 +563,109 @@ loading lazily.
   dates from the archive plan's Phase 2, not from this phase. **Decided 2026-12-03, Dylan:
   "Keep following device".** No change: dark devices get Night, light devices get Stage light,
   and anyone can choose in Profile.
+
+## Phase D as built (2026-12-03)
+
+Deployed 2026-12-03 (see the end of this section); not committed. The deploy was the site plus
+`firebase.json` (new caching headers); no functions or rules change.
+
+### Accessibility, on the older screens
+
+- **A real dialog.** `Modal` is rebuilt on the native `<dialog>`: focus moves in and stays
+  there, Escape and a click outside close it, focus returns to the button that opened it, and
+  it is named by its title. The location picker uses it. Its city search and radius slider are
+  labelled, the slider says "50 miles", and the number of cities found is announced.
+- **Keyboard.** The search page's cards (trending artists, Under the Radar, New to Town, Map
+  View) take focus and answer Enter and Space; the two that open a list say whether they are
+  open. Their artist strips are buttons. Show rows on artist and venue pages, which hold their
+  own Tickets and Showbook buttons, get the date as the keyboard way into the event (as the
+  home feed's cards did in Phase B). `Card` has a `pressable` option for cards with no
+  controls inside.
+- **The map.** Google's markers cannot take keyboard focus, so the map says the List view holds
+  every show on it. Markers have names, and the pop-up's venue and shows are buttons, in the
+  restored palette, at 12px or more.
+- **Labels.** Search box, profile handle, bio and social-account fields. Field edges lifted to
+  3:1.
+- **Text at 12px or more:** all 37 smaller uses on the older screens.
+- **Main headings** on the home and search pages. Selected states on the List/Map switch and
+  the Tonight/Popular Venues tabs.
+- **The location button** in the top bar is named "Location: Richmond, VA, change" and has a
+  visible edge.
+- The Roadie already announced replies (Phase B).
+
+### Reliability
+
+- **Artist, event and venue pages start afresh for each id** (`FreshFor` in `App.tsx`), so the
+  last artist's videos, setlists and briefing no longer stay on screen.
+- **Failures say so.** Artist and venue videos, artist setlists and a venue's past shows
+  each had one message for loading, empty and failed: "Loading…" forever. Each now says which.
+  A failed list tries again when its tab is reopened. Search says "Search is not working
+  right now" when every source fails, instead of "No results". Share says "Link copied" or
+  that it could not share (`src/utils/share.ts`, tested).
+- **No more Richmond by surprise.** The app no longer asks for the device's location on
+  arrival; it finds it silently only where permission was already given. While the location
+  is the starting one, the home page says so and offers "Use my location". A refused or failed
+  location request says why, and the picker stays open.
+- **A screen whose code cannot load** (offline, or a release changed mid-visit) shows "This
+  page couldn't open" with Reload, instead of a blank page. **Unknown addresses** get a "Page
+  not found" page; before, they were blank.
+
+### Service worker, caching, titles
+
+- **Why returning visitors saw the old version:** hosting sent pages and `sw.js` with
+  `max-age=3600`, so browsers kept them for an hour. `firebase.json` now sends pages, `sw.js`
+  and the manifest with `no-cache`, built files (content-hashed) for a year, pictures for a
+  day.
+- **The worker (v50) keeps this site's own files only**, at most 120, oldest out first: no
+  other sites' answers, no `/api/`, nothing private. Built files come from the cache first;
+  pages from the network first. Offline: the stored page, else the app, else a new
+  `offline.html`.
+- **Titles** on the six pages that had none (home, search, sign-in, the form, profile, public
+  profile).
+- **Link previews:** site-wide Open Graph tags in `index.html`. Per-page previews would need the
+  server to render them; not done.
+- **Manifest:** the portrait lock is gone (it failed WCAG 1.3.4); `id`, `scope` and `lang`
+  added.
+
+### Checked
+
+- Build; 417 unit tests (4 new) and 51 rules tests pass; lint at the same 13 errors as before.
+- axe (WCAG 2.2 AA) in all three themes: home, search (empty and with results), artist, venue,
+  event, profile, public profile, The Roadie, the form, Showbook, stats, a show page, Make,
+  sign-in (signed out), the location dialog open, and the not-found page. One finding, fixed:
+  venue rows' artist buttons at 20px tall.
+- Keyboard: the location dialog (open, focus inside, Escape, focus back), the search page's
+  cards (Enter opens Under the Radar, which reports itself open), events from feed cards.
+- In the app: city search and a refused location in the dialog; artist setlists and videos
+  loaded once each; a blocked YouTube shows the failure, and reopening the tab retries and
+  loads 6 videos; moving between artists starts fresh; every page has its title.
+- 320px: no sideways scrolling on home, search, artist, venue, profile, public profile, The
+  Roadie.
+- Forced colours (light and dark system palettes) and Reduce Motion: no problems.
+- The service worker, in Chromium against a production build: only this site's files (41),
+  the old cache removed, a visited page opens offline, an unvisited one says it couldn't open,
+  and with nothing stored the offline page shows.
+
+**Not checked:** a screen reader by ear, a real phone, the map (no Maps key in local
+testing), and the new caching headers, which only the live site can show.
+
+**Found, not changed:** the city search's list has odd entries ("Seat" finds "City Seat Covers
+Inc., NY" but not Seattle); the data, not this code. The sign-up path still stores Richmond as
+a new person's location on their private record; nothing reads it.
+
+### Deployed (2026-12-03)
+
+With Dylan's "Yes, deploy it": hosting only. The RE2 header pattern was accepted.
+
+**Checked live afterwards:** pages (`/`, `/stubs`, an artist address), `index.html`, `sw.js`,
+the manifest and `offline.html` are sent `no-cache`; built files `max-age=31536000, immutable`;
+pictures and icons `max-age=86400`. Worker v50; the manifest has no orientation lock; the
+share tags are in the page. In the browser pane, signed out: the home page title and main
+heading, the starting-location note, the location button's name, 17 shows, no console errors,
+and "Page not found" for an unknown address. The cache held 13 of the site's own files and
+none from elsewhere.
+
+**One last stale visit:** the pane, which had visited before, showed the previous build once
+more, because its copy of the page was saved under the old one-hour rule; the reload after
+it brought the new build. From this release on, pages are checked on every visit, so that
+delay should not recur.

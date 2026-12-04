@@ -7,7 +7,7 @@ import { useLocation } from '@/contexts/LocationContext';
 import { useAuth } from '@/contexts/AuthContext';
 
 export function TopBar(): React.JSX.Element {
-  const { location, isDetecting, setLocation, detectLocation } = useLocation();
+  const { location, isDetecting, detectError, setLocation, detectLocation } = useLocation();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -86,6 +86,7 @@ export function TopBar(): React.JSX.Element {
         onSelect={setLocation}
         onDetect={detectLocation}
         isDetecting={isDetecting}
+        detectError={detectError}
       />
     </>
   );

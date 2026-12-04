@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Map as MapIcon, ChevronRight, Filter, TrendingUp, Compass, Radio, Sparkles } from 'lucide-react';
 import { Input, Card, SectionHeader, HorizontalScroll, FilterChip } from '@/components/ui';
@@ -42,7 +43,7 @@ export function SearchPage(): React.JSX.Element {
   const [showFilters, setShowFilters] = useState(false);
 
   const { location: userLocation } = useLocation();
-  const { artists, venues, events, eventArtists, eventVenues, isSearching } = useSearch(query);
+  const { artists, venues, events, eventArtists, eventVenues, isSearching, error: searchError } = useSearch(query);
   const { events: allEvents, artists: allArtists } = useEvents({ pageSize: 50 });
   // Legacy alias for trending section
   const trendingArtists = allArtists;
@@ -139,7 +140,11 @@ export function SearchPage(): React.JSX.Element {
 
   return (
     <div className="px-4 py-4">
+      <h1 className="sr-only">Search</h1>
+      <Helmet><title>{query ? `Search: ${query} — The Stub Live` : 'Search — The Stub Live'}</title></Helmet>
       <Input
+        type="search"
+        aria-label="Search artists, venues and shows"
         icon="search"
         placeholder="Search artists, venues, events..."
         value={query}
@@ -164,7 +169,7 @@ export function SearchPage(): React.JSX.Element {
           {(dateFilter !== 'all' || genreFilter !== 'All') && (
             <button
               onClick={() => { setDateFilter('all'); setGenreFilter('All'); }}
-              className="text-[10px] text-stub-amber hover:text-stub-text transition-colors"
+              className="text-xs text-stub-amber hover:text-stub-text transition-colors"
             >
               Clear filters
             </button>
@@ -175,7 +180,7 @@ export function SearchPage(): React.JSX.Element {
           <div className="space-y-2 mb-3 p-3 bg-stub-surface rounded-lg border border-stub-border">
             {/* Date filter */}
             <div>
-              <span className="text-[10px] text-stub-muted uppercase tracking-wider">Date</span>
+              <span className="text-xs text-stub-muted uppercase tracking-wider">Date</span>
               <div className="flex flex-wrap gap-1.5 mt-1">
                 {DATE_FILTERS.map(({ key, label }) => (
                   <FilterChip
@@ -191,7 +196,7 @@ export function SearchPage(): React.JSX.Element {
 
             {/* Genre filter */}
             <div>
-              <span className="text-[10px] text-stub-muted uppercase tracking-wider">Genre</span>
+              <span className="text-xs text-stub-muted uppercase tracking-wider">Genre</span>
               <div className="flex flex-wrap gap-1.5 mt-1">
                 {GENRE_FILTERS.map((genre) => (
                   <FilterChip
@@ -221,6 +226,9 @@ export function SearchPage(): React.JSX.Element {
                 <Card
                   key={artist.id}
                   hover
+                  pressable
+                  role="link"
+                  aria-label={artist.name}
                   padding={false}
                   onClick={() => navigate(`/artist/${artist.id}`)}
                   className="overflow-hidden"
@@ -250,6 +258,8 @@ export function SearchPage(): React.JSX.Element {
               {/* Under the Radar */}
               <Card
                 hover
+                pressable
+                aria-expanded={activeDiscover === 'radar'}
                 onClick={() => setActiveDiscover(activeDiscover === 'radar' ? 'none' : 'radar')}
                 className="cursor-pointer"
               >
@@ -267,10 +277,11 @@ export function SearchPage(): React.JSX.Element {
               {activeDiscover === 'radar' && (
                 <HorizontalScroll>
                   {radarArtists.length > 0 ? radarArtists.map((a) => (
-                    <div
+                    <button
+                      type="button"
                       key={a.id}
                       onClick={() => navigate(`/artist/${a.id}`)}
-                      className="flex-shrink-0 w-32 bg-stub-surface border border-stub-border rounded-lg p-3 cursor-pointer hover:border-stub-amber/30 transition-colors"
+                      className="flex-shrink-0 w-32 text-left bg-stub-surface border border-stub-border rounded-lg p-3 cursor-pointer hover:border-stub-amber/30 transition-colors"
                     >
                       <div className="w-full h-20 rounded-lg overflow-hidden bg-stub-border mb-2">
                         {a.images.primary ? (
@@ -283,12 +294,12 @@ export function SearchPage(): React.JSX.Element {
                       </div>
                       <div className="text-xs font-semibold text-stub-text truncate">{a.name}</div>
                       {a.genres.length > 0 && (
-                        <div className="text-[10px] text-stub-muted truncate mt-0.5">{a.genres[0]}</div>
+                        <div className="text-xs text-stub-muted truncate mt-0.5">{a.genres[0]}</div>
                       )}
-                      <div className="text-[10px] text-stub-cyan mt-1">
+                      <div className="text-xs text-stub-cyan mt-1">
                         {a.nextDate ? formatShortDate(a.nextDate) : `${a.eventCount} show${a.eventCount !== 1 ? 's' : ''}`}
                       </div>
-                    </div>
+                    </button>
                   )) : (
                     <div className="text-xs text-stub-muted py-2">No under-the-radar artists found nearby.</div>
                   )}
@@ -298,6 +309,8 @@ export function SearchPage(): React.JSX.Element {
               {/* New to Town */}
               <Card
                 hover
+                pressable
+                aria-expanded={activeDiscover === 'newToTown'}
                 onClick={() => setActiveDiscover(activeDiscover === 'newToTown' ? 'none' : 'newToTown')}
                 className="cursor-pointer"
               >
@@ -315,10 +328,11 @@ export function SearchPage(): React.JSX.Element {
               {activeDiscover === 'newToTown' && (
                 <HorizontalScroll>
                   {newToTownArtists.length > 0 ? newToTownArtists.map((a) => (
-                    <div
+                    <button
+                      type="button"
                       key={a.id}
                       onClick={() => navigate(`/artist/${a.id}`)}
-                      className="flex-shrink-0 w-32 bg-stub-surface border border-stub-border rounded-lg p-3 cursor-pointer hover:border-stub-amber/30 transition-colors"
+                      className="flex-shrink-0 w-32 text-left bg-stub-surface border border-stub-border rounded-lg p-3 cursor-pointer hover:border-stub-amber/30 transition-colors"
                     >
                       <div className="w-full h-20 rounded-lg overflow-hidden bg-stub-border mb-2">
                         {a.images.primary ? (
@@ -331,12 +345,12 @@ export function SearchPage(): React.JSX.Element {
                       </div>
                       <div className="text-xs font-semibold text-stub-text truncate">{a.name}</div>
                       {a.genres.length > 0 && (
-                        <div className="text-[10px] text-stub-muted truncate mt-0.5">{a.genres[0]}</div>
+                        <div className="text-xs text-stub-muted truncate mt-0.5">{a.genres[0]}</div>
                       )}
-                      <div className="text-[10px] text-stub-amber mt-1">
+                      <div className="text-xs text-stub-amber mt-1">
                         {a.nextDate ? formatShortDate(a.nextDate) : 'New to town'}
                       </div>
-                    </div>
+                    </button>
                   )) : (
                     <div className="text-xs text-stub-muted py-2">No first-time visitors found nearby.</div>
                   )}
@@ -345,7 +359,7 @@ export function SearchPage(): React.JSX.Element {
 
               {/* Map View — only show when Google Maps is configured */}
               {isGoogleMapsConfigured && (
-                <Card hover onClick={() => navigate('/?view=map')} className="cursor-pointer">
+                <Card hover pressable role="link" onClick={() => navigate('/?view=map')} className="cursor-pointer">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-lg bg-stub-cyan/10 flex items-center justify-center text-stub-cyan">
                       <MapIcon className="w-5 h-5" />
@@ -370,6 +384,7 @@ export function SearchPage(): React.JSX.Element {
             eventArtists={eventArtists}
             eventVenues={eventVenues}
             isSearching={isSearching}
+            emptyMessage={searchError ?? undefined}
             query={query}
             activeCategory={activeCategory}
             onCategoryChange={setActiveCategory}

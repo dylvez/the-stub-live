@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { shareLink, shareMessage } from '@/utils/share';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
@@ -46,6 +47,7 @@ export function EventPage(): React.JSX.Element {
   const { event, artist, venue, supportActNames, isLoading, error } = useEvent(id);
   const [briefing, setBriefing] = useState<AiEventBriefing | null>(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
+  const [shareStatus, setShareStatus] = useState('');
 
   // Trigger AI event briefing generation
   useEffect(() => {
@@ -124,12 +126,7 @@ export function EventPage(): React.JSX.Element {
   function handleShare(): void {
     const title = `${artist?.name ?? 'Show'} at ${venue?.name ?? 'Venue'}`;
     const text = `${title} — ${dateStr}`;
-    const url = window.location.href;
-    if (navigator.share) {
-      navigator.share({ title, text, url }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(url).catch(() => {});
-    }
+    void shareLink(window.location.href, title, text).then((outcome) => setShareStatus(shareMessage(outcome)));
   }
 
 
@@ -232,6 +229,7 @@ export function EventPage(): React.JSX.Element {
               Directions
             </Button>
           )}
+          <p role="status" className="basis-full text-sm text-stub-text empty:basis-0">{shareStatus}</p>
           <div className="flex-1" />
           {artist && (
             <Button variant="secondary" shape="pill" size="sm"

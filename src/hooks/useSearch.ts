@@ -57,6 +57,7 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
 
     if (timerRef.current) clearTimeout(timerRef.current);
     setIsSearching(true);
+    setError(null);
 
     timerRef.current = setTimeout(async () => {
       const cacheKey = `search:${query.toLowerCase()}:${userLocation.lat},${userLocation.lng}:${userLocation.radiusMiles}`;
@@ -83,16 +84,23 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
         const emptySgResult = { events: [] as never[], total: 0, page: 1, perPage: 20 };
         const emptyEbResult = { events: [] as never[], totalCount: 0, pageCount: 0, currentPage: 1, hasMore: false };
 
+        // A source that fails gives an empty answer, so the others still show. If every source
+        // tried fails, say so instead of showing "no results".
+        let tried = 0;
+        let failures = 0;
+        const failedWith = <T,>(fallback: T) => (): T => { failures += 1; return fallback; };
+        const attempt = <T,>(p: Promise<T>): Promise<T> => { tried += 1; return p; };
         const [tmAttractions, tmVenues, tmFutureResult, tmPastResult, sfmResults, bitResults, sgResult, ebResult] = await Promise.all([
-          searchAttractions(query).catch(() => []),
-          searchTmVenues(query).catch(() => []),
-          isTicketmasterConfigured ? searchEvents({ keyword: query, size: 20, sort: 'date,asc', latlong: `${userLocation.lat},${userLocation.lng}`, radius: String(userLocation.radiusMiles), unit: 'miles' }).catch(() => emptyTmResult) : Promise.resolve(emptyTmResult),
-          isTicketmasterConfigured ? searchEvents({ keyword: query, size: 20, startDateTime: pastStart, endDateTime: nowStr, sort: 'date,desc' }).catch(() => emptyTmResult) : Promise.resolve(emptyTmResult),
-          isSetlistFmConfigured ? searchSetlists(query, 15).catch(() => []) : Promise.resolve([]),
-          isBandsintownConfigured ? getBitEvents(query).catch(() => emptyResult) : Promise.resolve(emptyResult),
-          isSeatGeekConfigured ? searchSeatGeekEvents({ q: query, per_page: 20, lat: userLocation.lat, lon: userLocation.lng, range: `${userLocation.radiusMiles}mi`, type: 'concert' }).catch(() => emptySgResult) : Promise.resolve(emptySgResult),
-          isEventbriteConfigured ? searchEventbriteEvents({ q: query, latitude: userLocation.lat, longitude: userLocation.lng, within: `${userLocation.radiusMiles}mi` }).catch(() => emptyEbResult) : Promise.resolve(emptyEbResult),
+          attempt(searchAttractions(query)).catch(failedWith([])),
+          attempt(searchTmVenues(query)).catch(failedWith([])),
+          isTicketmasterConfigured ? attempt(searchEvents({ keyword: query, size: 20, sort: 'date,asc', latlong: `${userLocation.lat},${userLocation.lng}`, radius: String(userLocation.radiusMiles), unit: 'miles' })).catch(failedWith(emptyTmResult)) : Promise.resolve(emptyTmResult),
+          isTicketmasterConfigured ? attempt(searchEvents({ keyword: query, size: 20, startDateTime: pastStart, endDateTime: nowStr, sort: 'date,desc' })).catch(failedWith(emptyTmResult)) : Promise.resolve(emptyTmResult),
+          isSetlistFmConfigured ? attempt(searchSetlists(query, 15)).catch(failedWith([])) : Promise.resolve([]),
+          isBandsintownConfigured ? attempt(getBitEvents(query)).catch(failedWith(emptyResult)) : Promise.resolve(emptyResult),
+          isSeatGeekConfigured ? attempt(searchSeatGeekEvents({ q: query, per_page: 20, lat: userLocation.lat, lon: userLocation.lng, range: `${userLocation.radiusMiles}mi`, type: 'concert' })).catch(failedWith(emptySgResult)) : Promise.resolve(emptySgResult),
+          isEventbriteConfigured ? attempt(searchEventbriteEvents({ q: query, latitude: userLocation.lat, longitude: userLocation.lng, within: `${userLocation.radiusMiles}mi` })).catch(failedWith(emptyEbResult)) : Promise.resolve(emptyEbResult),
         ]);
+        if (tried > 0 && failures === tried) throw new Error('Search is not working right now. Check your connection and try again.');
 
         // Merge TM future + past events
         const tmEventResult = {

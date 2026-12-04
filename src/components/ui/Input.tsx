@@ -32,7 +32,7 @@ export function Input({
         )}
         <input
           id={inputId}
-          className={`w-full bg-stub-surface border border-stub-border rounded-lg px-3 py-2
+          className={`w-full bg-stub-surface border border-stub-border-light rounded-lg px-3 py-2
             text-stub-text placeholder:text-stub-muted
             focus:outline-none focus:border-stub-amber/50 focus:ring-1 focus:ring-stub-amber/20
             transition-colors

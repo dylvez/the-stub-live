@@ -160,7 +160,7 @@ export function AskStubPage(): React.JSX.Element {
           </div>
           <div>
             <h1 className="font-display font-bold text-stub-text text-sm">The Roadie</h1>
-            <p className="text-[10px] text-stub-muted">Your concert discovery assistant</p>
+            <p className="text-xs text-stub-muted">Your concert discovery assistant</p>
           </div>
         </div>
       </div>

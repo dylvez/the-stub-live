@@ -160,7 +160,7 @@ export function EventCard({
           {/* Match score */}
           {matchScore !== undefined && matchScore > 0 && (
             <div className="absolute top-2 left-2 bg-stub-bg/80 backdrop-blur-sm rounded-full px-2 py-0.5">
-              <span className="text-[11px] font-mono font-bold text-stub-cyan">{matchScore}%</span>
+              <span className="text-xs font-mono font-bold text-stub-cyan">{matchScore}%</span>
             </div>
           )}
         </div>
@@ -179,7 +179,7 @@ export function EventCard({
                   ) : artistName}
                 </h3>
                 {supportActs && supportActs.length > 0 && (
-                  <p className="text-[11px] text-stub-muted mt-0.5 truncate">
+                  <p className="text-xs text-stub-muted mt-0.5 truncate">
                     w/ {supportActs.slice(0, 3).join(', ')}
                     {supportActs.length > 3 ? ` +${supportActs.length - 3} more` : ''}
                   </p>
@@ -246,7 +246,7 @@ export function EventCard({
             {canonicalGenres.length > 0 ? (
               <div className="flex items-center gap-1">
                 {canonicalGenres.map((g) => (
-                  <span key={g} className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${accent.badge}`}>
+                  <span key={g} className={`px-2 py-0.5 rounded-full text-xs font-medium ${accent.badge}`}>
                     {g}
                   </span>
                 ))}

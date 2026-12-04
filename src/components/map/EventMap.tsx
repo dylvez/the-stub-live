@@ -66,12 +66,17 @@ export function EventMap({
   if (!isLoaded) {
     return (
       <div className="flex items-center justify-center h-96 bg-stub-surface rounded-xl border border-stub-border">
-        <div className="w-8 h-8 border-2 border-stub-amber border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-2 border-stub-amber border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+        <span className="sr-only" role="status">Loading the map</span>
       </div>
     );
   }
 
   return (
+    <section aria-label="Map of shows" className="space-y-2">
+    <p className="text-sm text-stub-muted">
+      Every show on this map is also in the List view, which works with a keyboard and screen reader.
+    </p>
     <div className="rounded-xl overflow-hidden border border-stub-border h-[500px]">
       <GoogleMap
         mapContainerStyle={{ width: '100%', height: '100%' }}
@@ -90,9 +95,10 @@ export function EventMap({
             key={cluster.venue.id}
             position={{ lat: cluster.venue.lat, lng: cluster.venue.lng }}
             onClick={() => setSelectedVenue(cluster.venue.id)}
+            title={`${cluster.venue.name}: ${cluster.events.length} ${cluster.events.length === 1 ? 'show' : 'shows'}`}
             label={{
               text: String(cluster.events.length),
-              color: '#0D0D0D',
+              color: '#0A0A12',
               fontWeight: 'bold',
               fontSize: '11px',
             }}
@@ -100,7 +106,7 @@ export function EventMap({
               path: 'M12 0C7.6 0 4 3.6 4 8c0 5.4 8 16 8 16s8-10.6 8-16c0-4.4-3.6-8-8-8z',
               fillColor: '#E8A838',
               fillOpacity: 1,
-              strokeColor: '#0D0D0D',
+              strokeColor: '#0A0A12',
               strokeWeight: 1,
               scale: 1.5,
               anchor: new google.maps.Point(12, 24),
@@ -117,36 +123,39 @@ export function EventMap({
               position={{ lat: cluster.venue.lat, lng: cluster.venue.lng }}
               onCloseClick={() => setSelectedVenue(null)}
             >
-              <div className="bg-stub-bg text-stub-text p-2 max-w-[250px]" style={{ background: '#1A1816', color: '#F0EDE8' }}>
-                <div
-                  className="font-bold text-sm mb-1 cursor-pointer hover:underline"
+              {/* Google draws this pop-up on white, outside the app's theme, so its colours are fixed. */}
+              <div className="p-2 max-w-[250px]" style={{ background: '#161324', color: '#EEEAF0' }}>
+                <button
+                  type="button"
+                  className="block min-h-6 text-left font-bold text-sm mb-1 underline-offset-4 hover:underline"
                   style={{ color: '#E8A838' }}
                   onClick={() => navigate(`/venue/${cluster.venue.id}`)}
                 >
                   {cluster.venue.name}
-                </div>
+                </button>
                 <div className="space-y-1.5 max-h-40 overflow-y-auto">
                   {cluster.events.slice(0, 5).map((event) => {
                     const artist = artists.get(event.artistIds[0]);
                     const d = event.date.toDate();
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={event.id}
-                        className="cursor-pointer hover:opacity-80"
-                        style={{ borderBottom: '1px solid #2A2724', paddingBottom: '4px' }}
+                        className="block w-full text-left hover:underline underline-offset-4"
+                        style={{ borderBottom: '1px solid #2A2730', paddingBottom: '4px', color: '#EEEAF0' }}
                         onClick={() => navigate(`/artist/${event.artistIds[0]}`)}
                       >
-                        <div style={{ fontSize: '12px', fontWeight: 600 }}>
+                        <span className="block" style={{ fontSize: '13px', fontWeight: 600 }}>
                           {artist?.name ?? 'Unknown Artist'}
-                        </div>
-                        <div style={{ fontSize: '10px', color: '#8A8580' }}>
+                        </span>
+                        <span className="block" style={{ fontSize: '12px', color: '#A39FB3' }}>
                           {d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                        </div>
-                      </div>
+                        </span>
+                      </button>
                     );
                   })}
                   {cluster.events.length > 5 && (
-                    <div style={{ fontSize: '10px', color: '#8A8580' }}>
+                    <div style={{ fontSize: '12px', color: '#A39FB3' }}>
                       +{cluster.events.length - 5} more shows
                     </div>
                   )}
@@ -157,5 +166,6 @@ export function EventMap({
         })()}
       </GoogleMap>
     </div>
+    </section>
   );
 }

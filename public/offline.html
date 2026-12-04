@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0a12" />
+  <title>Offline — The Stub Live</title>
+  <style>
+    :root { color-scheme: dark light; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem;
+      background: #0a0a12; color: #eeeaf0;
+      font: 1rem/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { max-width: 28rem; }
+    h1 { font-size: 1.75rem; margin: 0 0 .75rem; color: #e8a838; }
+    p { margin: 0 0 1rem; color: #a39fb3; }
+    a { color: #e8a838; font-weight: 600; text-underline-offset: 4px; }
+    a:focus-visible { outline: 2px solid #c9bfff; outline-offset: 2px; }
+    @media (prefers-color-scheme: light) {
+      body { background: #eceaf0; color: #1d1726; }
+      h1, a { color: #6b4600; }
+      p { color: #50485c; }
+      a:focus-visible { outline-color: #4b2a7a; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>You're offline</h1>
+    <p>This page hasn't been saved on this device yet, so it can't open without a connection.</p>
+    <p>Pages you've opened before still work offline. When you're back online, <a href="/">open The Stub Live</a>.</p>
+  </main>
+</body>
+</html>

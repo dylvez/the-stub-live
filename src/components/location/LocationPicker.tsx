@@ -11,8 +11,9 @@ interface LocationPickerProps {
   onClose: () => void;
   currentLocation: UserLocation;
   onSelect: (location: UserLocation) => void;
-  onDetect: () => Promise<void>;
+  onDetect: () => Promise<boolean>;
   isDetecting: boolean;
+  detectError?: string | null;
 }
 
 export function LocationPicker({
@@ -22,6 +23,7 @@ export function LocationPicker({
   onSelect,
   onDetect,
   isDetecting,
+  detectError = null,
 }: LocationPickerProps): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CityEntry[]>([]);
@@ -74,22 +76,23 @@ export function LocationPicker({
   }
 
   async function handleDetect(): Promise<void> {
-    await onDetect();
-    onClose();
+    // Close only when it worked; otherwise stay open and say why.
+    if (await onDetect()) onClose();
   }
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Set Your Location">
       {/* Current location */}
       <div className="flex items-center gap-2 mb-4 p-3 bg-stub-bg rounded-lg border border-stub-border">
-        <MapPin className="w-4 h-4 text-stub-amber shrink-0" />
+        <MapPin className="w-4 h-4 text-stub-amber shrink-0" aria-hidden="true" />
         <div className="flex-1 min-w-0">
+          <div className="sr-only">Now showing shows near</div>
           <div className="text-sm font-semibold text-stub-text">
             {currentLocation.city}{currentLocation.state ? `, ${currentLocation.state}` : ''}
           </div>
           <div className="text-xs text-stub-muted">{currentLocation.radiusMiles}mi radius</div>
         </div>
-        <Check className="w-4 h-4 text-stub-amber shrink-0" />
+        <Check className="w-4 h-4 text-stub-amber shrink-0" aria-hidden="true" />
       </div>
 
       {/* Detect location button */}
@@ -97,31 +100,43 @@ export function LocationPicker({
         variant="secondary"
         size="sm"
         className="w-full mb-4"
-        icon={<Navigation className="w-4 h-4" />}
+        icon={<Navigation className="w-4 h-4" aria-hidden="true" />}
         onClick={handleDetect}
         disabled={isDetecting}
       >
-        {isDetecting ? 'Detecting...' : 'Use My Current Location'}
+        {isDetecting ? 'Finding you…' : 'Use My Current Location'}
       </Button>
+      <p role="status" className="-mt-2 mb-4 text-sm text-stub-muted">{detectError ?? ''}</p>
 
       {/* City search */}
       <div className="mb-4">
         <Input
+          id="location-city-search"
+          label="Find a city"
+          type="search"
           icon="search"
-          placeholder="Search any US city or town..."
+          placeholder="Any US city or town"
+          autoComplete="off"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
 
       {/* Results */}
+      {/* Says how many cities matched, for screen readers. */}
+      <p role="status" className="sr-only">
+        {query.length >= 2 && !searching ? `${results.length} ${results.length === 1 ? 'city' : 'cities'} found` : ''}
+      </p>
+
       {results.length > 0 && (
-        <div className="space-y-1 mb-4 max-h-48 overflow-y-auto">
+        <ul className="space-y-1 mb-4 max-h-48 overflow-y-auto" aria-label="Cities">
           {results.map((city) => {
             const isSelected = city.city === currentLocation.city && city.state === currentLocation.state;
             return (
+              <li key={`${city.city}-${city.state}-${city.lat}`}>
               <button
-                key={`${city.city}-${city.state}-${city.lat}`}
+                type="button"
+                aria-current={isSelected ? 'true' : undefined}
                 onClick={() => selectCity(city)}
                 className={`w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors
                   ${isSelected
@@ -134,11 +149,12 @@ export function LocationPicker({
                   <span className="text-sm text-stub-text">{city.city}</span>
                   {city.state && <span className="text-sm text-stub-muted">, {city.state}</span>}
                 </div>
-                {isSelected && <Check className="w-4 h-4 text-stub-amber shrink-0" />}
+                {isSelected && <Check className="w-4 h-4 text-stub-amber shrink-0" aria-hidden="true" />}
               </button>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
 
       {searching && (
@@ -150,7 +166,7 @@ export function LocationPicker({
 
       {query.length >= 2 && !searching && results.length === 0 && (
         <div className="text-center py-4 text-stub-muted text-sm mb-4">
-          <Search className="w-5 h-5 mx-auto mb-1 text-stub-border-light" />
+          <Search className="w-5 h-5 mx-auto mb-1 text-stub-border-light" aria-hidden="true" />
           No cities found for &ldquo;{query}&rdquo;
         </div>
       )}
@@ -158,11 +174,13 @@ export function LocationPicker({
       {/* Radius slider */}
       <div className="pt-3 border-t border-stub-border">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm text-stub-text">Search Radius</span>
-          <span className="text-sm font-mono text-stub-amber">{radius}mi</span>
+          <label htmlFor="location-radius" className="text-sm text-stub-text">Search radius</label>
+          <span className="text-sm font-mono text-stub-amber" aria-hidden="true">{radius}mi</span>
         </div>
         <input
+          id="location-radius"
           type="range"
+          aria-valuetext={`${radius} miles`}
           min={10}
           max={200}
           step={5}
@@ -174,7 +192,7 @@ export function LocationPicker({
             [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full
             [&::-moz-range-thumb]:bg-stub-amber [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer"
         />
-        <div className="flex justify-between text-[10px] text-stub-muted mt-1">
+        <div className="flex justify-between text-xs text-stub-muted mt-1" aria-hidden="true">
           <span>10mi</span>
           <span>100mi</span>
           <span>200mi</span>

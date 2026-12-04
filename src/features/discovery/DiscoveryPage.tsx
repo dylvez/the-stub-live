@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Flame, MapPin, RefreshCw, AlertCircle, Map as MapIcon, List, Sparkles } from 'lucide-react';
@@ -46,7 +47,7 @@ export function DiscoveryPage(): React.JSX.Element {
     searchParams.get('view') === 'map' ? 'map' : 'list'
   );
   const [carouselTab, setCarouselTab] = useState<'tonight' | 'venues'>('venues');
-  const { location: userLocation } = useAppLocation();
+  const { location: userLocation, locationSource, detectLocation, isDetecting, detectError } = useAppLocation();
 
   const { events, artists, venues, isLoading, error, hasMore, loadMore, refresh } = useEvents({
     genre: activeGenre !== 'All' ? activeGenre : undefined,
@@ -182,6 +183,25 @@ export function DiscoveryPage(): React.JSX.Element {
 
   return (
     <div className="px-4 py-4">
+      <h1 className="sr-only">Shows near {userLocation.city || 'you'}</h1>
+      <Helmet><title>{`Shows near ${userLocation.city || 'you'} — The Stub Live`}</title></Helmet>
+      {locationSource === 'default' && (
+        <section aria-label="Your location" className="mb-4 rounded-lg border border-stub-border-light bg-stub-surface p-3 text-sm text-stub-text">
+          <p>
+            Showing shows near {userLocation.city}{userLocation.state ? `, ${userLocation.state}` : ''}, the starting
+            place. To see shows near you, use your location or pick a city with the place name at the top.
+          </p>
+          <button
+            type="button"
+            onClick={() => void detectLocation()}
+            aria-disabled={isDetecting}
+            className="mt-2 inline-flex min-h-8 items-center rounded-full border border-stub-amber px-3 font-medium text-stub-amber hover:bg-stub-amber/10"
+          >
+            {isDetecting ? 'Finding you…' : 'Use my location'}
+          </button>
+          <p role="status" className="mt-2 text-stub-muted">{detectError ?? ''}</p>
+        </section>
+      )}
       {upcomingShow && (
         <section aria-labelledby="next-show-h" className="mb-4 rounded-lg border-2 border-stub-amber bg-stub-surface p-4">
           <h2 id="next-show-h" className="font-mono text-xs uppercase tracking-wider text-stub-muted">Your next show</h2>
@@ -227,6 +247,8 @@ export function DiscoveryPage(): React.JSX.Element {
           <div className="flex items-center gap-1 mb-3">
             {popularVenues.length > 0 && (
               <button
+                type="button"
+                aria-pressed={carouselTab === 'venues'}
                 onClick={() => setCarouselTab('venues')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                   carouselTab === 'venues'
@@ -240,6 +262,8 @@ export function DiscoveryPage(): React.JSX.Element {
             )}
             {tonightEvents.length > 0 && (
               <button
+                type="button"
+                aria-pressed={carouselTab === 'tonight'}
                 onClick={() => setCarouselTab('tonight')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                   carouselTab === 'tonight'
@@ -249,7 +273,7 @@ export function DiscoveryPage(): React.JSX.Element {
               >
                 <Flame className="w-3.5 h-3.5" />
                 Tonight
-                <span className="text-[10px] opacity-70">{tonightEvents.length}</span>
+                <span className="text-xs opacity-70">{tonightEvents.length}</span>
               </button>
             )}
           </div>
@@ -283,7 +307,7 @@ export function DiscoveryPage(): React.JSX.Element {
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-stub-surface via-transparent to-transparent" />
                       <div className="absolute top-2 left-2">
-                        <span className="text-[9px] font-bold uppercase tracking-wider bg-stub-coral/80 text-white px-1.5 py-0.5 rounded">
+                        <span className="text-xs font-bold uppercase tracking-wider bg-stub-coral/80 text-white px-1.5 py-0.5 rounded">
                           Tonight
                         </span>
                       </div>
@@ -294,15 +318,15 @@ export function DiscoveryPage(): React.JSX.Element {
                       </div>
                     </div>
                     <div className="px-2.5 py-2">
-                      <div className="flex items-center gap-1 text-[10px] text-stub-muted truncate">
+                      <div className="flex items-center gap-1 text-xs text-stub-muted truncate">
                         <MapPin className="w-3 h-3 shrink-0" />
                         {venue?.name ?? 'Unknown Venue'}
                       </div>
                       {supportActs.length > 0 && (
-                        <p className="text-[9px] text-stub-muted/70 mt-0.5 truncate">w/ {supportActs.join(', ')}</p>
+                        <p className="text-xs text-stub-muted/70 mt-0.5 truncate">w/ {supportActs.join(', ')}</p>
                       )}
                       {event.priceRange && (
-                        <p className="text-[10px] font-mono text-stub-amber mt-0.5">
+                        <p className="text-xs font-mono text-stub-amber mt-0.5">
                           ${event.priceRange.min}{event.priceRange.max && event.priceRange.max !== event.priceRange.min ? `–$${event.priceRange.max}` : ''}
                         </p>
                       )}
@@ -347,8 +371,8 @@ export function DiscoveryPage(): React.JSX.Element {
                       </div>
                     </div>
                     <div className="px-2.5 py-2 flex items-center justify-between">
-                      <span className="text-[10px] text-stub-muted truncate">{v.city}{v.state ? `, ${v.state}` : ''}</span>
-                      <span className="text-[10px] font-mono text-stub-cyan shrink-0">{showCount} shows</span>
+                      <span className="text-xs text-stub-muted truncate">{v.city}{v.state ? `, ${v.state}` : ''}</span>
+                      <span className="text-xs font-mono text-stub-cyan shrink-0">{showCount} shows</span>
                     </div>
                     </Link>
                   </motion.div>
@@ -404,21 +428,25 @@ export function DiscoveryPage(): React.JSX.Element {
         {isGoogleMapsConfigured && (<>
           <div className="flex bg-stub-surface rounded-lg border border-stub-border overflow-hidden shrink-0">
             <button
+              type="button"
+              aria-pressed={viewMode === 'list'}
               onClick={() => setViewMode('list')}
               className={`flex items-center gap-1 px-2.5 py-1.5 text-xs transition-colors ${
                 viewMode === 'list' ? 'bg-stub-amber/10 text-stub-amber' : 'text-stub-muted hover:text-stub-text'
               }`}
             >
-              <List className="w-3.5 h-3.5" />
+              <List className="w-3.5 h-3.5" aria-hidden="true" />
               List
             </button>
             <button
+              type="button"
+              aria-pressed={(viewMode as 'list' | 'map') === 'map'}
               onClick={() => setViewMode('map')}
               className={`flex items-center gap-1 px-2.5 py-1.5 text-xs transition-colors ${
                 (viewMode as 'list' | 'map') === 'map' ? 'bg-stub-amber/10 text-stub-amber' : 'text-stub-muted hover:text-stub-text'
               }`}
             >
-              <MapIcon className="w-3.5 h-3.5" />
+              <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
               Map
             </button>
           </div>

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { MotionConfig } from 'framer-motion';
 import { AppShell } from '@/components/layout';
@@ -8,23 +8,49 @@ import { LocationProvider } from '@/contexts/LocationContext';
 import { MyStubsProvider } from '@/features/journal/MyStubsProvider';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 
-const DiscoveryPage = lazy(() => import('@/features/discovery/DiscoveryPage').then((m) => ({ default: m.DiscoveryPage })));
-const SearchPage = lazy(() => import('@/features/discovery/SearchPage').then((m) => ({ default: m.SearchPage })));
-const ArtistPage = lazy(() => import('@/features/artist/ArtistPage').then((m) => ({ default: m.ArtistPage })));
-const ShowsPage = lazy(() => import('@/features/journal/ShowsPage').then((m) => ({ default: m.ShowsPage })));
-const CreateStubPage = lazy(() => import('@/features/journal/CreateStubPage').then((m) => ({ default: m.CreateStubPage })));
-const VenuePage = lazy(() => import('@/features/venues/VenuePage').then((m) => ({ default: m.VenuePage })));
-const ProfilePage = lazy(() => import('@/features/social/ProfilePage').then((m) => ({ default: m.ProfilePage })));
-const LoginPage = lazy(() => import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
-const ShowPage = lazy(() => import('@/features/journal/ShowPage').then((m) => ({ default: m.ShowPage })));
-const UserProfilePage = lazy(() => import('@/features/social/UserProfilePage').then((m) => ({ default: m.UserProfilePage })));
-const ImportPage = lazy(() => import('@/features/journal/ImportPage').then((m) => ({ default: m.ImportPage })));
-const MakePage = lazy(() => import('@/features/make/MakePage').then((m) => ({ default: m.MakePage })));
-const WrappedPage = lazy(() => import('@/features/make/WrappedPage').then((m) => ({ default: m.WrappedPage })));
-const PlaylistsPage = lazy(() => import('@/features/make/PlaylistsPage').then((m) => ({ default: m.PlaylistsPage })));
-const StatsPage = lazy(() => import('@/features/journal/StatsPage').then((m) => ({ default: m.StatsPage })));
-const AskStubPage = lazy(() => import('@/features/recommendations/AskStubPage').then((m) => ({ default: m.AskStubPage })));
-const EventPage = lazy(() => import('@/features/event/EventPage').then((m) => ({ default: m.EventPage })));
+import { PageUnavailable } from '@/components/layout/PageUnavailable';
+import { NotFound } from '@/components/layout/NotFound';
+
+/**
+ * A screen whose code loads when first opened. If that load fails (offline, or a new release
+ * replaced the file mid-visit), show a page that says so instead of a blank screen.
+ */
+function lazyPage(load: () => Promise<React.ComponentType>): React.LazyExoticComponent<React.ComponentType> {
+  return lazy(async (): Promise<{ default: React.ComponentType }> => {
+    try {
+      return { default: await load() };
+    } catch {
+      return { default: PageUnavailable };
+    }
+  });
+}
+
+const DiscoveryPage = lazyPage(() => import('@/features/discovery/DiscoveryPage').then((m) => m.DiscoveryPage));
+const SearchPage = lazyPage(() => import('@/features/discovery/SearchPage').then((m) => m.SearchPage));
+const ArtistPage = lazyPage(() => import('@/features/artist/ArtistPage').then((m) => m.ArtistPage));
+const ShowsPage = lazyPage(() => import('@/features/journal/ShowsPage').then((m) => m.ShowsPage));
+const CreateStubPage = lazyPage(() => import('@/features/journal/CreateStubPage').then((m) => m.CreateStubPage));
+const VenuePage = lazyPage(() => import('@/features/venues/VenuePage').then((m) => m.VenuePage));
+const ProfilePage = lazyPage(() => import('@/features/social/ProfilePage').then((m) => m.ProfilePage));
+const LoginPage = lazyPage(() => import('@/features/auth/LoginPage').then((m) => m.LoginPage));
+const ShowPage = lazyPage(() => import('@/features/journal/ShowPage').then((m) => m.ShowPage));
+const UserProfilePage = lazyPage(() => import('@/features/social/UserProfilePage').then((m) => m.UserProfilePage));
+const ImportPage = lazyPage(() => import('@/features/journal/ImportPage').then((m) => m.ImportPage));
+const MakePage = lazyPage(() => import('@/features/make/MakePage').then((m) => m.MakePage));
+const WrappedPage = lazyPage(() => import('@/features/make/WrappedPage').then((m) => m.WrappedPage));
+const PlaylistsPage = lazyPage(() => import('@/features/make/PlaylistsPage').then((m) => m.PlaylistsPage));
+const StatsPage = lazyPage(() => import('@/features/journal/StatsPage').then((m) => m.StatsPage));
+const AskStubPage = lazyPage(() => import('@/features/recommendations/AskStubPage').then((m) => m.AskStubPage));
+const EventPage = lazyPage(() => import('@/features/event/EventPage').then((m) => m.EventPage));
+
+/**
+ * A page that starts afresh for each id. Without this, going from one artist straight to
+ * another keeps the first one's videos, setlists and briefing on screen.
+ */
+function FreshFor({ page: Page }: { page: React.ComponentType }): React.JSX.Element {
+  const { id } = useParams<{ id: string }>();
+  return <Page key={id} />;
+}
 
 function LoadingSpinner(): React.JSX.Element {
   return (
@@ -53,9 +79,9 @@ export default function App(): React.JSX.Element {
               {/* Public */}
               <Route path="/" element={<DiscoveryPage />} />
               <Route path="/search" element={<SearchPage />} />
-              <Route path="/artist/:id" element={<ArtistPage />} />
-              <Route path="/event/:id" element={<EventPage />} />
-              <Route path="/venue/:id" element={<VenuePage />} />
+              <Route path="/artist/:id" element={<FreshFor page={ArtistPage} />} />
+              <Route path="/event/:id" element={<FreshFor page={EventPage} />} />
+              <Route path="/venue/:id" element={<FreshFor page={VenuePage} />} />
               <Route path="/stub/:id" element={<ShowPage />} />
               <Route path="/user/:id" element={<UserProfilePage />} />
 
@@ -71,6 +97,7 @@ export default function App(): React.JSX.Element {
               <Route path="/analytics" element={<Navigate to="/stubs/stats" replace />} />
               <Route path="/ask" element={<RequireAuth><AskStubPage /></RequireAuth>} />
               <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
         </Suspense>

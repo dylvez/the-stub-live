@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import { motion } from 'framer-motion';
@@ -102,6 +103,7 @@ export function UserProfilePage(): React.JSX.Element {
   return (
     <div className="pb-8">
       {/* Header */}
+      <Helmet><title>{`${profile.displayName || 'Profile'} — The Stub Live`}</title></Helmet>
       <div className="px-4 pt-4">
         <button
           type="button"
@@ -160,15 +162,15 @@ export function UserProfilePage(): React.JSX.Element {
         <div className="flex gap-4 text-center">
           <div>
             <div className="text-sm font-display font-bold text-stub-text">{stubs.length}</div>
-            <div className="text-[10px] text-stub-muted">Shows</div>
+            <div className="text-xs text-stub-muted">Shows</div>
           </div>
           <div>
             <div className="text-sm font-display font-bold text-stub-text">{profile.followers.length}</div>
-            <div className="text-[10px] text-stub-muted">Followers</div>
+            <div className="text-xs text-stub-muted">Followers</div>
           </div>
           <div>
             <div className="text-sm font-display font-bold text-stub-text">{profile.following.length}</div>
-            <div className="text-[10px] text-stub-muted">Following</div>
+            <div className="text-xs text-stub-muted">Following</div>
           </div>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Ticket, MapPin, Music, LogOut, Edit2, Check, X, Star, Link2, ExternalLink, ChevronRight,
@@ -89,6 +90,7 @@ export function ProfilePage(): React.JSX.Element {
   return (
     <div className="px-4 py-4">
       {/* Profile header */}
+      <Helmet><title>Your profile — The Stub Live</title></Helmet>
       <div className="flex items-start justify-between mb-6">
         <div className="flex items-center gap-3">
           <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-stub-amber">
@@ -104,11 +106,12 @@ export function ProfilePage(): React.JSX.Element {
             <h1 className="font-display font-bold text-stub-text text-xl">{displayName}</h1>
             {isEditing ? (
               <div className="flex items-center gap-1 mt-0.5">
-                <span className="text-sm text-stub-muted">@</span>
+                <span className="text-sm text-stub-muted" aria-hidden="true">@</span>
                 <input
+                  aria-label="Handle"
                   value={editHandle}
                   onChange={(e) => setEditHandle(e.target.value)}
-                  className="bg-stub-surface border border-stub-border rounded px-1.5 py-0.5 text-sm text-stub-text w-28
+                  className="bg-stub-surface border border-stub-border-light rounded px-1.5 py-0.5 min-h-8 text-sm text-stub-text w-28
                     focus:outline-none focus:border-stub-amber/50"
                 />
               </div>
@@ -156,6 +159,8 @@ export function ProfilePage(): React.JSX.Element {
       {isEditing ? (
         <div className="mb-6">
           <Input
+            id="profile-bio"
+            label="Bio"
             placeholder="Write something about your music taste..."
             value={editBio}
             onChange={(e) => setEditBio(e.target.value)}
@@ -184,14 +189,15 @@ export function ProfilePage(): React.JSX.Element {
           <div className="space-y-2">
             {SOCIAL_PLATFORMS.map(({ key, label, iconPath }) => (
               <div key={key} className="flex items-center gap-2">
-                <img width={16} height={16} src={iconPath} alt={label} className="w-4 h-4 ml-1" />
+                <img width={16} height={16} src={iconPath} alt="" className="w-4 h-4 ml-1" />
                 <input
                   type="text"
+                  aria-label={`${label} username`}
                   value={editSocialLinks[key] ?? ''}
                   onChange={(e) => setEditSocialLinks((prev) => ({ ...prev, [key]: e.target.value }))}
                   placeholder={`${label} username`}
-                  className="flex-1 bg-stub-surface border border-stub-border rounded-lg px-3 py-1.5 text-sm text-stub-text
-                    placeholder:text-stub-muted/50 focus:outline-none focus:border-stub-amber/50 transition-colors"
+                  className="flex-1 bg-stub-surface border border-stub-border-light rounded-lg px-3 py-1.5 text-sm text-stub-text
+                    placeholder:text-stub-muted focus:outline-none focus:border-stub-amber/50 transition-colors"
                 />
               </div>
             ))}
@@ -239,7 +245,7 @@ export function ProfilePage(): React.JSX.Element {
           <Card key={label} className="text-center !p-3">
             <Icon className={`w-4 h-4 mx-auto mb-1 ${color}`} />
             <div className={`text-lg font-display font-bold ${color}`}>{value}</div>
-            <div className="text-[10px] text-stub-muted">{label}</div>
+            <div className="text-xs text-stub-muted">{label}</div>
           </Card>
         ))}
       </div>
