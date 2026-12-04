@@ -21,6 +21,7 @@ const { defineSecret, defineString } = require("firebase-functions/params");
 const { initializeApp, getApps } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const logic = require("./appleMusicLogic");
+const { APP_CHECK, noteAppCheck } = require("./shared");
 
 if (!getApps().length) {
   initializeApp();
@@ -122,13 +123,15 @@ async function spendLookups(db, uid, count) {
   });
 }
 
-exports.appleDeveloperToken = onCall({ region: REGION, secrets: [applePrivateKey] }, (request) => {
+exports.appleDeveloperToken = onCall({ ...APP_CHECK, region: REGION, secrets: [applePrivateKey] }, (request) => {
+  noteAppCheck(request, "appleDeveloperToken");
   requireUser(request);
   const { token, exp } = developerToken();
   return { token, expiresAt: exp * 1000 };
 });
 
-exports.appleMatch = onCall({ region: REGION, secrets: [applePrivateKey], timeoutSeconds: 120 }, async (request) => {
+exports.appleMatch = onCall({ ...APP_CHECK, region: REGION, secrets: [applePrivateKey], timeoutSeconds: 120 }, async (request) => {
+  noteAppCheck(request, "appleMatch");
   const uid = requireUser(request);
   const data = request.data || {};
   if (!Array.isArray(data.tracks) || data.tracks.length === 0) {

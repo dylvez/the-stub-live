@@ -6,7 +6,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { initializeApp, getApps } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { perplexityKey, askPerplexity } = require("./services");
-const { requireUser, spend, cleanText, isoDay, normalize, cacheId, safeUrl } = require("./shared");
+const { requireUser, spend, cleanText, isoDay, normalize, cacheId, safeUrl, APP_CHECK, noteAppCheck } = require("./shared");
 const { DAY_MS } = require("./briefingCache");
 
 if (getApps().length === 0) initializeApp();
@@ -30,8 +30,9 @@ function ticketLinkFrom(reply) {
 }
 
 exports.findTicketUrl = onCall(
-  { region: "us-east1", secrets: [perplexityKey], timeoutSeconds: 45, memory: "256MiB", maxInstances: 5 },
+  { ...APP_CHECK, region: "us-east1", secrets: [perplexityKey], timeoutSeconds: 45, memory: "256MiB", maxInstances: 5 },
   async (request) => {
+    noteAppCheck(request, "findTicketUrl");
     const uid = requireUser(request, "look up tickets");
     const data = request.data ?? {};
     const artistName = cleanText(data.artistName, 120);

@@ -6,6 +6,7 @@ import {
 } from 'firebase/firestore';
 import { connectStorageEmulator, getStorage, type FirebaseStorage } from 'firebase/storage';
 import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 
 /**
  * Local development against the Firebase emulators (`npm run emulators`, then
@@ -34,6 +35,14 @@ const firebaseConfig = emulatorMode
 
 export const isFirebaseConfigured = emulatorMode || !!import.meta.env.VITE_FIREBASE_API_KEY;
 
+/**
+ * App Check's reCAPTCHA Enterprise site key ("The Stub Live App Check" in the-stub-live, allowed on
+ * the-stub-live.web.app, .firebaseapp.com and localhost): public by design, like the Firebase
+ * config above. Empty, App Check would not start. Never started under the emulators, which
+ * cannot check real tokens.
+ */
+export const APP_CHECK_SITE_KEY = '6Lc_Qz8uAAAAAJUn7afql2MTW_QoGs2ZV4h-rl1H';
+
 let app: FirebaseApp;
 let auth: Auth;
 let db: Firestore;
@@ -60,6 +69,10 @@ function createDb(firebaseApp: FirebaseApp): Firestore {
 try {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
+  // App Check first, so the very first database and function calls carry its token.
+  if (!emulatorMode && APP_CHECK_SITE_KEY && typeof window !== 'undefined') {
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  }
   db = createDb(app);
   storage = getStorage(app);
   functions = getFunctions(app, 'us-east1');

@@ -7,14 +7,15 @@ const { getApps, initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getStorage } = require("firebase-admin/storage");
 const { getAuth } = require("firebase-admin/auth");
-const { requireUser } = require("./shared");
+const { requireUser, APP_CHECK, noteAppCheck } = require("./shared");
 const { deleteAccountData, signedInRecently } = require("./deleteAccountLogic");
 
 if (getApps().length === 0) initializeApp();
 
 exports.deleteMyAccount = onCall(
-  { region: "us-east1", maxInstances: 5, timeoutSeconds: 300, memory: "512MiB" },
+  { ...APP_CHECK, region: "us-east1", maxInstances: 5, timeoutSeconds: 300, memory: "512MiB" },
   async (request) => {
+    noteAppCheck(request, "deleteMyAccount");
     const uid = requireUser(request, "delete your account");
     if (!request.data || request.data.confirm !== "DELETE") {
       throw new HttpsError("invalid-argument", "Type DELETE to confirm.");

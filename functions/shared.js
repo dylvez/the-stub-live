@@ -4,6 +4,23 @@
 
 const crypto = require("node:crypto");
 const { HttpsError } = require("firebase-functions/v2/https");
+const logger = require("firebase-functions/logger");
+
+/**
+ * App Check, which lets only the real app call these functions.
+ *   "monitor": calls are checked and those without a valid App Check token are logged, not refused.
+ *   "enforce": they are refused. Never under the emulator, which cannot make real tokens.
+ */
+const APP_CHECK_MODE = "monitor";
+
+/** Options every callable function takes, so App Check is switched on or off in one place. */
+const APP_CHECK = { enforceAppCheck: APP_CHECK_MODE === "enforce" && process.env.FUNCTIONS_EMULATOR !== "true" };
+
+/** Log a call that came without a valid App Check token, so monitoring shows who would be refused. */
+function noteAppCheck(request, name) {
+  if (request && request.app) return;
+  logger.warn(`app check: ${name} called without a valid App Check token`, { mode: APP_CHECK_MODE, signedIn: Boolean(request && request.auth) });
+}
 
 /** The signed-in user's id, or an error saying sign-in is needed. */
 function requireUser(request, what = "do that") {
@@ -127,6 +144,7 @@ function safeUrl(value) {
 }
 
 module.exports = {
+  APP_CHECK, APP_CHECK_MODE, noteAppCheck,
   requireUser, userOf, today, nextUsage, spend, cleanText, cleanLabel, cleanLabels, isoDay, normalize, cacheId, safeUrl,
 };
 

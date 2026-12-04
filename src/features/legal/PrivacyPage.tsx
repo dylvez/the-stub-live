@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ContactLine, LegalLayout, LegalSection } from './LegalLayout';
 import { MINIMUM_AGE, OPERATOR, OPERATOR_PLACE } from './legal';
+import { APP_CHECK_SITE_KEY } from '@/services/firebase/config';
 
 const list = 'list-disc space-y-2 pl-5';
 const link = 'underline underline-offset-4';
@@ -18,7 +19,7 @@ export function PrivacyPage(): React.JSX.Element {
         <h2 className="font-mono text-sm font-bold uppercase tracking-wide text-stub-text">In short</h2>
         <ul className={`${list} mt-2`}>
           <li>Your shows are yours. Private shows are seen by no one else.</li>
-          <li>No ads, no analytics, no tracking cookies. Your information is never sold.</li>
+          <li>No ads, no analytics, no advertising cookies. Your information is never sold.</li>
           <li>You can download everything or delete your account at any time, from your <Link to="/profile" className={link}>Profile</Link>.</li>
         </ul>
       </div>
@@ -88,6 +89,15 @@ export function PrivacyPage(): React.JSX.Element {
             <strong>setlist.fm</strong> receives artist and venue names, through the app's server, for
             setlists.
           </li>
+          {APP_CHECK_SITE_KEY && (
+            <li>
+              <strong>Google reCAPTCHA</strong> runs on every page to check that requests come from the
+              real app and not from a script, which keeps the app's costs and limits fair. It reads
+              details of your browser and device and sets its own cookie for that purpose. Google's{' '}
+              <a href="https://policies.google.com/privacy" className={link}>privacy policy</a> and{' '}
+              <a href="https://policies.google.com/terms" className={link}>terms</a> apply to it.
+            </li>
+          )}
           <li>
             <strong>Perplexity</strong>, an AI service, receives your questions to The Roadie with the area
             you are browsing, and artist, venue and show names for briefings and for finding artist pictures
@@ -105,7 +115,10 @@ export function PrivacyPage(): React.JSX.Element {
       <LegalSection id="never" title="What the app does not do">
         <ul className={list}>
           <li>Show ads, or let advertisers or data brokers have your information.</li>
-          <li>Use analytics, tracking cookies or tracking pixels.</li>
+          <li>
+            Use analytics, advertising cookies or tracking pixels.
+            {APP_CHECK_SITE_KEY && ' (Google reCAPTCHA, above, is the one outside script that sets a cookie, and only to tell people from scripts.)'}
+          </li>
           <li>Sell your information, or share it except as this page describes.</li>
         </ul>
       </LegalSection>

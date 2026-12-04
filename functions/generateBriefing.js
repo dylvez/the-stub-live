@@ -4,7 +4,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { initializeApp, getApps } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { perplexityKey, askPerplexity } = require("./services");
-const { userOf, cleanText, cleanLabels, cleanProse, normalize, cacheId, safeUrl, parseJsonReply } = require("./shared");
+const { userOf, cleanText, cleanLabels, cleanProse, normalize, cacheId, safeUrl, parseJsonReply, APP_CHECK, noteAppCheck } = require("./shared");
 const { cachedOrGenerate, legacyId } = require("./briefingCache");
 
 if (getApps().length === 0) initializeApp();
@@ -34,8 +34,9 @@ function buildUserPrompt({ name, genres, tags, listenerCount }) {
 }
 
 exports.generateArtistBriefing = onCall(
-  { region: "us-east1", secrets: [perplexityKey], timeoutSeconds: 60, memory: "256MiB", maxInstances: 5 },
+  { ...APP_CHECK, region: "us-east1", secrets: [perplexityKey], timeoutSeconds: 60, memory: "256MiB", maxInstances: 5 },
   async (request) => {
+    noteAppCheck(request, "generateArtistBriefing");
     const data = request.data ?? {};
     const name = cleanText(data.name, 120);
     if (!name || !normalize(name)) throw new HttpsError("invalid-argument", "An artist name is required.");

@@ -977,3 +977,38 @@ go to the fulmerica email": dylan@fulmerica.com, the address his Fulmerica site 
   started as Private. Dylan: "make the stub form start on private". Now every new show starts
   Private (editing keeps a show's own setting), and the form's descriptions say what each choice
   does: Public is "Anyone signed in can see this show"; Friends Only "Works like Private for now".
+
+## App Check (D11), 2026-12-04: on, in monitor mode
+
+Dylan: "Start App Check". Built so it can be turned on in two steps:
+
+- **Functions**: one switch, `APP_CHECK_MODE` in `functions/shared.js`. "monitor" checks every
+  call and logs those without a valid App Check token (`app check: <function> called without a
+  valid App Check token`), refusing nothing; "enforce" refuses them, except under the emulator.
+  All nine callable functions use it (`...APP_CHECK` and `noteAppCheck`); a test fails if a new
+  one doesn't. The setlist.fm pass-through is left out: public data, cached by the CDN, already
+  limited per caller, and free.
+- **App**: `src/services/firebase/config.ts` starts App Check with reCAPTCHA Enterprise once
+  `APP_CHECK_SITE_KEY` is filled in; empty, nothing changes. Never under the emulators.
+- **Privacy page**: with the key set, it adds Google reCAPTCHA to the services list (it reads
+  browser and device details and sets its own cookie to tell people from scripts). "No tracking
+  cookies" became "no advertising cookies".
+
+**To switch on** (each step Dylan's word): enable reCAPTCHA Enterprise in the-stub-live and make a
+score key for the-stub-live.web.app, the-stub-live.firebaseapp.com and localhost; register it with
+Firebase App Check for the web app (token lifetime a few hours, to stay in the free allowance:
+10,000 checks a month, then $8 flat to 100,000, per Google's billing page); put the site key in
+`config.ts`; deploy the site and functions in monitor mode; after a day of clean logs and App
+Check's Firestore/Storage metrics, set "enforce" and turn on enforcement for Firestore and Storage.
+
+**Switched on 2026-12-04** (Dylan: "Yes, switch it on"): reCAPTCHA Enterprise and Firebase App Check
+enabled in the-stub-live; score key "The Stub Live App Check" for the-stub-live.web.app,
+.firebaseapp.com and localhost; registered with App Check for the web app, 6-hour tokens, pass score
+0.5; site key in `config.ts`; site and the seven exported callable functions deployed in monitor
+mode. Checked live: the site gets a token (200), and a venue briefing call (16:32 UTC) arrived with a
+valid one, with no "missing" or "invalid" note in the logs. Firestore and Storage are not enforced.
+The first token request after creating the key failed with a 400 for a few minutes, then worked:
+new keys take a little time to spread.
+
+**Next, after a day of clean logs:** set `APP_CHECK_MODE = "enforce"` and deploy the functions;
+turn on App Check enforcement for Firestore and Storage after checking their App Check metrics.

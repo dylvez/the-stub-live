@@ -4,7 +4,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { initializeApp, getApps } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { perplexityKey, askPerplexity } = require("./services");
-const { userOf, cleanText, cleanLabel, cleanLabels, cleanProse, cleanProseList, isoDay, normalize, cacheId, parseJsonReply } = require("./shared");
+const { userOf, cleanText, cleanLabel, cleanLabels, cleanProse, cleanProseList, isoDay, normalize, cacheId, parseJsonReply, APP_CHECK, noteAppCheck } = require("./shared");
 const { cachedOrGenerate } = require("./briefingCache");
 
 if (getApps().length === 0) initializeApp();
@@ -42,8 +42,9 @@ function oldKey(artistName, venueName, eventDate) {
 }
 
 exports.generateEventBriefing = onCall(
-  { region: "us-east1", secrets: [perplexityKey], timeoutSeconds: 60, memory: "256MiB", maxInstances: 5 },
+  { ...APP_CHECK, region: "us-east1", secrets: [perplexityKey], timeoutSeconds: 60, memory: "256MiB", maxInstances: 5 },
   async (request) => {
+    noteAppCheck(request, "generateEventBriefing");
     const data = request.data ?? {};
     const artistName = cleanText(data.artistName, 120);
     const venueName = cleanText(data.venueName, 120);

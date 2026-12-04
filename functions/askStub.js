@@ -2,7 +2,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getApps, initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { perplexityKey, ticketmasterKey, base, secretValue, askPerplexity } = require("./services");
-const { requireUser, spend } = require("./shared");
+const { requireUser, spend, APP_CHECK, noteAppCheck } = require("./shared");
 const { cleanConversation, cleanPlace, cleanHistory, historyForPrompt, cleanReply } = require("./askStubLogic");
 
 if (getApps().length === 0) initializeApp();
@@ -162,6 +162,7 @@ You're chatting with a user in {city}, {state}. Every show listed below is withi
 
 exports.askStub = onCall(
   {
+    ...APP_CHECK,
     region: "us-east1",
     secrets: [perplexityKey, ticketmasterKey],
     timeoutSeconds: 90,
@@ -169,6 +170,7 @@ exports.askStub = onCall(
     maxInstances: 5,
   },
   async (request) => {
+    noteAppCheck(request, "askStub");
     const uid = requireUser(request, "ask The Roadie");
     const data = request.data ?? {};
 
