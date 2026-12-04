@@ -867,3 +867,17 @@ the site serves the new build; the home feed shows 17 ticket-stub cards, each wi
 perforation; the bottom bar has its four line icons; nothing scrolls sideways; no console
 errors. The browser pane is in light mode, so it showed Stage light, as decided ("keep
 following device").
+
+### Follow-up: bigger posters on home (2026-12-04)
+
+Dylan: "homepage poster images are too small." The ticket-stub cards had shrunk the act's
+picture to a 56px square. Now each card has a full-height poster panel down its right side,
+112px wide (80px under 380px): the act's photo where there is a real one, else Showbook's drawn
+typographic poster (the plan called for it; Phase F had shown nothing instead). The panel is
+decoration, hidden from screen readers, since the name is in the card's text. Tickets and I'm
+going now stack, so cards are 163-183px at 390px (still under the original 185). Venue and
+support lines wrap to two lines instead of cutting off; the date block is a little narrower
+under 380px.
+
+Checked: 390px and 320px in Night (no sideways scrolling); axe on home in all three themes;
+forced colours; build, 425 unit tests, lint unchanged. Deployed 2026-12-04 (hosting, his "Yes, deploy it"); checked live at 390 and 320px. Not committed.

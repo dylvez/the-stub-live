@@ -442,3 +442,7 @@ dialog.sb-dialog::backdrop { background: rgba(0, 0, 0, .6); }
 /* A focus ring drawn just inside, for controls at the clipped edge of a card (a ticket stub's
    date block). More specific than the global :focus-visible rule above, so it wins. */
 .sb-inset-focus:focus-visible { outline-offset: -4px; }
+
+/* The drawn poster as a panel down the side of a feed card: tighter padding, no foot line. */
+.sb-tp.sb-tp-panel { padding: .55rem .5rem; justify-content: flex-start; }
+.sb-tp.sb-tp-panel .sb-tp-name { font-size: clamp(1.1rem, calc((100cqw - 1rem) / (var(--len, 8) * .4)), 2.4rem); }

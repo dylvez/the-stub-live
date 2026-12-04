@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { hashOf } from '@/features/journal/lib/format';
 import { MapPin, Users, Ticket } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { ShowbookButton } from '@/features/journal/components/ShowbookButton';
@@ -71,8 +73,10 @@ export function EventCard({
 
   const month = date.toLocaleDateString('en-US', { month: 'short' });
   const weekday = date.toLocaleDateString('en-US', { weekday: 'short' });
-  // A real photo of the act, or nothing: the stock genre and venue pictures are left out.
+  // A real photo of the act, or the drawn poster: the stock genre and venue pictures are left out.
   const photo = displayImage.isFallback ? null : displayImage.url;
+  const longestWord = artistName.split(/\s+/).reduce((n, word) => Math.max(n, word.length), 4);
+  const posterStyle = { '--len': Math.min(longestWord, 12) } as CSSProperties;
 
   const timeStr = doorsTime
     ? doorsTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -136,13 +140,13 @@ export function EventCard({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); handleCardClick(); }}
-          className="sb-inset-focus flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 py-2 hover:bg-stub-surface-hover"
+          className="sb-inset-focus flex w-14 min-[380px]:w-16 shrink-0 flex-col items-center justify-center gap-0.5 py-2 hover:bg-stub-surface-hover"
         >
           <span aria-hidden="true" className="contents">{stub}</span>
           <span className="sr-only">{stubLabel}: details for {artistName}</span>
         </button>
       ) : (
-        <div className="flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 py-2">
+        <div className="flex w-14 min-[380px]:w-16 shrink-0 flex-col items-center justify-center gap-0.5 py-2">
           <span aria-hidden="true" className="contents">{stub}</span>
           <span className="sr-only">{stubLabel}</span>
         </div>
@@ -161,7 +165,7 @@ export function EventCard({
               ) : artistName}
             </h3>
             {supportActs && supportActs.length > 0 && (
-              <p className="truncate text-sm text-stub-muted">
+              <p className="line-clamp-2 text-sm text-stub-muted">
                 w/ {supportActs.slice(0, 3).join(', ')}
                 {supportActs.length > 3 ? ` +${supportActs.length - 3} more` : ''}
               </p>
@@ -173,26 +177,15 @@ export function EventCard({
                 className="flex min-h-6 max-w-full items-center gap-1 text-left font-mono text-xs text-stub-muted underline-offset-4 hover:text-stub-text hover:underline"
               >
                 <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{venueName}{venueNeighborhood ? ` · ${venueNeighborhood}` : ''}</span>
+                <span className="line-clamp-2">{venueName}{venueNeighborhood ? ` · ${venueNeighborhood}` : ''}</span>
               </button>
             ) : (
               <p className="flex items-center gap-1 font-mono text-xs text-stub-muted">
                 <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{venueName}{venueNeighborhood ? ` · ${venueNeighborhood}` : ''}</span>
+                <span className="line-clamp-2">{venueName}{venueNeighborhood ? ` · ${venueNeighborhood}` : ''}</span>
               </p>
             )}
           </div>
-          {photo && (
-            <img
-              loading="lazy"
-              decoding="async"
-              src={photo}
-              alt=""
-              width={56}
-              height={56}
-              className="h-14 w-14 shrink-0 rounded-md border-2 border-stub-border-light object-cover"
-            />
-          )}
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -214,6 +207,26 @@ export function EventCard({
             </span>
           )}
         </div>
+      </div>
+
+      {/* The poster: the act's photo where there is a real one, else the drawn typographic
+          poster Showbook uses, so every show gets a picture and no stock image is shown.
+          Decoration: the name is already in the card's text. */}
+      <div className="relative w-20 shrink-0 self-stretch border-l-2 border-stub-border-light min-[380px]:w-28" aria-hidden="true">
+        {photo ? (
+          <img
+            loading="lazy"
+            decoding="async"
+            src={photo}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div className={`sb-tp sb-tp-panel v${hashOf(eventId ?? artistName) % 4}`} style={posterStyle}>
+            <span className="sb-tp-shape" />
+            <p className="sb-tp-name"><span>{artistName}</span></p>
+          </div>
+        )}
       </div>
     </article>
   );
