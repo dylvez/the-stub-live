@@ -3,6 +3,7 @@ import { cacheGet, cacheSet, memGet, CacheTTL } from '@/services/api/cache';
 import { isGoogleMapsConfigured } from '@/services/api/config';
 import { enrichVenueWithPlaces } from '@/services/api/places';
 import type { VenueData } from '@/types';
+import { getVenueFromEvents } from '@/services/api/venueEvents';
 
 export interface UseVenueReturn {
   venue: VenueData | null;
@@ -72,7 +73,13 @@ export function useVenue(id: string | undefined): UseVenueReturn {
         return;
       }
 
+      // 4. A venue known only from its own website (Reveler, Gallery5).
+      const fromSite = await getVenueFromEvents(venueId);
       if (cancelled) return;
+      if (fromSite) {
+        setVenue(fromSite);
+        cacheSet(`venue:${venueId}`, fromSite, CacheTTL.VENUE, true);
+      }
       setIsLoading(false);
     }
 

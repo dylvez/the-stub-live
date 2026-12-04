@@ -1,0 +1,408 @@
+// Reading shows from venues' own websites. Pure: no network, no database, so every piece can
+// be tested on small made-up pages (tests/unit/venue-reader.test.ts). The fetching and storing
+// live in venueEvents.js.
+//
+// What a venue page gives us is untrusted text from someone else's site: every field is
+// checked, cut to size, and links are kept only when they are http(s).
+
+const TZ = "America/New_York";
+const MAX_TEXT = 300;
+
+/** Plain text: entities decoded, tags and extra space removed, cut to `max`. */
+function cleanText(value, max = MAX_TEXT) {
+  if (value === null || value === undefined) return "";
+  return decodeEntities(String(value))
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max)
+    .trim();
+}
+
+function decodeEntities(text) {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => safeChar(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => safeChar(Number(d)))
+    .replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}
+
+function safeChar(code) {
+  return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : "";
+}
+
+/** An http(s) link, made absolute against `base`, or null. */
+function safeLink(value, base) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(decodeEntities(value.trim()), base);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (url.username || url.password) return null;
+    return url.toString().slice(0, 500);
+  } catch {
+    return null;
+  }
+}
+
+/** Names written in capitals ("BLACK JANIS") in ordinary title case; others left alone. */
+function titleCase(text) {
+  if (!/[A-Z]/.test(text) || text !== text.toUpperCase() || text.length < 4) return text;
+  return text.toLowerCase().replace(/(^|[\s(/"-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
+}
+
+// ---------- dates in Richmond's time zone ----------
+
+const partsFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+/** A moment as Richmond sees it: { day: "YYYY-MM-DD", time: "HH:mm" }. */
+function localParts(date) {
+  const p = Object.fromEntries(partsFormatter.formatToParts(date).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+/** A wall-clock time in Richmond as a Date (handles daylight saving). */
+function richmondTime(year, month, day, hour = 0, minute = 0) {
+  const asUtc = Date.UTC(year, month - 1, day, hour, minute);
+  let guess = asUtc;
+  for (let i = 0; i < 2; i += 1) {
+    const p = localParts(new Date(guess));
+    const [y, m, d] = p.day.split("-").map(Number);
+    const [h, mi] = p.time.split(":").map(Number);
+    guess += asUtc - Date.UTC(y, m - 1, d, h, mi);
+  }
+  return new Date(guess);
+}
+
+/**
+ * A schema.org date: "2026-12-08T20:00:00-0500", "...+00:00", "...Z", or a bare day. A bare
+ * day, or a time with no zone, is read as Richmond wall-clock time. Returns { date, hasTime }.
+ */
+function parseEventDate(value) {
+  if (typeof value !== "string") return null;
+  const s = value.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?$/.exec(s);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, , zone] = m;
+  if (h === undefined) return { date: richmondTime(+y, +mo, +d, 0, 0), hasTime: false };
+  if (!zone) return { date: richmondTime(+y, +mo, +d, +h, +mi), hasTime: true };
+  const iso = `${y}-${mo}-${d}T${h}:${mi}:00${zone === "Z" ? "Z" : zone.replace(/^([+-]\d{2}):?(\d{2})$/, "$1:$2")}`;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : { date, hasTime: true };
+}
+
+// ---------- schema.org Event data in a page ----------
+
+/** Every JSON-LD object in a page, with @graph and arrays flattened. Unreadable blocks are skipped. */
+function extractJsonLd(html) {
+  const out = [];
+  const re = /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  for (const match of html.matchAll(re)) {
+    let data;
+    try {
+      data = JSON.parse(match[1].trim());
+    } catch {
+      try {
+        data = JSON.parse(match[1].trim().replace(/[\u0000-\u001f]+/g, " "));
+      } catch {
+        continue;
+      }
+    }
+    // A queue, so events come out in page order.
+    const queue = [data];
+    while (queue.length) {
+      const item = queue.shift();
+      if (Array.isArray(item)) { queue.unshift(...item); continue; }
+      if (!item || typeof item !== "object") continue;
+      if (item["@type"]) out.push(item);
+      if (item["@graph"]) queue.unshift(item["@graph"]);
+    }
+  }
+  return out;
+}
+
+function typesOf(item) {
+  const t = item["@type"];
+  return (Array.isArray(t) ? t : [t]).filter((x) => typeof x === "string");
+}
+
+/** Event, MusicEvent, TheaterEvent, ComedyEvent, Festival and the like. */
+function isEvent(item) {
+  return typesOf(item).some((t) => /Event$|^Festival$/.test(t));
+}
+
+const first = (v) => (Array.isArray(v) ? v[0] : v);
+const names = (v) => (Array.isArray(v) ? v : v ? [v] : [])
+  .map((x) => (typeof x === "string" ? x : x && x.name))
+  .map((x) => cleanText(x, 120))
+  .filter(Boolean);
+
+/** The useful part of one schema.org Event, before it is matched to a room. */
+function fromJsonLd(item, pageUrl) {
+  const when = parseEventDate(item.startDate);
+  if (!when) return null;
+  const offers = Array.isArray(item.offers) ? item.offers : item.offers ? [item.offers] : [];
+  const prices = offers.flatMap((o) => [o.price, o.lowPrice, o.highPrice]).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+  const availability = offers.map((o) => String(o.availability || "")).join(" ");
+  const location = first(item.location);
+  const image = first(item.image);
+  const status = String(item.eventStatus || "");
+  return {
+    title: cleanText(item.name, 160),
+    performers: names(item.performer).filter((n) => !/^(organization|person|performinggroup|musicgroup)$/i.test(n)),
+    start: when.date,
+    hasTime: when.hasTime,
+    pageUrl: safeLink(item.url, pageUrl) || safeLink(pageUrl),
+    ticketUrl: safeLink(offers.map((o) => o.url).find(Boolean), pageUrl),
+    image: safeLink(typeof image === "string" ? image : image && (image.url || image.contentUrl), pageUrl),
+    priceMin: prices.length ? Math.min(...prices) : null,
+    priceMax: prices.length ? Math.max(...prices) : null,
+    soldOut: /SoldOut/i.test(availability),
+    status: /Cancelled/i.test(status) ? "cancelled" : /Postponed|Rescheduled/i.test(status) ? "postponed" : "scheduled",
+    locationName: cleanText(location && (typeof location === "string" ? location : location.name), 120),
+    description: cleanText(item.description, MAX_TEXT),
+    genre: "",
+  };
+}
+
+/** Links in a page whose address (as written, or made absolute) matches `pattern`. */
+function extractLinks(html, pageUrl, pattern) {
+  const re = new RegExp(pattern, "i");
+  const out = new Set();
+  for (const m of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["']/gi)) {
+    const raw = decodeEntities(m[1]);
+    const abs = safeLink(raw, pageUrl);
+    if (abs && (re.test(raw) || re.test(abs))) out.add(abs.split("#")[0]);
+  }
+  return [...out];
+}
+
+// ---------- Squarespace calendars ----------
+
+/** A Squarespace calendar's ?format=json: its "upcoming" list. */
+function fromSquarespace(json, pageUrl) {
+  const list = json && Array.isArray(json.upcoming) ? json.upcoming : [];
+  return list.map((e) => {
+    const start = Number(e.startDate);
+    if (!Number.isFinite(start)) return null;
+    const page = safeLink(e.fullUrl, pageUrl);
+    return {
+      title: cleanText(e.title, 160),
+      performers: [],
+      start: new Date(start),
+      hasTime: true,
+      pageUrl: page,
+      ticketUrl: page,
+      image: safeLink(e.assetUrl, pageUrl),
+      priceMin: null,
+      priceMax: null,
+      soldOut: false,
+      status: "scheduled",
+      locationName: cleanText(e.location && e.location.addressTitle, 120),
+      description: cleanText(e.excerpt, MAX_TEXT),
+      genre: "",
+    };
+  }).filter(Boolean);
+}
+
+// ---------- Reveler's show pages (no Event data; read by labelled elements) ----------
+
+/**
+ * The text of the first element whose class list has a class starting with `prefix`. Each
+ * opening tag is looked at on its own, so labelled elements nested inside others are found;
+ * the text runs to the next closing tag of the same name (fine for the leaf elements used here).
+ */
+function textByClass(html, prefix, { skip } = {}) {
+  const open = /<([a-z0-9]+)\b[^>]*\bclass\s*=\s*"([^"]*)"[^>]*>/gi;
+  for (const m of html.matchAll(open)) {
+    const classes = m[2].split(/\s+/);
+    if (!classes.some((c) => c.startsWith(prefix))) continue;
+    if (skip && classes.some((c) => skip.test(c))) continue;
+    const from = m.index + m[0].length;
+    const close = html.toLowerCase().indexOf(`</${m[1].toLowerCase()}>`, from);
+    const text = cleanText(html.slice(from, close === -1 ? from + 400 : close), 200);
+    if (text) return text;
+  }
+  return "";
+}
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+/** "DECEMBER 4, 2026" and "7:30PM" as a Richmond time. */
+function revelerWhen(dateText, timeText) {
+  const d = /([a-z]+)\s+(\d{1,2}),?\s+(\d{4})/i.exec(dateText || "");
+  if (!d) return null;
+  const month = MONTHS.indexOf(d[1].toLowerCase()) + 1;
+  if (month < 1) return null;
+  const t = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i.exec(timeText || "");
+  if (!t) return { date: richmondTime(+d[3], month, +d[2], 0, 0), hasTime: false };
+  let hour = Number(t[1]) % 12;
+  if (/pm/i.test(t[3])) hour += 12;
+  return { date: richmondTime(+d[3], month, +d[2], hour, Number(t[2] || 0)), hasTime: true };
+}
+
+/** One Reveler show page. `image` comes from its calendar tile. Null if the layout is not recognised. */
+function fromRevelerPage(html, pageUrl, image = null) {
+  const title = textByClass(html, "headliner");
+  const dateText = textByClass(html, "full-date");
+  if (!title || !dateText) return null;
+  // Each set is a button "7:30PM / BUY TICKETS"; Webflow keeps hidden variants marked invisible.
+  const sets = [];
+  for (const m of html.matchAll(/<a\b[^>]*class\s*=\s*"([^"]*\bset-\d[^"]*)"[^>]*href\s*=\s*"([^"]+)"[^>]*>([\s\S]*?)<\/a>|<a\b[^>]*href\s*=\s*"([^"]+)"[^>]*class\s*=\s*"([^"]*\bset-\d[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const classes = m[1] || m[5];
+    const href = m[2] || m[4];
+    const text = cleanText(m[3] || m[6], 80);
+    if (/w-condition-invisible/.test(classes)) continue;
+    const link = safeLink(href, pageUrl);
+    if (link && !sets.some((s) => s.link === link)) sets.push({ text, link, soldOut: /sold-out/.test(classes) });
+  }
+  const when = revelerWhen(dateText, sets[0] && sets[0].text);
+  if (!when) return null;
+  const price = /\$\s*(\d+(?:\.\d{2})?)/.exec(textByClass(html, "note-5") || "");
+  const support = textByClass(html, "support");
+  const message = textByClass(html, "custom-message");
+  return {
+    title: titleCase(title),
+    performers: [],
+    subtitle: titleCase(support),
+    start: when.date,
+    hasTime: when.hasTime,
+    pageUrl: safeLink(pageUrl),
+    ticketUrl: sets[0] ? sets[0].link : safeLink(pageUrl),
+    setTimes: sets.map((s) => (/(\d{1,2}(?::\d{2})?\s*[ap]m)/i.exec(s.text) || [])[1]).filter(Boolean),
+    image,
+    priceMin: price ? Number(price[1]) : null,
+    priceMax: price ? Number(price[1]) : null,
+    soldOut: /sold\s*out/i.test(message) || (sets.length > 0 && sets.every((s) => s.soldOut)),
+    status: "scheduled",
+    locationName: "Reveler",
+    description: cleanText(textByClass(html, "event-headline"), MAX_TEXT),
+    genre: titleCase(textByClass(html, "genre-label")),
+  };
+}
+
+/** Reveler's calendar: show links, each with its tile's picture. */
+function revelerCalendar(html, pageUrl) {
+  const out = [];
+  for (const m of html.matchAll(/<a\b[^>]*href\s*=\s*"(\/event\/[^"#?]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const link = safeLink(m[1], pageUrl);
+    const img = /<img\b[^>]*\bsrc\s*=\s*"([^"]+)"/i.exec(m[2]);
+    if (link && !out.some((x) => x.link === link)) out.push({ link, image: img ? safeLink(img[1], pageUrl) : null });
+  }
+  return out;
+}
+
+// ---------- robots.txt ----------
+
+/** Whether robots.txt lets `agent` fetch `path`. Longest matching rule wins; Allow wins ties. */
+function robotsAllows(robotsTxt, path, agent = "thestublive") {
+  if (typeof robotsTxt !== "string" || !robotsTxt.trim()) return true;
+  const groups = [];
+  let current = null;
+  let lastWasAgent = false;
+  for (const raw of robotsTxt.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, "").trim();
+    const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(line);
+    if (!m) continue;
+    const field = m[1].toLowerCase();
+    const value = m[2].trim();
+    if (field === "user-agent") {
+      if (!lastWasAgent) { current = { agents: [], rules: [] }; groups.push(current); }
+      current.agents.push(value.toLowerCase());
+      lastWasAgent = true;
+    } else if (current && (field === "allow" || field === "disallow")) {
+      current.rules.push({ allow: field === "allow", path: value });
+      lastWasAgent = false;
+    } else {
+      lastWasAgent = false;
+    }
+  }
+  const mine = groups.filter((g) => g.agents.some((a) => a !== "*" && agent.toLowerCase().includes(a)));
+  const applies = mine.length ? mine : groups.filter((g) => g.agents.includes("*"));
+  let best = null;
+  for (const rule of applies.flatMap((g) => g.rules)) {
+    if (!rule.path) continue;
+    const pattern = new RegExp("^" + rule.path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$"));
+    if (!pattern.test(path)) continue;
+    if (!best || rule.path.length > best.path.length || (rule.path.length === best.path.length && rule.allow)) best = rule;
+  }
+  return !best || best.allow;
+}
+
+// ---------- from a raw show to the stored record ----------
+
+/** "Quarters w/ The Criticals and Roughshod" → headliner "Quarters", support ["The Criticals and Roughshod"]. */
+function splitActs(title) {
+  let text = title.replace(/^.{0,60}\bpresents?\s*:\s*/i, "").trim();
+  const parts = text.split(/\s+(?:w\/|with|feat\.?|featuring|special guests?:?)\s+|\s+\+\s+|\s*,\s+/i).map((p) => p.trim()).filter(Boolean);
+  return { headliner: parts[0] || text, support: parts.slice(1, 6) };
+}
+
+const slug = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "show";
+
+/** Fold a name for matching: accents and case dropped, "the" and punctuation ignored. */
+function actKey(name) {
+  return String(name || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, "");
+}
+
+/**
+ * The record stored for one show, or null when it fails a check: no title, no date, already
+ * over, or more than 400 days out.
+ */
+function toRecord(raw, room, source, now) {
+  if (!raw || !raw.title || !(raw.start instanceof Date) || Number.isNaN(raw.start.getTime())) return null;
+  const startMs = raw.start.getTime();
+  if (startMs < now.getTime() - 6 * 3600 * 1000) return null;
+  if (startMs > now.getTime() + 400 * 86400 * 1000) return null;
+  const acts = raw.performers && raw.performers.length
+    ? { headliner: raw.performers[0], support: raw.performers.slice(1, 6) }
+    : splitActs(raw.title);
+  const local = localParts(raw.start);
+  return {
+    id: `${room.key}-${local.day}-${slug(acts.headliner)}`,
+    sourceId: source.id,
+    sourceLabel: source.label,
+    venueKey: room.key,
+    venueName: room.name,
+    address: room.address,
+    city: room.city,
+    state: room.state,
+    lat: room.lat,
+    lng: room.lng,
+    tmVenueId: room.tmVenueId || null,
+    title: raw.title,
+    subtitle: raw.subtitle || "",
+    headliner: acts.headliner,
+    support: acts.support,
+    actKeys: [acts.headliner, ...acts.support].map(actKey).filter(Boolean),
+    start: raw.start,
+    day: local.day,
+    time: raw.hasTime ? local.time : null,
+    setTimes: raw.setTimes || [],
+    pageUrl: raw.pageUrl || null,
+    ticketUrl: raw.ticketUrl || raw.pageUrl || null,
+    image: raw.image || null,
+    priceMin: raw.priceMin,
+    priceMax: raw.priceMax,
+    soldOut: Boolean(raw.soldOut),
+    status: raw.status || "scheduled",
+    genre: raw.genre || "",
+    description: raw.description || "",
+  };
+}
+
+/** Which room a show from `source` belongs to, by the location name its page gives. */
+function roomFor(raw, source, rooms) {
+  const name = String(raw.locationName || "").toLowerCase().trim();
+  const key = (source.rooms && (source.rooms[name] || Object.entries(source.rooms).find(([n]) => name && name.includes(n))?.[1])) || source.defaultRoom;
+  return key ? rooms[key] || null : null;
+}
+
+module.exports = {
+  cleanText, safeLink, titleCase, localParts, richmondTime, parseEventDate,
+  extractJsonLd, isEvent, fromJsonLd, extractLinks, fromSquarespace,
+  fromRevelerPage, revelerCalendar, robotsAllows, splitActs, actKey, toRecord, roomFor,
+};

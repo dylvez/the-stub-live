@@ -9,6 +9,8 @@ import { searchEventbriteEvents, parseEbEvents } from '@/services/api/eventbrite
 import { cacheGet, cacheSet, memSet, CacheTTL } from '@/services/api/cache';
 import { convertSetlistsToEvents } from '@/utils/setlistToEvent';
 import { mergeArtistData, mergeVenueData } from '@/utils/entityMerge';
+import { loadVenueEvents, filterVenueEvents, toEntities } from '@/services/api/venueEvents';
+import { dedupeEvents } from './useEvents';
 import type { ArtistData, VenueData, EventData } from '@/types';
 
 export interface UseSearchReturn {
@@ -100,7 +102,11 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
           isSeatGeekConfigured ? attempt(searchSeatGeekEvents({ q: query, per_page: 20, lat: userLocation.lat, lon: userLocation.lng, range: `${userLocation.radiusMiles}mi`, type: 'concert' })).catch(failedWith(emptySgResult)) : Promise.resolve(emptySgResult),
           isEventbriteConfigured ? attempt(searchEventbriteEvents({ q: query, latitude: userLocation.lat, longitude: userLocation.lng, within: `${userLocation.radiusMiles}mi` })).catch(failedWith(emptyEbResult)) : Promise.resolve(emptyEbResult),
         ]);
-        if (tried > 0 && failures === tried) throw new Error('Search is not working right now. Check your connection and try again.');
+        // Shows from local venues' own websites whose act, title or venue matches.
+        const venueSiteDocs = filterVenueEvents(await loadVenueEvents(), {
+          start: now, end: new Date(now.getTime() + 400 * 86400000), keyword: query,
+        });
+        if (tried > 0 && failures === tried && venueSiteDocs.length === 0) throw new Error('Search is not working right now. Check your connection and try again.');
 
         // Merge TM future + past events
         const tmEventResult = {
@@ -198,8 +204,22 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
           }
         }
 
+        // Venue-site shows: merged with Ticketmaster's copy of the same show where there is one
+        const venueSiteEvents: EventData[] = [];
+        for (const d of venueSiteDocs) {
+          const parts = toEntities(d);
+          venueSiteEvents.push(parts.event);
+          for (const a of parts.artists) {
+            const existing = allEventArtists.get(a.id);
+            allEventArtists.set(a.id, existing ? mergeArtistData(existing, a) : a);
+          }
+          const existingVenue = allEventVenues.get(parts.venue.id);
+          allEventVenues.set(parts.venue.id, existingVenue ? mergeVenueData(existingVenue, parts.venue) : parts.venue);
+        }
+        const upcoming = dedupeEvents([...parsed.events, ...venueSiteEvents], allEventArtists, allEventVenues);
+
         // Merge: TM events first, then supplemental (BIT + SG + EB + JB), then setlist.fm past shows
-        const allEvents = [...parsed.events, ...bitEvents, ...sfmEvents];
+        const allEvents = [...upcoming, ...bitEvents, ...sfmEvents];
 
         // Merge attraction-level artists with event-embedded artists
         const mergedArtists = dedupeArtists([...apiArtists, ...Array.from(allEventArtists.values())]);

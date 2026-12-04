@@ -270,3 +270,25 @@ describe('caches and counters kept by functions', () => {
     }
   });
 });
+
+describe('shows read from venues\' own websites', () => {
+  it('lets anyone, signed in or not, read them', async () => {
+    await seed('venueEvents/reveler-2026-12-04-black-janis', { headliner: 'Black Janis', sourceId: 'reveler' });
+    await assertSucceeds(getDoc(doc(alice, 'venueEvents/reveler-2026-12-04-black-janis')));
+    await assertSucceeds(getDoc(doc(nobody, 'venueEvents/reveler-2026-12-04-black-janis')));
+  });
+
+  it('lets no one but the reader write them', async () => {
+    await seed('venueEvents/v1', { headliner: 'A', sourceId: 'reveler' });
+    await assertFails(setDoc(doc(alice, 'venueEvents/v2'), { headliner: 'B' }));
+    await assertFails(updateDoc(doc(alice, 'venueEvents/v1'), { headliner: 'B' }));
+    await assertFails(deleteDoc(doc(alice, 'venueEvents/v1')));
+    await assertFails(setDoc(doc(nobody, 'venueEvents/v2'), { headliner: 'B' }));
+  });
+
+  it('keeps the reader\'s act lookups to itself', async () => {
+    await seed('actMatches/blackjanis', { name: 'Black Janis', tmId: null });
+    await assertFails(getDoc(doc(alice, 'actMatches/blackjanis')));
+    await assertFails(setDoc(doc(alice, 'actMatches/x'), { tmId: 'tm-1' }));
+  });
+});

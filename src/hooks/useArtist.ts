@@ -110,6 +110,12 @@ export function useArtist(id: string | undefined): UseArtistReturn {
         }
       }
 
+      // 5. An act known only from a venue's own website.
+      if (!baseArtist && artistId.startsWith('vv-act-')) {
+        const { getActFromEvents } = await import('@/services/api/venueEvents');
+        baseArtist = await getActFromEvents(artistId);
+      }
+
       if (cancelled) return;
       if (!baseArtist) {
         setIsLoading(false);

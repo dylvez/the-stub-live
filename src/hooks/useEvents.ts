@@ -4,6 +4,7 @@ import { useLocation } from '@/contexts/LocationContext';
 import { searchEvents, parseTmEvents } from '@/services/api/ticketmaster';
 import { searchSeatGeekEvents, parseSgEvents } from '@/services/api/seatgeek';
 import { searchEventbriteEvents, parseEbEvents } from '@/services/api/eventbrite';
+import { loadVenueEvents, filterVenueEvents, toEntities, VENUE_SOURCE } from '@/services/api/venueEvents';
 import { cacheGet, cacheSet, CacheTTL } from '@/services/api/cache';
 import { mergeArtistData, mergeVenueData } from '@/utils/entityMerge';
 import { trackImageUrl, isDuplicateImage, resetImageTracker } from '@/utils/artistImage';
@@ -55,6 +56,18 @@ function normalizeVenueName(name: string): string {
     .trim();
 }
 
+/** An act's name for matching: no accents, case, leading "the" or punctuation. */
+function normalizeActName(name: string): string {
+  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '');
+}
+
+/** Which copy of a show to keep: Ticketmaster's, then the venue's own, then anyone else's. */
+function sourceRank(e: EventData): number {
+  if (e.source.includes('ticketmaster')) return 3;
+  if (e.source === VENUE_SOURCE) return 2;
+  return 1;
+}
+
 /** Check if two venue names likely refer to the same place */
 function venueNamesMatch(a: string, b: string): boolean {
   const na = normalizeVenueName(a);
@@ -67,7 +80,7 @@ function venueNamesMatch(a: string, b: string): boolean {
   return false;
 }
 
-function dedupeEvents(
+export function dedupeEvents(
   events: EventData[],
   artists: Map<string, ArtistData>,
   venues: Map<string, VenueData>,
@@ -76,6 +89,8 @@ function dedupeEvents(
   const seen = new Map<string, EventData>();
   // artist+date → array of { venueName, key } for fuzzy venue matching
   const artistDateIndex = new Map<string, { venueName: string; key: string }[]>();
+  // venue+date → acts that night, for matching a fuller name from the venue's own site
+  const venueDateIndex = new Map<string, { artistName: string; key: string; fromSite: boolean }[]>();
   const result: EventData[] = [];
 
   function mergeInto(existing: EventData, e: EventData, key: string): void {
@@ -89,20 +104,24 @@ function dedupeEvents(
     if (existingVenue && newVenue) {
       venues.set(existing.venueId, mergeVenueData(existingVenue, newVenue));
     }
-    // Prefer TM events over other sources
-    const existIsTm = existing.source.includes('ticketmaster');
-    const newIsTm = e.source.includes('ticketmaster');
-    if (newIsTm && !existIsTm) {
+    // Keep Ticketmaster's copy over the venue's, and the venue's over the rest; but when the
+    // venue's own site lists the show, its ticket link (the primary sale) wins.
+    let winner = sourceRank(e) > sourceRank(existing) ? e : existing;
+    const loser = winner === e ? existing : e;
+    if (loser.source === VENUE_SOURCE && winner.source !== VENUE_SOURCE) {
+      winner = { ...winner, ticketUrl: loser.ticketUrl ?? winner.ticketUrl, sourcePage: loser.sourcePage, setTimes: loser.setTimes, soldOut: loser.soldOut };
+    }
+    if (winner !== existing) {
       const idx = result.indexOf(existing);
-      if (idx !== -1) result[idx] = e;
-      seen.set(key, e);
+      if (idx !== -1) result[idx] = winner;
+      seen.set(key, winner);
     }
   }
 
   for (const e of events) {
     const artist = artists.get(e.artistIds[0]);
     const venue = venues.get(e.venueId);
-    const artistName = artist?.name?.toLowerCase().trim() ?? '';
+    const artistName = normalizeActName(artist?.name ?? '');
     const venueName = venue?.name ?? '';
     const dateStr = e.date.toDate().toDateString();
     const normalizedVenue = normalizeVenueName(venueName);
@@ -134,11 +153,27 @@ function dedupeEvents(
       }
     }
 
+    // A venue's site often names a show more fully than Ticketmaster does ("A Bobby Nsenga
+    // Experience" for "Bobby Nsenga"): at the same venue on the same day, one name inside the
+    // other is the same show, when one copy is the venue's.
+    const venueDateKey = `${normalizedVenue}|${dateStr}`;
+    const sameNight = venueDateIndex.get(venueDateKey) ?? [];
+    const fromSite = e.source === VENUE_SOURCE;
+    const contained = artistName.length >= 5 && sameNight.find((c) => (fromSite || c.fromSite)
+      && c.artistName.length >= 5 && (c.artistName.includes(artistName) || artistName.includes(c.artistName)));
+    const containedEvent = contained ? seen.get(contained.key) : undefined;
+    if (contained && containedEvent) {
+      mergeInto(containedEvent, e, contained.key);
+      continue;
+    }
+
     // No match — add as new event
     seen.set(key, e);
     result.push(e);
     if (!artistDateIndex.has(artistDateKey)) artistDateIndex.set(artistDateKey, []);
     artistDateIndex.get(artistDateKey)!.push({ venueName, key });
+    if (!venueDateIndex.has(venueDateKey)) venueDateIndex.set(venueDateKey, []);
+    venueDateIndex.get(venueDateKey)!.push({ artistName, key, fromSite });
   }
   return result;
 }
@@ -163,15 +198,6 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
   const fetchEvents = useCallback(async (page: number, append: boolean) => {
     const loc = locationRef.current;
     const opts = optionsRef.current;
-
-    if (!isTicketmasterConfigured && !isSeatGeekConfigured && !isEventbriteConfigured) {
-      setEvents([]);
-      setArtists(new Map());
-      setVenues(new Map());
-      setIsLoading(false);
-      setTotalResults(0);
-      return;
-    }
 
     const cacheKey = `${buildCacheKey(opts, loc.lat, loc.lng, loc.radiusMiles)}:page${page}`;
 
@@ -298,9 +324,34 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
           }).catch(() => { /* EB failed silently */ })
         );
       }
-
+      // Local venues' own websites (read twice a day by a server function). All of them come on
+      // the first page; later pages are Ticketmaster's and the others'.
+      if (page === 0) {
+        promises.push(
+          loadVenueEvents().then((docs) => {
+            const mine = filterVenueEvents(docs, {
+              start: new Date(startDateTime), end: endDate,
+              lat: opts.anywhere ? undefined : lat, lng: opts.anywhere ? undefined : lng, radiusMiles: opts.anywhere ? undefined : radius,
+              venueId: opts.venueId, artistId: opts.artistId, keyword: opts.keyword, genre: opts.genre,
+            });
+            for (const d of mine) {
+              const parts = toEntities(d);
+              allEvents.push(parts.event);
+              for (const a of parts.artists) {
+                const existing = allArtists.get(a.id);
+                allArtists.set(a.id, existing ? mergeArtistData(existing, a) : a);
+              }
+              const existingVenue = allVenues.get(parts.venue.id);
+              allVenues.set(parts.venue.id, existingVenue ? mergeVenueData(existingVenue, parts.venue) : parts.venue);
+            }
+            maxTotalElements += mine.length;
+          }),
+        );
+      }
 
       await Promise.all(promises);
+      // Ticketmaster's copy of a show goes first, so the venue's copy merges into it.
+      allEvents.sort((a, b) => sourceRank(b) - sourceRank(a));
 
       // Track image URLs across all artists to detect shared placeholders
       // (e.g. Bandsintown's default mic photo used for every artist without a real image)

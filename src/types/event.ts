@@ -21,6 +21,13 @@ export interface EventData {
   priceRange?: EventPriceRange;
   ageRestriction?: string;
   source: string;
+  /** Where the show was read from when it came from a venue's own website, for the credit line. */
+  sourcePage?: { label: string; url: string };
+  /** Set times as the venue lists them (Reveler's two sets), when it does. */
+  setTimes?: string[];
+  /** The venue's one-line description, e.g. "Sam Reed performs Janis Joplin". */
+  subtitle?: string;
+  soldOut?: boolean;
   externalIds: {
     bandsintown?: string;
     ticketmasterId?: string;

@@ -128,6 +128,18 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Shows read from local venues' own websites (functions/venueEvents.js). Public listings,
+    // read by anyone; written only by the reader.
+    match /venueEvents/{eventId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // The reader's stored answers to "which Ticketmaster artist is this act?". Server only.
+    match /actMatches/{actKey} {
+      allow read, write: if false;
+    }
+
     // How many Apple Music lookups each person has used today. Cloud Functions only.
     match /appleUsage/{userId} {
       allow read, write: if false;

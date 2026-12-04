@@ -14,6 +14,7 @@ import { prefillFromEvent } from '@/utils/showPrefill';
 import { useEvent } from '@/hooks/useEvent';
 import { useTicketLookup } from '@/hooks/useTicketLookup';
 import { isTicketPurchaseUrl } from '@/utils/ticketUrl';
+import { formatPriceRange } from '@/utils/formatPrice';
 import { generateEventBriefing } from '@/services/ai/briefings';
 import { getArtistDisplayImage } from '@/utils/artistImage';
 import type { AiEventBriefing } from '@/types';
@@ -117,11 +118,7 @@ export function EventPage(): React.JSX.Element {
     ? getArtistDisplayImage(artist.images.primary, artist.genres, artist.name, venue?.images?.primary)
     : null;
 
-  const priceStr = event.priceRange
-    ? event.priceRange.min === event.priceRange.max
-      ? `$${event.priceRange.min}`
-      : `$${event.priceRange.min}–$${event.priceRange.max}`
-    : null;
+  const priceStr = event.priceRange ? formatPriceRange(event.priceRange.min, event.priceRange.max) : null;
 
   function handleShare(): void {
     const title = `${artist?.name ?? 'Show'} at ${venue?.name ?? 'Venue'}`;
@@ -167,9 +164,10 @@ export function EventPage(): React.JSX.Element {
         </button>
 
         <div className="absolute bottom-4 left-4 right-4">
-          {(isTonight || isCancelled || isPostponed) && (
-            <div className="mb-2">
+          {(isTonight || isCancelled || isPostponed || event.soldOut) && (
+            <div className="mb-2 flex flex-wrap gap-2">
               {isTonight && <Badge variant="coral">TONIGHT</Badge>}
+              {event.soldOut && !isCancelled && <Badge variant="amber">SOLD OUT</Badge>}
               {isCancelled && <Badge variant="coral">CANCELLED</Badge>}
               {isPostponed && <Badge variant="amber">POSTPONED</Badge>}
             </div>
@@ -203,6 +201,18 @@ export function EventPage(): React.JSX.Element {
       <div className="px-4 -mt-2 relative z-10">
         {/* The two things people come here to do, then the rest, smaller. The artist and venue
             are already links in the header above. */}
+        {(event.subtitle || priceStr || (event.setTimes && event.setTimes.length > 1)) && (
+          <div className="mb-3 mt-3">
+            {event.subtitle && <p className="text-base text-stub-text">{event.subtitle}</p>}
+            {(priceStr || (event.setTimes && event.setTimes.length > 1)) && (
+              <p className="mt-1 font-mono text-sm text-stub-text">
+                {[priceStr, event.setTimes && event.setTimes.length > 1
+                  ? `Sets at ${event.setTimes.slice(0, -1).join(', ')} and ${event.setTimes[event.setTimes.length - 1]}`
+                  : null].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </div>
+        )}
         <div className="mb-2 flex flex-wrap items-center gap-2">
           {hasTicketUrl && resolvedTicketUrl && (
             <Button variant="primary" size="md"
@@ -230,6 +240,14 @@ export function EventPage(): React.JSX.Element {
             </Button>
           )}
           <p role="status" className="basis-full text-sm text-stub-text">{shareStatus}</p>
+          {event.sourcePage && (
+            <p className="basis-full text-sm text-stub-muted">
+              Listed on the venue's own site,{' '}
+              <a href={event.sourcePage.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center text-stub-text underline underline-offset-4">
+                {event.sourcePage.label}<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </p>
+          )}
         </div>
 
         {/* AI Event Briefing */}

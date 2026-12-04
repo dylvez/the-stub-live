@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
 import { DELETED_NOTICE_KEY } from '@/features/social/DeleteAccountPanel';
 import { Helmet } from 'react-helmet-async';
+import { formatPriceRange } from '@/utils/formatPrice';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Flame, MapPin, RefreshCw, AlertCircle, Map as MapIcon, List, Sparkles } from 'lucide-react';
@@ -333,7 +334,7 @@ export function DiscoveryPage(): React.JSX.Element {
                       )}
                       {event.priceRange && (
                         <p className="text-xs font-mono text-stub-amber mt-0.5">
-                          ${event.priceRange.min}{event.priceRange.max && event.priceRange.max !== event.priceRange.min ? `–$${event.priceRange.max}` : ''}
+                          {formatPriceRange(event.priceRange.min, event.priceRange.max)}
                         </p>
                       )}
                     </div>

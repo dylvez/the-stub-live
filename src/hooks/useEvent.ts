@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { EventData, ArtistData, VenueData } from '@/types';
+import { getVenueEvent } from '@/services/api/venueEvents';
 
 interface EventRouterState {
   event?: EventData;
@@ -60,9 +61,21 @@ export function useEvent(id: string | undefined): UseEventResult {
       return;
     }
 
-    // 3. Not found
-    setError('Event not found. It may have expired from cache.');
-    setIsLoading(false);
+    // 3. A show from a venue's own website is stored, so a cold link still opens.
+    let cancelled = false;
+    void getVenueEvent(id).then((stored) => {
+      if (cancelled) return;
+      if (stored) {
+        setEvent(stored.event);
+        setArtist(stored.artists[0] ?? null);
+        setVenue(stored.venue);
+        setSupportActNames(stored.supportActNames);
+      } else {
+        setError('Event not found. It may have expired from cache.');
+      }
+      setIsLoading(false);
+    });
+    return () => { cancelled = true; };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { event, artist, venue, supportActNames, isLoading, error };
