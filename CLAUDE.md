@@ -127,7 +127,8 @@ VITE_LASTFM_API_KEY=
 ## Design Tokens
 
 > **Out of date below.** Since December 2026 the tokens live in `src/index.css`: three themes
-> (Night, Stage light, Mono) set by `data-theme`, fonts Big Shoulders Display / Archivo / IBM Plex
+> (Night, the app's March 2026 palette, `#0A0A12` with amber `#E8A838`, four colours lifted for
+> contrast; Stage light; Mono) set by `data-theme`, fonts Big Shoulders Display / Archivo / IBM Plex
 > Mono, and `tests/unit/contrast.test.ts` guards every colour pairing. Accessibility target is
 > WCAG 2.2 AA. See docs/superpowers/specs/2026-12-03-showbook-archive-design.md.
 

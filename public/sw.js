@@ -1,6 +1,7 @@
 // Bumped to v48 when Firebase traffic stopped being cached: activating this version deletes
-// the older caches, which may hold copies of private stub photos.
-const CACHE_NAME = 'stub-live-v48';
+// the older caches, which may hold copies of private stub photos. v49 (Phase C): drops the old
+// 1 MB pictures that were replaced or removed.
+const CACHE_NAME = 'stub-live-v49';
 const PRECACHE_URLS = [
   '/',
   '/index.html',

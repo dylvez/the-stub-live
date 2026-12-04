@@ -28,7 +28,7 @@ export function TopBar(): React.JSX.Element {
             aria-label="The Stub Live, home"
             className="flex min-h-11 items-center gap-2"
           >
-            <img src="/images/logo-stub-v4.png" alt="" className="w-8 h-8 rounded-lg hidden sm:block" />
+            <img width={32} height={32} src="/images/logo-stub-v4.jpg" alt="" className="w-8 h-8 rounded-lg hidden sm:block" />
             <span className="font-display font-bold text-stub-text text-sm tracking-tight">
               THE STUB LIVE
             </span>

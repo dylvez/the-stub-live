@@ -227,7 +227,7 @@ export function SearchPage(): React.JSX.Element {
                 >
                   <div className="h-24 relative">
                     {artist.images.primary ? (
-                      <img src={artist.images.primary} alt={artist.name} className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={artist.images.primary} alt={artist.name} className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20" />
                     )}
@@ -274,7 +274,7 @@ export function SearchPage(): React.JSX.Element {
                     >
                       <div className="w-full h-20 rounded-lg overflow-hidden bg-stub-border mb-2">
                         {a.images.primary ? (
-                          <img src={a.images.primary} alt="" className="w-full h-full object-cover" />
+                          <img loading="lazy" decoding="async" src={a.images.primary} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full bg-gradient-to-br from-stub-cyan/20 to-stub-amber/20 flex items-center justify-center">
                             <span className="text-lg font-bold text-stub-cyan/40">{a.name.charAt(0)}</span>
@@ -322,7 +322,7 @@ export function SearchPage(): React.JSX.Element {
                     >
                       <div className="w-full h-20 rounded-lg overflow-hidden bg-stub-border mb-2">
                         {a.images.primary ? (
-                          <img src={a.images.primary} alt="" className="w-full h-full object-cover" />
+                          <img loading="lazy" decoding="async" src={a.images.primary} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20 flex items-center justify-center">
                             <span className="text-lg font-bold text-stub-amber/40">{a.name.charAt(0)}</span>

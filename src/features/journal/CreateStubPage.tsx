@@ -68,7 +68,7 @@ function EventHeader({ show }: { show: SelectedShow }): React.JSX.Element {
     <div className="flex items-center gap-3 mb-5 pb-4 border-b border-stub-border">
       <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-stub-border">
         {show.artist?.images.primary ? (
-          <img src={show.artist.images.primary} alt="" className="w-full h-full object-cover" />
+          <img loading="lazy" decoding="async" src={show.artist.images.primary} alt="" className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20 flex items-center justify-center">
             <span className="text-sm font-bold text-stub-amber/40">{(show.artist?.name ?? '?').charAt(0)}</span>
@@ -846,7 +846,7 @@ export function CreateStubPage(): React.JSX.Element {
                               >
                                 <div className="w-7 h-7 rounded-md overflow-hidden shrink-0 bg-stub-border">
                                   {a.images.primary ? (
-                                    <img src={a.images.primary} alt="" className="w-full h-full object-cover" />
+                                    <img loading="lazy" decoding="async" src={a.images.primary} alt="" className="w-full h-full object-cover" />
                                   ) : (
                                     <div className="w-full h-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20" />
                                   )}

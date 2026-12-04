@@ -93,7 +93,7 @@ export function UserProfilePage(): React.JSX.Element {
   if (!profile) {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-stub-muted">
-        <img src="/images/empty-user-notfound.png" alt="User not found" className="w-32 h-32 mb-4 opacity-80" />
+        <img width={128} height={128} src="/images/empty-user-notfound.jpg" alt="User not found" className="w-32 h-32 mb-4 opacity-80" />
         User not found.
       </div>
     );

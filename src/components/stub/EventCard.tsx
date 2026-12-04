@@ -150,7 +150,7 @@ export function EventCard({
       <div className="flex">
         {/* Artist image */}
         <div className="w-28 sm:w-36 relative shrink-0">
-          <img
+          <img loading="lazy" decoding="async"
             src={displayImage.url}
             alt={artistName}
             className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"

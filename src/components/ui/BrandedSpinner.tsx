@@ -6,7 +6,7 @@ interface BrandedSpinnerProps {
 export function BrandedSpinner({ size = 16, className = '' }: BrandedSpinnerProps): React.JSX.Element {
   return (
     <img
-      src="/images/loading-spinner.png"
+      src="/images/loading-spinner.jpg"
       alt="Loading"
       role="status"
       className={`animate-spin ${className}`}

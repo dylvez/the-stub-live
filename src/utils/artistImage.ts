@@ -5,7 +5,7 @@
 //
 // Solution:
 // 1. Detect known API placeholder URLs and treat them as "no image"
-// 2. Provide genre-matched fallback images from /public/images/genre-*.png
+// 2. Provide genre-matched fallback images from /public/images/genre-*.jpg
 // 3. Cycle through a pool of general concert images when genre is unknown
 
 // --- Known placeholder URL patterns ---
@@ -90,66 +90,66 @@ export function sanitizeArtistImage(url: string | undefined): string | undefined
 /** Map from genre keyword → fallback image filename in /images/ */
 const GENRE_IMAGE_MAP: Record<string, string> = {
   // Rock family
-  rock: 'genre-rock.png',
-  metal: 'genre-metal.png',
-  alternative: 'genre-rock.png',
-  indie: 'genre-rock.png',
-  grunge: 'genre-rock.png',
+  rock: 'genre-rock.jpg',
+  metal: 'genre-metal.jpg',
+  alternative: 'genre-rock.jpg',
+  indie: 'genre-rock.jpg',
+  grunge: 'genre-rock.jpg',
   // Punk family
-  punk: 'genre-punk.png',
-  hardcore: 'genre-punk.png',
-  emo: 'genre-punk.png',
-  'post-punk': 'genre-punk.png',
+  punk: 'genre-punk.jpg',
+  hardcore: 'genre-punk.jpg',
+  emo: 'genre-punk.jpg',
+  'post-punk': 'genre-punk.jpg',
   // Electronic family
-  electronic: 'genre-electronic.png',
-  edm: 'genre-electronic.png',
-  house: 'genre-electronic.png',
-  techno: 'genre-electronic.png',
-  dance: 'genre-electronic.png',
-  dubstep: 'genre-electronic.png',
-  ambient: 'genre-electronic.png',
-  dnb: 'genre-electronic.png',
+  electronic: 'genre-electronic.jpg',
+  edm: 'genre-electronic.jpg',
+  house: 'genre-electronic.jpg',
+  techno: 'genre-electronic.jpg',
+  dance: 'genre-electronic.jpg',
+  dubstep: 'genre-electronic.jpg',
+  ambient: 'genre-electronic.jpg',
+  dnb: 'genre-electronic.jpg',
   // Hip-hop family
-  'hip-hop': 'genre-hiphop.png',
-  hiphop: 'genre-hiphop.png',
-  rap: 'genre-hiphop.png',
-  'r&b': 'genre-hiphop.png',
-  rnb: 'genre-hiphop.png',
-  trap: 'genre-hiphop.png',
+  'hip-hop': 'genre-hiphop.jpg',
+  hiphop: 'genre-hiphop.jpg',
+  rap: 'genre-hiphop.jpg',
+  'r&b': 'genre-hiphop.jpg',
+  rnb: 'genre-hiphop.jpg',
+  trap: 'genre-hiphop.jpg',
   // Jazz family
-  jazz: 'genre-jazz.png',
-  blues: 'genre-jazz.png',
-  soul: 'genre-jazz.png',
-  funk: 'genre-jazz.png',
+  jazz: 'genre-jazz.jpg',
+  blues: 'genre-jazz.jpg',
+  soul: 'genre-jazz.jpg',
+  funk: 'genre-jazz.jpg',
   // Folk/country family
-  folk: 'genre-folk.png',
-  country: 'genre-folk.png',
-  americana: 'genre-folk.png',
-  bluegrass: 'genre-folk.png',
-  singer: 'genre-folk.png', // matches "singer-songwriter"
-  acoustic: 'genre-folk.png',
+  folk: 'genre-folk.jpg',
+  country: 'genre-folk.jpg',
+  americana: 'genre-folk.jpg',
+  bluegrass: 'genre-folk.jpg',
+  singer: 'genre-folk.jpg', // matches "singer-songwriter"
+  acoustic: 'genre-folk.jpg',
   // Pop family
-  pop: 'genre-pop.png',
+  pop: 'genre-pop.jpg',
   // Classical family
-  classical: 'genre-classical.png',
-  orchestral: 'genre-classical.png',
-  opera: 'genre-classical.png',
-  chamber: 'genre-classical.png',
+  classical: 'genre-classical.jpg',
+  orchestral: 'genre-classical.jpg',
+  opera: 'genre-classical.jpg',
+  chamber: 'genre-classical.jpg',
   // Latin family
-  latin: 'genre-latin.png',
-  reggaeton: 'genre-latin.png',
-  salsa: 'genre-latin.png',
-  cumbia: 'genre-latin.png',
+  latin: 'genre-latin.jpg',
+  reggaeton: 'genre-latin.jpg',
+  salsa: 'genre-latin.jpg',
+  cumbia: 'genre-latin.jpg',
 };
 
 /** General concert fallbacks cycled by artist name hash when genre is unknown */
 const GENERAL_FALLBACKS = [
-  'genre-rock.png',
-  'genre-electronic.png',
-  'genre-jazz.png',
-  'genre-hiphop.png',
-  'genre-punk.png',
-  'genre-folk.png',
+  'genre-rock.jpg',
+  'genre-electronic.jpg',
+  'genre-jazz.jpg',
+  'genre-hiphop.jpg',
+  'genre-punk.jpg',
+  'genre-folk.jpg',
 ];
 
 /**
@@ -169,7 +169,7 @@ function simpleHash(str: string): number {
  *
  * @param genres - The artist's genre list (from Ticketmaster, Spotify, etc.)
  * @param artistName - Used as a hash seed for deterministic variety when genre is unknown
- * @returns Path like "/images/genre-rock.png"
+ * @returns Path like "/images/genre-rock.jpg"
  */
 export function getGenreFallbackImage(genres?: string[], artistName = ''): string {
   // Try to match a genre

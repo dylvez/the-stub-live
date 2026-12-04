@@ -86,7 +86,7 @@ export function SearchResults({
                 <Icon className="w-3.5 h-3.5" />
                 {label}
                 {count > 0 && (
-                  <span className={`ml-0.5 text-[10px] ${isActive ? 'text-stub-bg/70' : 'text-stub-muted'}`}>
+                  <span className={`ml-0.5 text-[10px] ${isActive ? 'text-stub-bg' : 'text-stub-muted'}`}>
                     {count}
                   </span>
                 )}
@@ -129,7 +129,7 @@ export function SearchResults({
                 >
                   <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-stub-border">
                     {artist?.images.primary ? (
-                      <img src={artist.images.primary} alt="" className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={artist.images.primary} alt="" className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20 flex items-center justify-center">
                         <span className="text-sm font-bold text-stub-amber/40">
@@ -159,8 +159,8 @@ export function SearchResults({
                   </div>
                   <div className="flex items-center gap-1.5">
                     {isPast && <Badge variant="muted" className="text-[9px]">Past</Badge>}
-                    {event.source === 'setlistfm' && <img src="/images/platform-setlistfm.svg" alt="setlist.fm" className="h-3" />}
-                    {event.source === 'bandsintown' && <img src="/images/platform-bandsintown.svg" alt="Bandsintown" className="h-3" />}
+                    {event.source === 'setlistfm' && <img width={12} height={12} src="/images/platform-setlistfm.svg" alt="setlist.fm" className="h-3" />}
+                    {event.source === 'bandsintown' && <img width={12} height={12} src="/images/platform-bandsintown.svg" alt="Bandsintown" className="h-3" />}
                     {event.ticketUrl && !isPast && (
                       <a
                         href={event.ticketUrl}
@@ -194,7 +194,7 @@ export function SearchResults({
             >
               <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0">
                 {artist.images.primary ? (
-                  <img src={artist.images.primary} alt={artist.name} className="w-full h-full object-cover" />
+                  <img loading="lazy" decoding="async" src={artist.images.primary} alt={artist.name} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20 flex items-center justify-center">
                     <span className="text-sm font-bold text-stub-amber/40">{artist.name.charAt(0)}</span>

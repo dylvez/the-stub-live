@@ -39,7 +39,7 @@ export function FilterChip({
       {icon && <span className="shrink-0">{icon}</span>}
       {label}
       {count !== undefined && (
-        <span className="text-[10px] opacity-70">{count}</span>
+        <span className="text-[10px]">{count}</span>
       )}
     </button>
   );

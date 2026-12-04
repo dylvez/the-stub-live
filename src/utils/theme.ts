@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 export type ThemeName = 'night' | 'stage' | 'mono';
 
 export const THEMES: { name: ThemeName; label: string; description: string; pageColor: string }[] = [
-  { name: 'night', label: 'Night', description: 'Dark purple with amber', pageColor: '#15121c' },
+  { name: 'night', label: 'Night', description: 'Near-black with amber, the original look', pageColor: '#0a0a12' },
   { name: 'stage', label: 'Stage light', description: 'Light paper with dark amber', pageColor: '#eceaf0' },
   { name: 'mono', label: 'Mono', description: 'Black on white', pageColor: '#ffffff' },
 ];

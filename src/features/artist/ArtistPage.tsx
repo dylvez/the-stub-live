@@ -88,7 +88,7 @@ export function ArtistPage(): React.JSX.Element {
   if (!artist) {
     return (
       <EmptyState
-        image="/images/empty-artist-notfound.png"
+        image="/images/empty-artist-notfound.jpg"
         title="Artist not found."
         action={{ label: 'Back to Discovery', to: '/' }}
       />
@@ -368,7 +368,7 @@ export function ArtistPage(): React.JSX.Element {
                     className="flex gap-3 p-2 rounded-lg hover:bg-stub-surface-hover transition-colors"
                   >
                     <div className="w-32 h-20 rounded-lg overflow-hidden shrink-0 relative">
-                      <img src={video.thumbnail} alt={video.title} className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={video.thumbnail} alt={video.title} className="w-full h-full object-cover" />
                       <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                         <Play className="w-6 h-6 text-white fill-white" />
                       </div>
@@ -444,7 +444,7 @@ export function ArtistPage(): React.JSX.Element {
                 ))
               ) : (
                 <div className="flex flex-col items-center text-center py-6 text-stub-muted text-sm">
-                  <img src="/images/empty-no-setlists.png" alt="No setlists found" className="w-32 h-32 mb-4 opacity-80" />
+                  <img width={128} height={128} src="/images/empty-no-setlists.jpg" alt="No setlists found" className="w-32 h-32 mb-4 opacity-80" />
                   {mbArtist ? 'Loading setlists...' : 'No setlist data available'}
                 </div>
               )}

@@ -271,7 +271,7 @@ export function DiscoveryPage(): React.JSX.Element {
                     <Link to={`/event/${event.id}`} state={{ event, artist, venue }} className="block">
                     <div className="h-28 relative">
                       {artist?.images.primary ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={artist.images.primary}
                           alt={artist.name}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -329,7 +329,7 @@ export function DiscoveryPage(): React.JSX.Element {
                     <Link to={`/venue/${v.id}`} className="block">
                     <div className="h-24 relative">
                       {v.images.primary ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={v.images.primary}
                           alt={v.name}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

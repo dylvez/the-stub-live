@@ -184,7 +184,7 @@ export function ProfilePage(): React.JSX.Element {
           <div className="space-y-2">
             {SOCIAL_PLATFORMS.map(({ key, label, iconPath }) => (
               <div key={key} className="flex items-center gap-2">
-                <img src={iconPath} alt={label} className="w-4 h-4 ml-1" />
+                <img width={16} height={16} src={iconPath} alt={label} className="w-4 h-4 ml-1" />
                 <input
                   type="text"
                   value={editSocialLinks[key] ?? ''}
@@ -211,7 +211,7 @@ export function ProfilePage(): React.JSX.Element {
                   rel="noopener noreferrer"
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-stub-surface border border-stub-border rounded-full text-xs text-stub-muted hover:text-stub-text hover:border-stub-amber/50 transition-colors"
                 >
-                  <img src={iconPath} alt={label} className="w-4 h-4" />
+                  <img width={16} height={16} src={iconPath} alt={label} className="w-4 h-4" />
                   <span>@{links![key]}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>

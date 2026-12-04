@@ -139,7 +139,7 @@ export function VenuePage(): React.JSX.Element {
   if (!venue) {
     return (
       <EmptyState
-        image="/images/empty-venue-notfound.png"
+        image="/images/empty-venue-notfound.jpg"
         title="Venue not found."
         action={{ label: 'Back to Discovery', to: '/' }}
       />
@@ -441,7 +441,7 @@ export function VenuePage(): React.JSX.Element {
                     className="flex gap-3 p-2 rounded-lg hover:bg-stub-surface-hover transition-colors"
                   >
                     <div className="w-32 h-20 rounded-lg overflow-hidden shrink-0 relative">
-                      <img src={video.thumbnail} alt={video.title} className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={video.thumbnail} alt={video.title} className="w-full h-full object-cover" />
                       <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                         <Play className="w-6 h-6 text-white fill-white" />
                       </div>
@@ -490,7 +490,7 @@ function EventRow({
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-stub-border">
           {artist?.images.primary ? (
-            <img src={artist.images.primary} alt="" className="w-full h-full object-cover" />
+            <img loading="lazy" decoding="async" src={artist.images.primary} alt="" className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20 flex items-center justify-center">
               <span className="text-xs font-bold text-stub-amber/40">{(artist?.name ?? '?').charAt(0)}</span>

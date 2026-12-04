@@ -124,7 +124,7 @@ export function CommentSection({
             >
               <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 bg-stub-border">
                 {author?.avatar ? (
-                  <img src={author.avatar} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                  <img loading="lazy" decoding="async" src={author.avatar} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-stub-amber/30 to-stub-coral/30 flex items-center justify-center">
                     <span className="text-xs font-bold text-stub-amber" aria-hidden="true">

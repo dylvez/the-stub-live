@@ -486,3 +486,80 @@ Not checked: a screen reader by ear, real services (only stand-ins), and the liv
   console errors.
 - **Not checked live:** anything signed in (adding a show, history, The Roadie), which needs
   Dylan's own sign-in.
+
+## Phase C as built (2026-12-03)
+
+Colours and the picture diet are built. New imagery (D8) is not: it spends Dylan's OpenArt
+credits, so its style and count come to him first. Deployed 2026-12-03 (see below); not committed.
+
+### Colours
+
+Night, the default theme, is the original palette again, with four values lifted to pass the
+contrast test (`src/index.css`):
+
+| | Original | Now | |
+|---|---|---|---|
+| Page | `#0A0A12` | `#0A0A12` | |
+| Cards | `#161324` | `#161324` | |
+| Cards, hovered | `#1E1A30` | `#1E1A30` | |
+| Text | `#EEEAF0` | `#EEEAF0` | |
+| Amber | `#E8A838` | `#E8A838` | |
+| Cyan | `#4FC4FF` | `#4FC4FF` | |
+| Green | `#2ECC71` | `#2ECC71` | |
+| Orange | `#F59E0B` | `#F59E0B` | |
+| Secondary text | `#7A7688` | `#A39FB3` | lifted, as planned |
+| Coral | `#FF4F6D` | `#FF7389` | lifted a little more than planned (`#FF6B84` failed on its own tint) |
+| Violet | `#7B68EE` | `#A595FF` | same reason (`#9D8CFF` failed on its own tint) |
+| Control edges | `#3A3740` | `#7C7890` | lifted, as planned |
+
+The browser bar colour and the theme picker's wording follow ("Near-black with amber, the
+original look"). Stage light, Mono, the photo viewer and Wrapped's palettes are unchanged.
+
+### Pictures
+
+- **What ships: 72 MB down to 3.5 MB; pictures from about 57 MB to 1.9 MB.**
+- Kept and resized to twice their largest on-screen size, as JPEG (none had transparency):
+  the 10 genre pictures (800px), the sign-in picture (640px), the 4 empty-state pictures
+  (256px), the logo (128px), the spinner (64px). App icons stay PNG at their true sizes (192,
+  512, 512 maskable); they were all 1024px.
+- Removed 53 unused files: venue and artist photos, nav icons, section headers, stars, action
+  icons, old logos, empty states no screen shows, 8 unused platform logos, and the 6 reaction
+  pictures (the reaction bar draws emoji; the unused `ReactionIcon` component went too). All
+  are in git history.
+- Lazy loading on 15 pictures in lists and strips; declared sizes on the 9 whose box comes
+  from the picture. Heroes, logos and the top bar stay eager.
+- Service worker cache bumped to v49, so installed copies drop the old pictures.
+
+### Checked
+
+- Contrast test: all 16 checks pass with the new Night values. Build, 413 unit tests and 51
+  rules tests pass. Lint: the same 13 errors as before.
+- axe (WCAG 2.2 AA) in all three themes on 12 screens: home, search, artist, venue, profile,
+  public profile, The Roadie, the form, Showbook, stats, a show page and Make. One finding,
+  fixed: the faded count on a selected genre chip in Stage light (4.34:1).
+- No broken pictures; no sideways scrolling at 320px (sign-in also at 280px, its picture
+  staying square).
+- Forced colours and Reduce Motion in Chromium: no problems.
+
+Not checked: a screen reader by ear, the live site, and a real phone.
+
+### Deployed (2026-12-03)
+
+With Dylan's "Yes, deploy it": the site only (no functions or rules changed).
+
+**Checked live afterwards:** the site serves the new build, browser bar colour `#0a0a12`,
+service worker cache v49, and the new pictures (genre picture 95 KB, sign-in 55 KB, logo 3 KB,
+app icon 23 KB). As a guest: 17 shows, no broken pictures, no console errors, 24 pictures
+loading lazily.
+
+**Found:**
+
+- **A returning visitor sees the previous version once.** The service worker answers the
+  first visit from its cache and installs the new version alongside; the second visit gets
+  the new build and drops the old cache. Seen in the browser pane, which had visited before.
+  Phase D's service-worker work covers it.
+- **Night is the default only on devices set to dark mode.** With no saved choice, the page
+  follows the device: a phone in light mode gets Stage light, not the original look. This
+  dates from the archive plan's Phase 2, not from this phase. **Decided 2026-12-03, Dylan:
+  "Keep following device".** No change: dark devices get Night, light devices get Stage light,
+  and anyone can choose in Profile.

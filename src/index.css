@@ -2,34 +2,37 @@
 
 /*
  * Themes. Three palettes, chosen with data-theme on <html> (see src/utils/theme.ts):
- *   night (default)  purple-dark with amber
+ *   night (default)  The Stub's original palette: near-black blue with deep amber
  *   stage            light paper with dark amber and stage purple
  *   mono             black on white
- * They come from the Showbook catalog. Every text and control pairing is checked against
- * WCAG 2.2 AA by tests/unit/contrast.test.ts; change a colour here and that test must still pass.
+ * Night is the app's original "moody concert hall" palette from March 2026. Four of its
+ * colours are lifted so they can be read: muted text (was #7A7688), coral (#FF4F6D), violet
+ * (#7B68EE) and control edges (#3A3740). Stage light and Mono come from the Showbook catalog.
+ * Every text and control pairing is checked against WCAG 2.2 AA by
+ * tests/unit/contrast.test.ts; change a colour here and that test must still pass.
  *
  * The stub-* names are the app's long-standing tokens, so every screen follows the theme.
  * "amber" is the accent in every theme (it is dark amber on light paper, black in mono).
  */
 @theme {
   /* night: also the fallback when no theme is set */
-  --color-stub-bg: #15121c;
-  --color-stub-surface: #1f1a29;
-  --color-stub-surface-hover: #2a2337;
-  --color-stub-text: #f1eef6;
-  --color-stub-muted: #b2a9c2;
-  --color-stub-border: #332c40;        /* hairlines and card edges: decoration */
-  --color-stub-border-light: #857c94;  /* edges of controls: 3:1 or better on every surface */
-  --color-stub-amber: #ffc15e;
-  --color-stub-amber-dim: #ffb238;
-  --color-stub-coral: #ff8597;
-  --color-stub-cyan: #6fcfff;
-  --color-stub-violet: #c4a6ff;
-  --color-stub-green: #5fdc94;
-  --color-stub-orange: #ffb347;
-  --color-stub-focus: #d9c6ff;
-  --color-stub-spot: #ffb238;          /* amber spot ink: decoration only, never text */
-  --color-stub-on-spot: #15121c;       /* text on a spot-ink block */
+  --color-stub-bg: #0a0a12;
+  --color-stub-surface: #161324;
+  --color-stub-surface-hover: #1e1a30;
+  --color-stub-text: #eeeaf0;
+  --color-stub-muted: #a39fb3;         /* lifted from #7a7688 (3.8:1) */
+  --color-stub-border: #2a2730;        /* hairlines and card edges: decoration */
+  --color-stub-border-light: #7c7890;  /* edges of controls, lifted from #3a3740: 3:1 or better */
+  --color-stub-amber: #e8a838;
+  --color-stub-amber-dim: #b8852c;
+  --color-stub-coral: #ff7389;         /* lifted from #ff4f6d */
+  --color-stub-cyan: #4fc4ff;
+  --color-stub-violet: #a595ff;        /* lifted from #7b68ee (4.1:1) */
+  --color-stub-green: #2ecc71;
+  --color-stub-orange: #f59e0b;
+  --color-stub-focus: #c9bfff;
+  --color-stub-spot: #e8a838;          /* amber spot ink: decoration only, never text */
+  --color-stub-on-spot: #0a0a12;       /* text on a spot-ink block */
 
   /* Typography */
   --font-display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
