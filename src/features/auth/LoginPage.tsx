@@ -38,7 +38,7 @@ export function LoginPage(): React.JSX.Element {
         {/* Hero image */}
         <div className="mb-6">
           <img width={320} height={320}
-            src="/images/login-hero.jpg"
+            src="/images/print/login-hero.jpg"
             alt=""
             className="w-full h-auto max-w-xs mx-auto rounded-lg mb-4 opacity-90"
             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}

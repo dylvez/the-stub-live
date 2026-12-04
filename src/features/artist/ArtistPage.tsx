@@ -108,7 +108,7 @@ export function ArtistPage(): React.JSX.Element {
   if (!artist) {
     return (
       <EmptyState
-        image="/images/empty-artist-notfound.jpg"
+        image="/images/print/empty-artist-notfound.jpg"
         title="Artist not found."
         action={{ label: 'Back to Discovery', to: '/' }}
       />
@@ -477,7 +477,7 @@ export function ArtistPage(): React.JSX.Element {
                 ))
               ) : (
                 <div className="flex flex-col items-center text-center py-6 text-stub-muted text-sm">
-                  <img width={128} height={128} src="/images/empty-no-setlists.jpg" alt="" className="w-32 h-32 mb-4 opacity-80" />
+                  <img width={128} height={128} src="/images/print/empty-no-setlists.jpg" alt="" className="w-32 h-32 mb-4 opacity-80" />
                   <p role="status">
                     {!mbArtist ? 'No setlist data available'
                       : setlistsState === 'failed' ? 'Could not load setlists from setlist.fm. Check your connection, then open this tab again.'

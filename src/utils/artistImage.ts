@@ -5,7 +5,7 @@
 //
 // Solution:
 // 1. Detect known API placeholder URLs and treat them as "no image"
-// 2. Provide genre-matched fallback images from /public/images/genre-*.jpg
+// 2. Provide genre-matched fallback images from /public/images/print/genre-*.jpg
 // 3. Cycle through a pool of general concert images when genre is unknown
 
 // --- Known placeholder URL patterns ---
@@ -169,7 +169,7 @@ function simpleHash(str: string): number {
  *
  * @param genres - The artist's genre list (from Ticketmaster, Spotify, etc.)
  * @param artistName - Used as a hash seed for deterministic variety when genre is unknown
- * @returns Path like "/images/genre-rock.jpg"
+ * @returns Path like "/images/print/genre-rock.jpg"
  */
 export function getGenreFallbackImage(genres?: string[], artistName = ''): string {
   // Try to match a genre
@@ -178,12 +178,12 @@ export function getGenreFallbackImage(genres?: string[], artistName = ''): strin
       const lower = genre.toLowerCase();
       // Direct match
       if (GENRE_IMAGE_MAP[lower]) {
-        return `/images/${GENRE_IMAGE_MAP[lower]}`;
+        return `/images/print/${GENRE_IMAGE_MAP[lower]}`;
       }
       // Substring match (e.g. "alternative rock" contains "rock")
       for (const [keyword, image] of Object.entries(GENRE_IMAGE_MAP)) {
         if (lower.includes(keyword)) {
-          return `/images/${image}`;
+          return `/images/print/${image}`;
         }
       }
     }
@@ -191,7 +191,7 @@ export function getGenreFallbackImage(genres?: string[], artistName = ''): strin
 
   // No genre match — pick from general pool using artist name hash
   const idx = simpleHash(artistName) % GENERAL_FALLBACKS.length;
-  return `/images/${GENERAL_FALLBACKS[idx]}`;
+  return `/images/print/${GENERAL_FALLBACKS[idx]}`;
 }
 
 /**

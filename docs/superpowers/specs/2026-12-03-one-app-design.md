@@ -937,3 +937,24 @@ Checked on the emulators: Shakey Graves' page lists 13 dates in order, including
 Theater, "66 mi from Richmond, Monday, December 7"; The Roadie's two Ticketmaster searches both
 used radius 50; axe clean on the artist page in all three themes. Build, 437 unit tests, lint
 unchanged. Deployed 2026-12-04 (hosting + `askStub`, his "Yes, all three"); live askStub active on revision 14, keys at version 2, refusing guests.
+
+## D8 as built (2026-12-04)
+
+Dylan's choices: screen-print poster style; the app icon generated with the rest; a style test
+first, then one picture each, redoing only misses; saved in OpenArt's Personal Project,
+Uncategorized.
+
+- **Style test**: three samples of the sign-in picture (GPT Image 2.5 Sunburst, 2K, medium).
+  He chose sample 2: a lone singer under three crossing spotlights in amber, coral and cyan,
+  overprinting where they meet, halftone grain, on near-black.
+- **The set**: sample 2 is the sign-in picture. The other 15 (4 empty states, 10 genres, the app
+  icon) were made from it as a style reference, one each; none needed redoing. None has lettering.
+- **Credits**: 330 in all (45 for the samples, 285 for the 15). OpenArt's quotes ran low: 10 quoted,
+  15 charged for a sample; 17 quoted, 19 charged with a reference.
+- **Files**: new paths so browsers fetch them at once: `public/images/print/` (sign-in 640px,
+  empty states 256px, genres 800px JPEG) and `public/icons/v2/` (192, 512, a maskable 512 padded to
+  the safe zone, and a 180px Apple touch icon). The set weighs about the same as the old one
+  (1.5 MB against 1.46 MB). The old files are removed. The logo and favicon are unchanged.
+- Genre pictures now show only as an event page's header when the act has no photo; feed cards
+  use the drawn poster. `tests/unit/artist-image.test.ts` checks every genre and manifest icon
+  path points at a file that exists.

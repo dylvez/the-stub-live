@@ -147,7 +147,7 @@ export function VenuePage(): React.JSX.Element {
   if (!venue) {
     return (
       <EmptyState
-        image="/images/empty-venue-notfound.jpg"
+        image="/images/print/empty-venue-notfound.jpg"
         title="Venue not found."
         action={{ label: 'Back to Discovery', to: '/' }}
       />
