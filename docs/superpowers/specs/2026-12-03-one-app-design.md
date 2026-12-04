@@ -881,3 +881,13 @@ under 380px.
 
 Checked: 390px and 320px in Night (no sideways scrolling); axe on home in all three themes;
 forced colours; build, 425 unit tests, lint unchanged. Deployed 2026-12-04 (hosting, his "Yes, deploy it"); checked live at 390 and 320px. Not committed.
+
+### Follow-up: shows in date order (2026-12-04)
+
+Dylan, with a screenshot of "Recommended for You": "things aren't listed chronologically." The
+recommendations were shown in order of how well they matched (Dec 4, 5, 19, 15, Jan 16, Dec 10).
+Now the six best matches are still chosen by score (ties to the sooner show) but listed soonest
+first (`topPicksByDate` in `lib/taste.ts`, tested). "Upcoming Shows" is sorted by date in the app
+too, instead of relying on the order the listings arrive in. Checked in the app: the same six
+shows, now Dec 4, 5, 10, 15, 19, Jan 16; the upcoming list in date order. Build, 427 unit tests,
+lint unchanged. Deployed 2026-12-04 (hosting, his "Yes, all three"); live upcoming list checked in date order.

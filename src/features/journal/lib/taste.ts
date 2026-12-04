@@ -44,3 +44,15 @@ export function tasteScore(taste: Taste, artistName: string, genres: readonly st
   }
   return score;
 }
+
+/**
+ * The best `count` matches, then listed by date, soonest first. Picking is by score (ties go to
+ * the sooner show); showing is by date, so the list reads like a calendar.
+ */
+export function topPicksByDate<T extends { score: number; time: number }>(scored: readonly T[], count: number): T[] {
+  return [...scored]
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score || a.time - b.time)
+    .slice(0, count)
+    .sort((a, b) => a.time - b.time);
+}

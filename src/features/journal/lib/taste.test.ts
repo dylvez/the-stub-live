@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StubRecord } from '@/types';
-import { tasteOf, tasteScore } from './taste';
+import { tasteOf, tasteScore, topPicksByDate } from './taste';
 
 const stub = (artistName: string, genre?: string, status: 'attended' | 'going' = 'attended'): StubRecord =>
   ({ id: artistName, userId: 'u', artistName, venueName: 'V', date: '', showDate: '2025-01-01', status, visibility: 'private', createdAt: '', updatedAt: '', ...(genre ? { genre } : {}) } as StubRecord);
@@ -27,5 +27,29 @@ describe('tasteScore', () => {
     expect(tasteScore(taste, 'New Band', ['Jazz', 'jazz'])).toBe(2);
     expect(tasteScore(taste, 'New Band', ['Jazz Fusion'], (g) => (g === 'Jazz Fusion' ? 'Jazz' : undefined))).toBe(2);
     expect(tasteScore(taste, 'New Band', ['Country'])).toBe(0);
+  });
+});
+
+describe('topPicksByDate', () => {
+  const day = (d: number): number => Date.UTC(2026, 11, d);
+  it('keeps the best matches and lists them soonest first', () => {
+    const scored = [
+      { id: 'a', score: 5, time: day(4) },
+      { id: 'b', score: 9, time: day(19) },
+      { id: 'c', score: 1, time: day(5) },
+      { id: 'd', score: 7, time: day(15) },
+      { id: 'e', score: 0, time: day(1) },
+    ];
+    expect(topPicksByDate(scored, 3).map((s) => s.id)).toEqual(['a', 'd', 'b']);
+  });
+
+  it('breaks ties in favour of the sooner show, and leaves out shows that do not match', () => {
+    const scored = [
+      { id: 'late', score: 4, time: day(20) },
+      { id: 'soon', score: 4, time: day(2) },
+      { id: 'none', score: 0, time: day(1) },
+    ];
+    expect(topPicksByDate(scored, 1).map((s) => s.id)).toEqual(['soon']);
+    expect(topPicksByDate(scored, 5).map((s) => s.id)).toEqual(['soon', 'late']);
   });
 });

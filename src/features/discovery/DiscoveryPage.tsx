@@ -21,7 +21,7 @@ import { useMyStubs } from '@/features/journal/useMyStubs';
 import { stubShowDate, toDate, toIsoDay, type DateLike } from '@/features/journal/lib/dates';
 import { formatDay } from '@/features/journal/lib/format';
 import { findInShowbook, nextShow } from '@/features/journal/lib/showbookLink';
-import { tasteOf, tasteScore } from '@/features/journal/lib/taste';
+import { tasteOf, tasteScore, topPicksByDate } from '@/features/journal/lib/taste';
 
 function EventSkeleton(): React.JSX.Element {
   return (
@@ -68,7 +68,9 @@ export function DiscoveryPage(): React.JSX.Element {
   });
 
   const upcomingEvents = useMemo(() => {
-    const future = events.filter((e) => e.date.toDate() > now);
+    // Soonest first, whatever order the listings arrived in.
+    const future = events.filter((e) => e.date.toDate() > now)
+      .sort((a, b) => a.date.toDate().getTime() - b.date.toDate().getTime());
     if (activeGenre === 'All') return future;
     const lower = activeGenre.toLowerCase();
     return future.filter((e) => {
@@ -175,18 +177,17 @@ export function DiscoveryPage(): React.JSX.Element {
   // imported ones included. Shows already in it are left out.
   const recommendedEvents = useMemo(() => {
     if (taste.artists.size === 0 && taste.genres.size === 0) return [];
-    return events
+    // The six best matches for your taste, shown by date like the rest of the page.
+    return topPicksByDate(events
       .filter((e) => e.date.toDate() > now)
       .map((e) => {
+        const time = e.date.toDate().getTime();
         const artist = artists.get(e.artistIds[0]);
-        if (!artist) return { event: e, score: 0 };
+        if (!artist) return { event: e, score: 0, time };
         const show = { eventId: e.id, artistName: artist.name, showDate: toIsoDay(e.date.toDate()) };
-        if (findInShowbook(alreadyMine, show)) return { event: e, score: 0 };
-        return { event: e, score: tasteScore(taste, artist.name, artist.genres, (g) => GENRE_CANONICAL[g.toLowerCase()]) };
-      })
-      .filter((s) => s.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
+        if (findInShowbook(alreadyMine, show)) return { event: e, score: 0, time };
+        return { event: e, score: tasteScore(taste, artist.name, artist.genres, (g) => GENRE_CANONICAL[g.toLowerCase()]), time };
+      }), 6);
   }, [events, artists, taste, alreadyMine, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
