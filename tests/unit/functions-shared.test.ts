@@ -121,6 +121,20 @@ describe('The Roadie', () => {
     expect(kept.at(-1).content).toHaveLength(roadie.MAX_CHARS);
   });
 
+  it('takes a shared history as counts and names only, and drops anything else', () => {
+    const h = roadie.cleanHistory({
+      shows: 4, privateNotes: 'secret', companions: ['Jordan'],
+      artists: [{ name: 'Thundercat', count: 2 }, { name: 'Bad', count: -1 }, { name: '', count: 3 }],
+      going: [{ artist: 'BTS', venue: 'M&T', date: '2027-08-10' }, { artist: 'X', date: 'tomorrow' }],
+    });
+    expect(h).toEqual({ shows: 4, artists: [{ name: 'Thundercat', count: 2 }], genres: [], venues: [], going: [{ artist: 'BTS', venue: 'M&T', date: '2027-08-10' }] });
+    expect(JSON.stringify(h)).not.toMatch(/secret|Jordan/);
+    expect(roadie.cleanHistory(null)).toBeNull();
+    expect(roadie.cleanHistory({ shows: 0, artists: [] })).toBeNull();
+    expect(roadie.historyForPrompt(h)).toContain('Acts seen most: Thundercat (2)');
+    expect(roadie.historyForPrompt(null)).toBe('');
+  });
+
   it('checks the place it is given', () => {
     expect(roadie.cleanPlace({ city: 'Richmond', state: 'VA', lat: 37.5, lng: -77.4 })).toEqual({ city: 'Richmond', state: 'VA', lat: 37.5, lng: -77.4 });
     const bad = roadie.cleanPlace({ city: 'x'.repeat(200), lat: 'north', lng: 500 });

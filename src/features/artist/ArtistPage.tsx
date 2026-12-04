@@ -8,7 +8,9 @@ import {
 } from 'lucide-react';
 import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
 import { Card, Badge, Button, EmptyState } from '@/components/ui';
-import { StubItButton } from '@/components/ui/StubItButton';
+import { ShowbookButton } from '@/features/journal/components/ShowbookButton';
+import { ArtistHistory } from '@/features/journal/components/YourHistory';
+import { prefillFromEvent, prefillFromSetlist } from '@/utils/showPrefill';
 import { useArtist } from '@/hooks/useArtist';
 import { useEvents } from '@/hooks/useEvents';
 import { generateArtistBriefing, searchArtistImage } from '@/services/ai/briefings';
@@ -137,10 +139,12 @@ export function ArtistPage(): React.JSX.Element {
         <div className="absolute inset-0 bg-gradient-to-t from-stub-bg via-stub-bg/40 to-transparent" />
 
         <button
+          type="button"
+          aria-label="Back"
           onClick={() => navigate(-1)}
           className="absolute top-4 left-4 p-2 bg-stub-bg/60 backdrop-blur-sm rounded-full text-stub-text hover:bg-stub-bg/80 transition-colors"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
 
         <div className="absolute bottom-4 left-4 right-4">
@@ -265,9 +269,11 @@ export function ArtistPage(): React.JSX.Element {
           </motion.div>
         )}
 
+        <ArtistHistory artistName={artist.name} />
+
         {/* Tabs: Upcoming Shows | Recent Shows | YouTube: {name} */}
         <section className="mb-6">
-          <div className="flex border-b border-stub-border mb-4">
+          <div className="flex flex-wrap border-b border-stub-border mb-4">
             {([
               { key: 'shows' as const, icon: Calendar, label: 'Upcoming Shows', count: upcomingEvents.length },
               { key: 'recent' as const, icon: Clock, label: 'Recent Shows', count: setlists.length },
@@ -275,6 +281,8 @@ export function ArtistPage(): React.JSX.Element {
             ]).map(({ key, icon: Icon, label, count }) => (
               <button
                 key={key}
+                type="button"
+                aria-pressed={activeTab === key}
                 onClick={() => setActiveTab(key)}
                 className={`flex items-center gap-1.5 px-3 py-2.5 text-sm transition-colors border-b-2
                   ${activeTab === key
@@ -282,7 +290,7 @@ export function ArtistPage(): React.JSX.Element {
                     : 'text-stub-muted border-transparent hover:text-stub-text'
                   }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4" aria-hidden="true" />
                 <span className="truncate max-w-[120px]">{label}</span>
                 {count > 0 && (
                   <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full
@@ -333,15 +341,7 @@ export function ArtistPage(): React.JSX.Element {
                               </Button>
                             </span>
                           )}
-                          <StubItButton onClick={() => {
-                              const params = new URLSearchParams();
-                              params.set('eventId', event.id);
-                              params.set('artist', artist?.name ?? '');
-                              params.set('venue', venue?.name ?? '');
-                              params.set('date', event.date.toDate().toISOString());
-                              if (artist?.images.primary) params.set('artistImage', artist.images.primary);
-                              navigate(`/create?${params.toString()}`);
-                            }} />
+                          <ShowbookButton show={prefillFromEvent(event, artist, venue)} />
                         </div>
                       </div>
                     </Card>
@@ -410,16 +410,7 @@ export function ArtistPage(): React.JSX.Element {
                         {setlist.songs.length > 0 && (
                           <Badge variant="muted">{setlist.songs.length} songs</Badge>
                         )}
-                        <StubItButton onClick={() => {
-                            const params = new URLSearchParams();
-                            params.set('artist', artist?.name ?? '');
-                            params.set('venue', setlist.venueName);
-                            const [dd, mm, yyyy] = setlist.date.split('-');
-                            const isoDate = new Date(`${yyyy}-${mm}-${dd}`).toISOString();
-                            params.set('date', isoDate);
-                            if (artist?.images.primary) params.set('artistImage', artist.images.primary);
-                            navigate(`/create?${params.toString()}`);
-                          }} />
+                        <ShowbookButton show={prefillFromSetlist(setlist, artist)} />
                       </div>
                     </div>
                     <div className="space-y-0.5">

@@ -402,3 +402,87 @@ pass-throughs to Spotify that anyone can use. Deleted the same day with Dylan's 
 them"; the project now runs only the seven Phase A functions.
 
 **Left for Dylan:** revoke the old Perplexity key at Perplexity, and delete the Jambase key.
+
+## Phase B as built (2026-12-03)
+
+Deployed 2026-12-03 (see below). Not committed yet.
+
+### What changed
+
+- **One button, three states, on all six screens** (home feed cards, search results, artist
+  page upcoming and recent shows, venue page rows, event page):
+  `src/features/journal/components/ShowbookButton.tsx`.
+  - "I'm going" (today or later): one tap adds a private going show, with an Undo. A quick
+    double tap adds it once. Focus follows the button through add and Undo.
+  - "I was there" (a day that has passed): opens the form with the day, ids, city, state,
+    genre and place; a setlist the screen already has travels with it.
+  - "You're going" / "In your Showbook": links to the show. A show matches by event id, or by
+    the same act on the same day (`findInShowbook` in `lib/showbookLink.ts`).
+  - A show with no usable day gets no button.
+  - Each label carries the show for screen readers: "I'm going: Turnover at The National,
+    Dec 5, 2026".
+- **The date.** The form saves the day as given (`day=YYYY-MM-DD`), never through a time zone.
+  setlist.fm's "DD-MM-YYYY" is turned round directly. An event handed over between screens
+  (its date arrives as a plain `{ seconds }` object) is read correctly.
+- **Your history:** "You've seen Thundercat 5 times" on the artist page, "You've been here 28
+  times" on the venue page, each with the latest five shows and any you are going to
+  (`components/YourHistory.tsx`). Venue names match however typed.
+- **Home feed:** "Your next show" at the top. Recommendations score by every show in the
+  Showbook (an act seen before, and genres), not only shows with ids (`lib/taste.ts`). A show
+  added from a recommended card stays on screen, so its Undo does too.
+- **The Roadie:** a "Use my Showbook for suggestions" box, off by default and remembered. When
+  on, it sends counts only: shows attended, top 15 acts, top 8 genres and venues, up to 10
+  going (`lib/roadieHistory.ts`, `functions/askStubLogic.js`). Never notes, companions or
+  photos. The server cleans and caps what arrives.
+- **Profile:** one set of numbers, counting attended shows only; recent shows by show date,
+  with the card picture. **Public profile:** shows newest first with card pictures; "Shows",
+  not "Stubs".
+- **Removed:** `StubItButton`, `StubCard`, `FeedPage`, `useActivityFeed`, the `StubData` type
+  and unused constants.
+
+**Older screens fixed along the way**, because they are on screens this phase changed (part
+of Phase D, done early):
+
+- The event card's artist, venue and the card itself answered only a mouse; the event page
+  could not be reached by keyboard. The artist and venue are now buttons, and the date is the
+  keyboard way in ("Sat, Dec 5: details for Turnover").
+- The Tonight and Popular Venues strips are links. The venue photo strip can take focus.
+- The five back arrows (artist, venue, event, public profile, The Roadie) are named "Back".
+- The artist and venue tab rows wrap at narrow widths instead of widening the page, and say
+  which tab is selected. So do the home feed's genre chips.
+- Venue show rows wrap their buttons on narrow screens.
+- Filled and tinted buttons have a transparent border, which becomes their edge in forced
+  colours.
+
+### Checked
+
+- 413 unit tests (30 files) and 51 rules tests pass. The build passes. Lint: the same 13
+  errors as before, none on lines this phase wrote.
+- In the app on the emulators, with the 129 imported shows: everything listed above,
+  including "I was there" from a past setlist opening the form at 2026-11-20 with 18 songs,
+  R&B and "Seattle, Washington"; The Roadie sending no history with the box off and only
+  counts with it on (read at the stand-in service).
+- axe (WCAG 2.2 AA rules) in all three themes on the home feed, event, venue, artist,
+  profile, public profile, The Roadie and every step of the form: no violations left.
+- 320px wide (the 400% zoom case): no sideways scrolling on any of those screens.
+- Forced colours with light and dark system palettes, and Reduce Motion, in Chromium: no
+  edgeless buttons, nothing moving, no page errors.
+- Keyboard: the event page from a feed card, add and Undo, history links.
+
+Not checked: a screen reader by ear, real services (only stand-ins), and the live site.
+
+### Deployed (2026-12-03)
+
+- **New Ticketmaster key.** Dylan set version 2 of `TICKETMASTER_API_KEY` himself and answered
+  yes to the tool's redeploy; this time it worked (the live functions were already on Node 22)
+  and bound `askStub` to version 2. Version 1 is still stored, unused. Only `askStub` uses this
+  secret; `findTicketUrl` uses Perplexity alone. He also put the new key in `.env.local` as
+  `VITE_TICKETMASTER_API_KEY`, which the browser still uses.
+- **Released** with his "saved" (the go-ahead to rebuild and deploy): the site, rebuilt with the
+  new key, and `askStub` with the Roadie history.
+- **Checked live afterwards:** the site serves the new build, and its script holds the new key;
+  Ticketmaster answers that key; `askStub` is active on key version 2; as a guest the home feed
+  shows 17 real Richmond shows, each with "I'm going" and the keyboard date button, and no
+  console errors.
+- **Not checked live:** anything signed in (adding a show, history, The Roadie), which needs
+  Dylan's own sign-in.

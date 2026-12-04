@@ -199,32 +199,3 @@ export interface StubRecord {
   publishedAt?: Timestamp | string;
 }
 
-/**
- * @deprecated The normalised shape from the original spec. Nothing stores it; only the
- * unused `StubCard` component still reads it. Use `StubRecord`. Goes away when the archive
- * screens are rebuilt.
- */
-export interface StubData {
-  id: string;
-  userId: string;
-  eventId?: string;
-  artistIds: string[];
-  venueId: string;
-  date: Timestamp;
-  rating?: number;
-  vibeRating?: VibeRating;
-  companions: string[];
-  highlights: string[];
-  standoutSong?: string;
-  setlist?: StubSetlist;
-  narrative?: StubNarrative;
-  photos: StubPhoto[];
-  status?: StubStatus;
-  visibility: StubVisibility;
-  reactions: StubReaction[];
-  comments: StubComment[];
-  shares: number;
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
-  publishedAt?: Timestamp;
-}

@@ -8,7 +8,8 @@ import {
 } from 'lucide-react';
 import { Card, Badge, Button, EmptyState } from '@/components/ui';
 import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
-import { StubItButton } from '@/components/ui/StubItButton';
+import { ShowbookButton } from '@/features/journal/components/ShowbookButton';
+import { prefillFromEvent } from '@/utils/showPrefill';
 import { useEvent } from '@/hooks/useEvent';
 import { useTicketLookup } from '@/hooks/useTicketLookup';
 import { isTicketPurchaseUrl } from '@/utils/ticketUrl';
@@ -131,15 +132,7 @@ export function EventPage(): React.JSX.Element {
     }
   }
 
-  function handleStubIt(): void {
-    const params = new URLSearchParams();
-    params.set('eventId', event!.id);
-    if (artist) params.set('artist', artist.name);
-    if (venue) params.set('venue', venue.name);
-    params.set('date', eventDate.toISOString());
-    if (artist?.images.primary) params.set('artistImage', artist.images.primary);
-    navigate(`/create?${params.toString()}`);
-  }
+
 
   const pageTitle = `${artist?.name ?? 'Show'} at ${venue?.name ?? 'Venue'} — ${eventDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 
@@ -168,10 +161,12 @@ export function EventPage(): React.JSX.Element {
         <div className="absolute inset-0 bg-gradient-to-t from-stub-bg via-stub-bg/40 to-transparent" />
 
         <button
+          type="button"
+          aria-label="Back"
           onClick={() => navigate(-1)}
           className="absolute top-4 left-4 p-2 bg-stub-bg/60 backdrop-blur-sm rounded-full text-stub-text hover:bg-stub-bg/80 transition-colors"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
 
         <div className="absolute bottom-4 left-4 right-4">
@@ -222,7 +217,7 @@ export function EventPage(): React.JSX.Element {
               Tickets
             </Button>
           )}
-          <StubItButton onClick={handleStubIt} />
+          <ShowbookButton show={prefillFromEvent(event, artist, venue)} />
           <Button variant="tinted" tintColor="cyan" shape="pill" size="sm"
             onClick={handleShare} icon={<Share2 className="w-4 h-4" />}
           >

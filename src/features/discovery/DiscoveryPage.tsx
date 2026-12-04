@@ -1,9 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Flame, MapPin, RefreshCw, AlertCircle, Map as MapIcon, List, Sparkles } from 'lucide-react';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '@/services/firebase/config';
 import { EventCard } from '@/components/stub';
 import { Button, SectionHeader, HorizontalScroll, FilterChip } from '@/components/ui';
 import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
@@ -14,10 +12,14 @@ import { isGoogleMapsConfigured } from '@/services/api/config';
 import { enrichVenueWithPlaces } from '@/services/api/places';
 import type { VenueData } from '@/types';
 
-// FeedPage removed — sharing is now via social platforms
 const EventMap = lazy(() => import('@/components/map/EventMap').then((m) => ({ default: m.EventMap })));
 
 import { GENRE_CANONICAL } from '@/utils/genres';
+import { useMyStubs } from '@/features/journal/useMyStubs';
+import { stubShowDate, toDate, toIsoDay, type DateLike } from '@/features/journal/lib/dates';
+import { formatDay } from '@/features/journal/lib/format';
+import { findInShowbook, nextShow } from '@/features/journal/lib/showbookLink';
+import { tasteOf, tasteScore } from '@/features/journal/lib/taste';
 
 function EventSkeleton(): React.JSX.Element {
   return (
@@ -37,7 +39,6 @@ function EventSkeleton(): React.JSX.Element {
 // Feed tab removed — social sharing is via external platforms
 
 export function DiscoveryPage(): React.JSX.Element {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const [activeGenre, setActiveGenre] = useState<string>('All');
@@ -149,51 +150,47 @@ export function DiscoveryPage(): React.JSX.Element {
     }
   }, [popularVenues.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Recommended for You — score events based on user's taste profile from stubs
-  const [tasteGenres, setTasteGenres] = useState<Map<string, number>>(new Map());
+  // Your Showbook: what you like, and the next show you are going to
+  const { stubs: myStubs } = useMyStubs();
+  const taste = useMemo(() => tasteOf(myStubs), [myStubs]);
+  const upcomingShow = user ? nextShow(myStubs, toIsoDay(new Date())) : null;
+  // Shows added while this page is open stay in the recommendations, so the card (and its Undo)
+  // does not vanish under the person's finger. They drop out on the next visit.
+  const [openedAt] = useState(() => Date.now());
+  const alreadyMine = useMemo(() => myStubs.filter((s) => {
+    const created = toDate(s.createdAt as DateLike);
+    return !created || created.getTime() < openedAt;
+  }), [myStubs, openedAt]);
 
-  useEffect(() => {
-    if (!user) return;
-    const q = query(collection(db, 'stubs'), where('userId', '==', user.uid));
-    getDocs(q).then((snap) => {
-      const genreCounts = new Map<string, number>();
-      for (const d of snap.docs) {
-        const data = d.data();
-        const ids: string[] = data.artistIds ?? [];
-        for (const aid of ids) {
-          const a = artists.get(aid);
-          if (a) {
-            for (const g of a.genres) {
-              genreCounts.set(g.toLowerCase(), (genreCounts.get(g.toLowerCase()) ?? 0) + 1);
-            }
-          }
-        }
-      }
-      setTasteGenres(genreCounts);
-    }).catch(() => {});
-  }, [user, artists.size]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  // Recommended for You: upcoming shows scored against every attended show in your Showbook,
+  // imported ones included. Shows already in it are left out.
   const recommendedEvents = useMemo(() => {
-    if (tasteGenres.size === 0) return [];
-    const scored = events
+    if (taste.artists.size === 0 && taste.genres.size === 0) return [];
+    return events
       .filter((e) => e.date.toDate() > now)
       .map((e) => {
         const artist = artists.get(e.artistIds[0]);
         if (!artist) return { event: e, score: 0 };
-        let score = 0;
-        for (const g of artist.genres) {
-          score += tasteGenres.get(g.toLowerCase()) ?? 0;
-        }
-        return { event: e, score };
+        const show = { eventId: e.id, artistName: artist.name, showDate: toIsoDay(e.date.toDate()) };
+        if (findInShowbook(alreadyMine, show)) return { event: e, score: 0 };
+        return { event: e, score: tasteScore(taste, artist.name, artist.genres, (g) => GENRE_CANONICAL[g.toLowerCase()]) };
       })
       .filter((s) => s.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 6);
-    return scored;
-  }, [events, artists, tasteGenres, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [events, artists, taste, alreadyMine, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="px-4 py-4">
+      {upcomingShow && (
+        <section aria-labelledby="next-show-h" className="mb-4 rounded-lg border-2 border-stub-amber bg-stub-surface p-4">
+          <h2 id="next-show-h" className="font-mono text-xs uppercase tracking-wider text-stub-muted">Your next show</h2>
+          <Link to={`/stub/${upcomingShow.id}`} className="mt-1 block font-display text-2xl font-bold text-stub-text underline-offset-4 hover:underline">
+            {upcomingShow.artistName}
+          </Link>
+          <p className="text-sm text-stub-text">{formatDay(stubShowDate(upcomingShow), 'card')} · {upcomingShow.venueName}</p>
+        </section>
+      )}
       {/* Shows content */}
       {<>
 
@@ -269,9 +266,9 @@ export function DiscoveryPage(): React.JSX.Element {
                     key={event.id}
                     whileHover={{ y: -4 }}
                     className="min-w-[220px] max-w-[220px] bg-stub-surface rounded-xl border border-stub-border
-                      overflow-hidden cursor-pointer group"
-                    onClick={() => navigate(`/event/${event.id}`, { state: { event, artist, venue } })}
+                      overflow-hidden group"
                   >
+                    <Link to={`/event/${event.id}`} state={{ event, artist, venue }} className="block">
                     <div className="h-28 relative">
                       {artist?.images.primary ? (
                         <img
@@ -310,6 +307,7 @@ export function DiscoveryPage(): React.JSX.Element {
                         </p>
                       )}
                     </div>
+                    </Link>
                   </motion.div>
                 );
               })}
@@ -326,9 +324,9 @@ export function DiscoveryPage(): React.JSX.Element {
                     key={v.id}
                     whileHover={{ y: -4 }}
                     className="min-w-[200px] max-w-[200px] bg-stub-surface rounded-xl border border-stub-border
-                      overflow-hidden cursor-pointer group"
-                    onClick={() => navigate(`/venue/${v.id}`)}
+                      overflow-hidden group"
                   >
+                    <Link to={`/venue/${v.id}`} className="block">
                     <div className="h-24 relative">
                       {v.images.primary ? (
                         <img
@@ -352,6 +350,7 @@ export function DiscoveryPage(): React.JSX.Element {
                       <span className="text-[10px] text-stub-muted truncate">{v.city}{v.state ? `, ${v.state}` : ''}</span>
                       <span className="text-[10px] font-mono text-stub-cyan shrink-0">{showCount} shows</span>
                     </div>
+                    </Link>
                   </motion.div>
                 );
               })}

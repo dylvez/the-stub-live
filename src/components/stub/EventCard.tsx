@@ -2,7 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { MapPin, Calendar, Clock, Users, Ticket } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
-import { StubItButton } from '@/components/ui/StubItButton';
+import { ShowbookButton } from '@/features/journal/components/ShowbookButton';
+import { prefillFromCard } from '@/utils/showPrefill';
 import { getArtistDisplayImage } from '@/utils/artistImage';
 import { canonicalizeGenres } from '@/utils/genres';
 import { isTicketPurchaseUrl } from '@/utils/ticketUrl';
@@ -136,15 +137,7 @@ export function EventCard({
     }
   }
 
-  function handleStubIt(): void {
-    const params = new URLSearchParams();
-    if (eventId) params.set('eventId', eventId);
-    params.set('artist', artistName);
-    params.set('venue', venueName);
-    params.set('date', date.toISOString());
-    if (artistImage) params.set('artistImage', artistImage);
-    navigate(`/create?${params.toString()}`);
-  }
+
 
   return (
     <motion.div
@@ -173,17 +166,17 @@ export function EventCard({
         </div>
 
         {/* Event info */}
-        <div className="flex-1 p-3 sm:p-4 flex flex-col justify-between">
+        <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-start justify-between gap-2">
               <div>
                 {isTonight && <Badge variant="coral" className="mb-1.5">TONIGHT</Badge>}
-                <h3
-                  className={`font-display font-bold text-stub-text text-base leading-tight ${artistId ? 'hover:text-stub-amber transition-colors' : ''}`}
-                  onClick={artistId ? handleArtistClick : undefined}
-                  role={artistId ? 'link' : undefined}
-                >
-                  {artistName}
+                <h3 className="font-display font-bold text-stub-text text-base leading-tight">
+                  {artistId ? (
+                    <button type="button" onClick={handleArtistClick} className="min-h-6 text-left hover:text-stub-amber transition-colors">
+                      {artistName}
+                    </button>
+                  ) : artistName}
                 </h3>
                 {supportActs && supportActs.length > 0 && (
                   <p className="text-[11px] text-stub-muted mt-0.5 truncate">
@@ -194,22 +187,42 @@ export function EventCard({
               </div>
             </div>
 
-            <div
-              className={`flex items-center gap-1 mt-1 text-stub-muted text-xs ${venueId ? 'hover:text-stub-text cursor-pointer transition-colors' : ''}`}
-              onClick={venueId ? handleVenueClick : undefined}
-              role={venueId ? 'link' : undefined}
-            >
-              <MapPin className="w-3 h-3 shrink-0" />
-              <span className="truncate">{venueName}{venueNeighborhood ? ` · ${venueNeighborhood}` : ''}</span>
-            </div>
+            {venueId ? (
+              <button
+                type="button"
+                onClick={handleVenueClick}
+                className="flex max-w-full min-h-6 items-center gap-1 mt-0.5 text-left text-stub-muted text-xs hover:text-stub-text transition-colors"
+              >
+                <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{venueName}{venueNeighborhood ? ` · ${venueNeighborhood}` : ''}</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-1 mt-1 text-stub-muted text-xs">
+                <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{venueName}{venueNeighborhood ? ` · ${venueNeighborhood}` : ''}</span>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-between mt-3">
             <div className="flex items-center gap-3 text-xs text-stub-muted">
-              <span className="flex items-center gap-1 font-mono">
-                <Calendar className="w-3 h-3" />
-                {dateStr}
-              </span>
+              {/* The whole card opens the event for a pointer; the date is the way in by keyboard. */}
+              {eventId || onClick ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); handleCardClick(); }}
+                  className="flex min-h-6 items-center gap-1 font-mono hover:text-stub-text underline-offset-4 hover:underline transition-colors"
+                >
+                  <Calendar className="w-3 h-3" aria-hidden="true" />
+                  {dateStr}
+                  <span className="sr-only">: details for {artistName}</span>
+                </button>
+              ) : (
+                <span className="flex items-center gap-1 font-mono">
+                  <Calendar className="w-3 h-3" aria-hidden="true" />
+                  {dateStr}
+                </span>
+              )}
               {timeStr && (
                 <span className="flex items-center gap-1 font-mono">
                   <Clock className="w-3 h-3" />
@@ -239,7 +252,7 @@ export function EventCard({
                 ))}
               </div>
             ) : <div />}
-            <div className="flex items-center sm:justify-end gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex flex-wrap items-center sm:justify-end gap-1.5 sm:gap-2 sm:shrink-0">
               {hasTicketUrl && resolvedTicketUrl && (
                 <span onClick={(e) => e.stopPropagation()}>
                   {/* xs on mobile, sm on desktop */}
@@ -252,7 +265,7 @@ export function EventCard({
                   </Button>
                 </span>
               )}
-              <StubItButton onClick={handleStubIt} />
+              <ShowbookButton show={prefillFromCard({ artistName, venueName, date, eventId, artistId, venueId, artistImage, genres, venue })} />
             </div>
           </div>
         </div>

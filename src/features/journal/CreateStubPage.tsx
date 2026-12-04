@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Timestamp } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -22,7 +22,7 @@ import { isEventInFuture } from '@/utils/formatDate';
 import type { EventData, ArtistData, VenueData } from '@/types';
 import type { SetlistSong } from '@/types';
 import { GENRE_LIST } from '@/utils/constants';
-import { toIsoDay } from './lib/dates';
+import { isIsoDay, noonUtc, toIsoDay } from './lib/dates';
 import { formatLinks, parseLinks } from './lib/links';
 import { featurePhoto, photosMissingAlt } from './lib/photos';
 import { flatSongs, setsFromFlat } from './lib/setlist';
@@ -138,8 +138,14 @@ export function CreateStubPage(): React.JSX.Element {
 
   const { user } = useAuth();
 
-  // URL params — pre-populate from "Stub It" buttons
+  // Address parameters, from the "I was there" button on a show anywhere in the app
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  // The day at the venue, when the button knew it. Saved as the show's day as it is, so a
+  // late show or a time zone can never move it.
+  const [prefillDay, setPrefillDay] = useState<string | undefined>(undefined);
+  // Where the venue is, when the button knew it: saved so the show appears on the stats map.
+  const [prefillGeo, setPrefillGeo] = useState<{ lat: number; lng: number } | undefined>(undefined);
 
   // Search state — same hook as SearchPage
   const [query, setQuery] = useState('');
@@ -161,17 +167,23 @@ export function CreateStubPage(): React.JSX.Element {
   const isPreEvent = selectedShow ? isEventInFuture(selectedShow.event.date) : false;
   const STEPS = isPreEvent ? PRE_EVENT_STEPS : POST_EVENT_STEPS;
 
-  // Auto-populate from URL params (from Stub It buttons)
+  // Fill in what the "I was there" button knew: the show, its place and genre, and its setlist
   useEffect(() => {
     const artistName = searchParams.get('artist');
     const venueName = searchParams.get('venue');
+    const day = searchParams.get('day');
     const dateStr = searchParams.get('date');
     const artistImage = searchParams.get('artistImage');
     const eventId = searchParams.get('eventId');
+    const artistId = searchParams.get('artistId') ?? '';
+    const venueId = searchParams.get('venueId') ?? '';
 
     if (artistName || venueName) {
       let parsedDate = new Date();
-      if (dateStr) {
+      if (day && isIsoDay(day)) {
+        parsedDate = noonUtc(day);
+        setPrefillDay(day);
+      } else if (dateStr) {
         const ddmmyyyy = dateStr.match(/^(\d{2})-(\d{2})-(\d{4})$/);
         if (ddmmyyyy) {
           parsedDate = new Date(`${ddmmyyyy[3]}-${ddmmyyyy[2]}-${ddmmyyyy[1]}`);
@@ -183,8 +195,8 @@ export function CreateStubPage(): React.JSX.Element {
 
       const fakeEvent: EventData = {
         id: eventId ?? `manual-${Date.now()}`,
-        artistIds: [],
-        venueId: '',
+        artistIds: artistId ? [artistId] : [],
+        venueId,
         date: Timestamp.fromDate(parsedDate),
         status: 'scheduled',
         source: 'ticketmaster',
@@ -192,7 +204,7 @@ export function CreateStubPage(): React.JSX.Element {
         lastUpdated: Timestamp.now(),
       };
       const fakeArtist: ArtistData | undefined = artistName ? {
-        id: '',
+        id: artistId,
         name: artistName,
         sortName: artistName,
         genres: [],
@@ -201,7 +213,7 @@ export function CreateStubPage(): React.JSX.Element {
         externalIds: {},
       } : undefined;
       const fakeVenue: VenueData | undefined = venueName ? {
-        id: '',
+        id: venueId,
         name: venueName,
         address: '',
         city: '',
@@ -218,8 +230,36 @@ export function CreateStubPage(): React.JSX.Element {
       } : undefined;
 
       setSelectedShow({ event: fakeEvent, artist: fakeArtist, venue: fakeVenue });
+
+      const city = searchParams.get('city');
+      const state = searchParams.get('state');
+      const genre = searchParams.get('genre');
+      if (city) setCity(city);
+      if (state) setRegion(state);
+      if (genre) setGenre(genre);
+      const lat = Number(searchParams.get('lat'));
+      const lng = Number(searchParams.get('lng'));
+      if (searchParams.has('lat') && searchParams.has('lng') && Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+        setPrefillGeo({ lat, lng });
+      }
+
+      // A setlist the screen already had (from setlist.fm) comes along, ready to check.
+      const carried = (location.state as { setlist?: { id?: string; url?: string; songs?: SetlistSong[] } } | null)?.setlist;
+      if (carried?.songs && carried.songs.length > 0) {
+        setSongs(carried.songs.map((song, i) => ({
+          id: `carried-${i}`,
+          title: song.title,
+          encore: !!song.encore,
+          isCover: !!song.isCover,
+          ...(song.notes ? { notes: song.notes } : {}),
+          ...(song.originalArtist ? { originalArtist: song.originalArtist } : {}),
+        })));
+        setSetlistSource('setlistfm');
+        if (carried.id) setSetlistfmId(carried.id);
+        if (carried.url) setSetlistUrl(carried.url);
+      }
     }
-  }, [searchParams]);
+  }, [searchParams, location.state]);
 
   // Edit mode — fetch existing stub and pre-populate form
   useEffect(() => {
@@ -483,7 +523,8 @@ export function CreateStubPage(): React.JSX.Element {
           venueName: selectedShow.venue?.name ?? 'Unknown Venue',
           artistImage: selectedShow.artist?.images.primary ?? '',
           date: selectedShow.event.date,
-          showDate: toIsoDay(selectedShow.event.date.toDate()),
+          showDate: prefillDay ?? toIsoDay(selectedShow.event.date.toDate()),
+          ...(prefillGeo ? { geo: prefillGeo } : {}),
           reactions: [],
           comments: [],
           shares: 0,

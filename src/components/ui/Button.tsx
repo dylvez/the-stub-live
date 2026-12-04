@@ -36,18 +36,20 @@ interface ButtonAsAnchor extends ButtonBaseProps {
 export type ButtonProps = ButtonAsButton | ButtonAsAnchor;
 
 const baseVariantStyles: Record<Exclude<ButtonVariant, 'tinted'>, string> = {
-  primary: 'bg-stub-amber text-stub-bg hover:bg-stub-amber-dim font-semibold',
+  primary: 'bg-stub-amber text-stub-bg hover:bg-stub-amber-dim font-semibold border border-transparent',
   secondary: 'bg-stub-surface text-stub-text border border-stub-border hover:bg-stub-surface-hover',
   ghost: 'text-stub-muted hover:text-stub-text hover:bg-stub-surface',
   danger: 'bg-stub-coral/10 text-stub-coral border border-stub-coral/20 hover:bg-stub-coral/20',
 };
 
+// The transparent border is invisible in colour, and becomes the button's edge in forced
+// colours, where backgrounds are dropped.
 const tintStyles: Record<TintColor, string> = {
-  amber: 'bg-stub-amber/15 text-stub-amber hover:bg-stub-amber/25',
-  coral: 'bg-stub-coral/15 text-stub-coral hover:bg-stub-coral/25',
-  cyan: 'bg-stub-cyan/15 text-stub-cyan hover:bg-stub-cyan/25',
-  green: 'bg-stub-green/15 text-stub-green hover:bg-stub-green/25',
-  violet: 'bg-stub-violet/15 text-stub-violet hover:bg-stub-violet/25',
+  amber: 'bg-stub-amber/15 text-stub-amber hover:bg-stub-amber/25 border border-transparent',
+  coral: 'bg-stub-coral/15 text-stub-coral hover:bg-stub-coral/25 border border-transparent',
+  cyan: 'bg-stub-cyan/15 text-stub-cyan hover:bg-stub-cyan/25 border border-transparent',
+  green: 'bg-stub-green/15 text-stub-green hover:bg-stub-green/25 border border-transparent',
+  violet: 'bg-stub-violet/15 text-stub-violet hover:bg-stub-violet/25 border border-transparent',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {

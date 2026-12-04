@@ -57,4 +57,59 @@ function cleanPlace(location) {
   };
 }
 
-module.exports = { MAX_MESSAGES, MAX_CHARS, cleanConversation, cleanPlace };
+const { cleanLabel, isoDay } = require("./shared");
+
+/** A list of { name, count } from the caller, checked: short names, whole counts, a few items. */
+function cleanCounts(value, maxItems) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const item of value) {
+    const name = cleanLabel(item && item.name, 80);
+    const count = Math.round(Number(item && item.count));
+    if (!name || !Number.isFinite(count) || count < 1 || count > 10000) continue;
+    out.push({ name, count });
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+/**
+ * The caller's concert history, when they chose to share it: counts and names, checked and cut
+ * down. Null when there is nothing usable. Anything else the caller sends is dropped.
+ */
+function cleanHistory(history) {
+  if (!history || typeof history !== "object") return null;
+  const shows = Math.round(Number(history.shows));
+  const going = [];
+  for (const g of Array.isArray(history.going) ? history.going : []) {
+    const artist = cleanLabel(g && g.artist, 80);
+    const venue = cleanLabel(g && g.venue, 80);
+    const date = isoDay(g && g.date);
+    if (artist && date) going.push({ artist, venue, date });
+    if (going.length >= 10) break;
+  }
+  const clean = {
+    shows: Number.isFinite(shows) && shows > 0 && shows < 100000 ? shows : 0,
+    artists: cleanCounts(history.artists, 15),
+    genres: cleanCounts(history.genres, 8),
+    venues: cleanCounts(history.venues, 8),
+    going,
+  };
+  return clean.shows || clean.artists.length || clean.going.length ? clean : null;
+}
+
+/** The history as a block of the system prompt. */
+function historyForPrompt(history) {
+  if (!history) return "";
+  const list = (items) => items.map((i) => `${i.name} (${i.count})`).join(", ");
+  const lines = ["THE USER'S CONCERT HISTORY (from their Showbook; they chose to share it):"];
+  if (history.shows) lines.push(`- Shows attended: ${history.shows}`);
+  if (history.artists.length) lines.push(`- Acts seen most: ${list(history.artists)}`);
+  if (history.genres.length) lines.push(`- Genres: ${list(history.genres)}`);
+  if (history.venues.length) lines.push(`- Venues: ${list(history.venues)}`);
+  if (history.going.length) lines.push(`- Already going to: ${history.going.map((g) => `${g.artist} at ${g.venue || "?"} on ${g.date}`).join("; ")}`);
+  lines.push("Use this to make recommendations personal and to avoid suggesting shows they already have. Do not read it back to them.");
+  return lines.join("\n");
+}
+
+module.exports = { MAX_MESSAGES, MAX_CHARS, cleanConversation, cleanPlace, cleanHistory, historyForPrompt };

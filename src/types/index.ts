@@ -3,7 +3,7 @@ export type { ArtistData, ArtistImages, ArtistExternalIds, AiBriefing } from './
 export type { VenueData, VenueType, VenueAccessibility, VenueStats } from './venue';
 export type { EventData, EventStatus, EventPriceRange, AiEventBriefing } from './event';
 export type {
-  StubRecord, StubData, StubVisibility, StubStatus, ReactionType, VibeRating, SetlistSong, SetlistSet,
+  StubRecord, StubVisibility, StubStatus, ReactionType, VibeRating, SetlistSong, SetlistSet,
   StubSetlist, StubNarrative, StubPhoto, StubPoster, StubVideo, StubLink, StubImport, StubImportSource,
   StubImportConfidence, StubReaction, StubComment, SetlistSource,
 } from './stub';

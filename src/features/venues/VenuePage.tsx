@@ -8,7 +8,10 @@ import {
   Navigation, Phone, Globe, Ticket,
 } from 'lucide-react';
 import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
-import { StubItButton } from '@/components/ui/StubItButton';
+import { ShowbookButton } from '@/features/journal/components/ShowbookButton';
+import { VenueHistory } from '@/features/journal/components/YourHistory';
+import type { ShowPrefill } from '@/features/journal/lib/showbookLink';
+import { prefillFromEvent } from '@/utils/showPrefill';
 import { Card, Badge, Button, EmptyState, SectionHeader } from '@/components/ui';
 import { useVenue } from '@/hooks/useVenue';
 import { useEvents } from '@/hooks/useEvents';
@@ -159,16 +162,7 @@ export function VenuePage(): React.JSX.Element {
   const allArtists = new Map(artists);
   sfmArtists.forEach((v, k) => allArtists.set(k, v));
 
-  function handleStubIt(event: EventData): void {
-    const artist = allArtists.get(event.artistIds[0]);
-    const params = new URLSearchParams();
-    params.set('eventId', event.id);
-    if (artist) params.set('artist', artist.name);
-    params.set('venue', venue!.name);
-    params.set('date', event.date.toDate().toISOString());
-    if (artist?.images.primary) params.set('artistImage', artist.images.primary);
-    navigate(`/create?${params.toString()}`);
-  }
+
 
   return (
     <div className="pb-8">
@@ -193,10 +187,12 @@ export function VenuePage(): React.JSX.Element {
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-stub-bg via-stub-bg/40 to-transparent" />
         <button
+          type="button"
+          aria-label="Back"
           onClick={() => navigate(-1)}
           className="absolute top-4 left-4 p-2 bg-stub-bg/60 backdrop-blur-sm rounded-full text-stub-text"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
         <div className="absolute bottom-4 left-4 right-4">
           <Badge variant="cyan" className="mb-2">{venue.venueType}</Badge>
@@ -304,7 +300,7 @@ export function VenuePage(): React.JSX.Element {
         {/* Photo gallery */}
         {venue.images.gallery.length > 0 && (
           <section className="mb-6">
-            <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4">
+            <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4" tabIndex={0} role="group" aria-label={`Photos of ${venue.name}, scrolls sideways`}>
               {venue.images.gallery.map((url, i) => (
                 <img
                   key={i}
@@ -347,9 +343,11 @@ export function VenuePage(): React.JSX.Element {
           </Card>
         </section>
 
+        <VenueHistory venueName={venue.name} venueId={venue.id} />
+
         {/* Shows — tabbed: Upcoming Shows | Recent Shows | YouTube: {name} */}
         <section className="mb-6">
-          <div className="flex items-center gap-1 mb-4 border-b border-stub-border">
+          <div className="flex flex-wrap items-center gap-1 mb-4 border-b border-stub-border">
             {([
               { key: 'upcoming' as const, icon: Calendar, label: 'Upcoming Shows', count: upcomingEvents.length },
               { key: 'recent' as const, icon: Clock, label: 'Recent Shows', count: allPastEvents.length },
@@ -357,13 +355,15 @@ export function VenuePage(): React.JSX.Element {
             ]).map(({ key, icon: Icon, label, count }) => (
               <button
                 key={key}
+                type="button"
+                aria-pressed={showsTab === key}
                 onClick={() => setShowsTab(key)}
                 className={`flex items-center gap-1.5 px-3 py-2 text-sm font-semibold transition-colors border-b-2 -mb-px
                   ${showsTab === key
                     ? 'text-stub-amber border-stub-amber'
                     : 'text-stub-muted border-transparent hover:text-stub-text'}`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4" aria-hidden="true" />
                 <span className="truncate max-w-[120px]">{label}</span>
                 {count > 0 && (
                   <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full
@@ -386,7 +386,7 @@ export function VenuePage(): React.JSX.Element {
                       artist={allArtists.get(event.artistIds[0])}
                       onArtistClick={() => navigate(`/artist/${event.artistIds[0]}`)}
                       onEventClick={() => navigate(`/event/${event.id}`, { state: { event, artist: allArtists.get(event.artistIds[0]), venue } })}
-                      onStubIt={() => handleStubIt(event)}
+                      show={prefillFromEvent(event, allArtists.get(event.artistIds[0]), venue)}
                     />
                   ))}
                 </div>
@@ -416,7 +416,7 @@ export function VenuePage(): React.JSX.Element {
                       isPast
                       onArtistClick={() => navigate(`/artist/${event.artistIds[0]}`)}
                       onEventClick={() => navigate(`/event/${event.id}`, { state: { event, artist: allArtists.get(event.artistIds[0]), venue } })}
-                      onStubIt={() => handleStubIt(event)}
+                      show={prefillFromEvent(event, allArtists.get(event.artistIds[0]), venue)}
                     />
                   ))}
                 </div>
@@ -472,14 +472,14 @@ function EventRow({
   isPast,
   onArtistClick,
   onEventClick,
-  onStubIt,
+  show,
 }: {
   event: EventData;
   artist: ArtistData | undefined;
   isPast?: boolean;
   onArtistClick: () => void;
   onEventClick?: () => void;
-  onStubIt: () => void;
+  show: ShowPrefill;
 }): React.JSX.Element {
   const eventDate = event.date.toDate();
   const now = new Date();
@@ -487,7 +487,7 @@ function EventRow({
 
   return (
     <Card hover className={`${isPast ? 'opacity-80 hover:opacity-100 transition-opacity' : ''} ${onEventClick ? 'cursor-pointer' : ''}`} onClick={onEventClick}>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-stub-border">
           {artist?.images.primary ? (
             <img src={artist.images.primary} alt="" className="w-full h-full object-cover" />
@@ -497,7 +497,7 @@ function EventRow({
             </div>
           )}
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-32">
           <button
             onClick={onArtistClick}
             className="text-sm font-semibold text-stub-text hover:text-stub-amber transition-colors truncate block"
@@ -528,7 +528,7 @@ function EventRow({
             ) : null}
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           {!isPast && event.ticketUrl && (
             <span onClick={(e) => e.stopPropagation()}>
               <Button variant="tinted" tintColor="amber" shape="pill" size="sm"
@@ -539,7 +539,7 @@ function EventRow({
               </Button>
             </span>
           )}
-          <StubItButton onClick={onStubIt} />
+          <ShowbookButton show={show} />
         </div>
       </div>
     </Card>

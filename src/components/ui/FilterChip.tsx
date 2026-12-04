@@ -27,11 +27,13 @@ export function FilterChip({
 }: FilterChipProps): React.JSX.Element {
   return (
     <button
+      type="button"
+      aria-pressed={isActive}
       onClick={onClick}
-      className={`px-3 py-1 text-xs rounded-full whitespace-nowrap transition-colors inline-flex items-center gap-1.5 font-medium
+      className={`px-3 py-1 text-xs rounded-full border whitespace-nowrap transition-colors inline-flex items-center gap-1.5 font-medium
         ${isActive
-          ? activeStyles[activeColor]
-          : 'bg-stub-surface text-stub-muted border border-stub-border hover:text-stub-text hover:border-stub-amber/30'
+          ? `${activeStyles[activeColor]} border-transparent forced-colors:underline`
+          : 'bg-stub-surface text-stub-muted border-stub-border hover:text-stub-text hover:border-stub-amber/30'
         }`}
     >
       {icon && <span className="shrink-0">{icon}</span>}

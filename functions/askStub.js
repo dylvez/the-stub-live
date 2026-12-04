@@ -3,7 +3,7 @@ const { getApps, initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { perplexityKey, ticketmasterKey, base, secretValue, askPerplexity } = require("./services");
 const { requireUser, spend } = require("./shared");
-const { cleanConversation, cleanPlace } = require("./askStubLogic");
+const { cleanConversation, cleanPlace, cleanHistory, historyForPrompt } = require("./askStubLogic");
 
 if (getApps().length === 0) initializeApp();
 
@@ -171,6 +171,8 @@ exports.askStub = onCall(
       throw new HttpsError("invalid-argument", "Send a conversation that ends with your question.");
     }
     const { city, state, lat, lng } = cleanPlace(data.location);
+    // Only when the person switched it on in the app: counts and names, never notes or companions.
+    const history = cleanHistory(data.history);
 
     await spend(getFirestore(), uid, "roadie", DAILY_QUESTIONS);
 
@@ -207,7 +209,7 @@ exports.askStub = onCall(
     const systemPrompt = SYSTEM_PROMPT
       .replace("{city}", city || "your area")
       .replace("{state}", state)
-      .replace("{events}", eventSections.join("\n\n"));
+      .replace("{events}", [historyForPrompt(history), ...eventSections].filter(Boolean).join("\n\n"));
 
     try {
       const reply = await askPerplexity(

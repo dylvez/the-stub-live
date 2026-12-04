@@ -4,10 +4,13 @@ import {
   Ticket, MapPin, Music, LogOut, Edit2, Check, X, Star, Link2, ExternalLink, ChevronRight,
 } from 'lucide-react';
 import { doc, Timestamp, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { Card, Button, Input, Badge } from '@/components/ui';
+import { Card, Button, Input } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
 import { db } from '@/services/firebase/config';
+import { ShowArt } from '@/features/journal/components/ShowCard';
+import { formatShowDate } from '@/features/journal/lib/format';
+import { sortStubs } from '@/features/journal/lib/filters';
 import { useMyStubs } from '@/features/journal/useMyStubs';
 import { artistKeys } from '@/features/journal/lib/artists';
 import { THEMES, setTheme, useTheme } from '@/utils/theme';
@@ -22,13 +25,6 @@ const SOCIAL_PLATFORMS = [
   { key: 'youtube' as const, label: 'YouTube', prefix: 'youtube.com/@', iconPath: '/images/platform-youtube.svg', urlBase: 'https://youtube.com/@' },
 ] as const;
 
-function getDate(val: { toDate?: () => Date } | string | undefined): Date {
-  if (!val) return new Date();
-  if (typeof val === 'string') return new Date(val);
-  if (typeof val.toDate === 'function') return val.toDate();
-  return new Date();
-}
-
 export function ProfilePage(): React.JSX.Element {
   const navigate = useNavigate();
   const { user, userData, signOut } = useAuth();
@@ -40,16 +36,17 @@ export function ProfilePage(): React.JSX.Element {
   const { stubs, loading: stubsLoading } = useMyStubs();
   const theme = useTheme();
 
-  // Compute stats from actual stubs
+  // The same numbers as the Showbook: shows you were at, not ones you are only going to.
+  const attended = useMemo(() => sortStubs(stubs.filter((s) => s.status !== 'going'), 'date', 'descending'), [stubs]);
   const computedStats = useMemo(() => {
     const artistSet = new Set<string>();
     const venueSet = new Set<string>();
-    for (const s of stubs) {
+    for (const s of attended) {
       for (const key of artistKeys(s.artistName ?? '')) artistSet.add(key);
       if (s.venueName) venueSet.add(s.venueName.toLowerCase());
     }
-    return { totalShows: stubs.length, totalArtists: artistSet.size, totalVenues: venueSet.size };
-  }, [stubs]);
+    return { totalShows: attended.length, totalArtists: artistSet.size, totalVenues: venueSet.size };
+  }, [attended]);
 
   async function handleSignOut(): Promise<void> {
     await signOut();
@@ -252,21 +249,21 @@ export function ProfilePage(): React.JSX.Element {
         <div className="flex items-center justify-center py-8">
           <div className="w-6 h-6 border-2 border-stub-amber border-t-transparent rounded-full animate-spin" />
         </div>
-      ) : stubs.length === 0 ? (
+      ) : attended.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <Ticket className="w-10 h-10 text-stub-border-light mb-3" />
           <h3 className="font-display font-bold text-stub-text mb-1">Your concert story starts here</h3>
           <p className="text-sm text-stub-muted max-w-xs mb-4">
             Create stubs from shows you attend to build your taste profile, stats, and concert history.
           </p>
-          <Button variant="primary" icon={<Ticket className="w-4 h-4" />} onClick={() => navigate('/create')}>
-            Create Your First Stub
+          <Button variant="primary" icon={<Ticket className="w-4 h-4" />} onClick={() => navigate('/stubs')}>
+            Go to your Showbook
           </Button>
         </div>
       ) : (
         <section>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-display font-bold text-stub-text text-lg">Recent Stubs</h2>
+            <h2 className="font-display font-bold text-stub-text text-lg">Recent shows</h2>
             <button
               onClick={() => navigate('/stubs')}
               className="text-xs text-stub-amber hover:text-stub-text transition-colors"
@@ -275,50 +272,33 @@ export function ProfilePage(): React.JSX.Element {
             </button>
           </div>
           <div className="space-y-2">
-            {stubs.slice(0, 5).map((stub) => {
-              const stubDate = getDate(stub.date);
-              return (
-                <Card key={stub.id} hover className="cursor-pointer" onClick={() => navigate(`/stub/${stub.id}`)}>
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-stub-border">
-                      {stub.artistImage ? (
-                        <img src={stub.artistImage} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20 flex items-center justify-center">
-                          <span className="text-xs font-bold text-stub-amber/40">
-                            {(stub.artistName ?? '?').charAt(0)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold text-stub-text truncate">
-                        {stub.artistName ?? 'Unknown Artist'}
-                      </div>
-                      <div className="text-xs text-stub-muted flex items-center gap-2">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3" />
-                          {stub.venueName ?? 'Unknown Venue'}
-                        </span>
-                        <span className="font-mono">
-                          {stubDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="shrink-0">
-                      {stub.status === 'going' ? (
-                        <Badge variant="cyan" className="text-[9px]">Going</Badge>
-                      ) : stub.rating && stub.rating > 0 ? (
-                        <div className="flex items-center gap-0.5">
-                          <Star className="w-3 h-3 fill-stub-amber text-stub-amber" />
-                          <span className="text-xs font-mono text-stub-amber">{stub.rating}</span>
-                        </div>
-                      ) : null}
+            {attended.slice(0, 5).map((stub) => (
+              <Card key={stub.id} hover className="cursor-pointer" onClick={() => navigate(`/stub/${stub.id}`)}>
+                <div className="flex items-center gap-3">
+                  <div className="w-12 shrink-0">
+                    <ShowArt stub={stub} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <Link to={`/stub/${stub.id}`} onClick={(e) => e.stopPropagation()} className="block truncate text-sm font-semibold text-stub-text underline-offset-4 hover:underline">
+                      {stub.artistName ?? 'Unknown Artist'}
+                    </Link>
+                    <div className="text-xs text-stub-muted flex flex-wrap items-center gap-x-2">
+                      <span className="flex items-center gap-1">
+                        <MapPin className="w-3 h-3" aria-hidden="true" />
+                        {stub.venueName ?? 'Unknown Venue'}
+                      </span>
+                      <span className="font-mono">{formatShowDate(stub, 'short')}</span>
                     </div>
                   </div>
-                </Card>
-              );
-            })}
+                  {stub.rating && stub.rating > 0 ? (
+                    <div className="shrink-0 flex items-center gap-0.5">
+                      <Star className="w-3 h-3 fill-stub-amber text-stub-amber" aria-hidden="true" />
+                      <span className="text-xs font-mono text-stub-amber"><span className="sr-only">Rated </span>{stub.rating}</span>
+                    </div>
+                  ) : null}
+                </div>
+              </Card>
+            ))}
           </div>
         </section>
       )}

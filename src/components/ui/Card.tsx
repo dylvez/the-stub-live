@@ -8,13 +8,13 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
   hover?: boolean;
   /**
    * Glow effect for emphasis. Use sparingly:
-   * - Primary content cards: StubCard (expanded), EventPage AI briefing, ArtistPage briefing
-   * - Do NOT apply to list cards (EventCard, compact StubCard) or secondary containers
+   * - Primary content cards: EventPage AI briefing, ArtistPage briefing
+   * - Do NOT apply to list cards (EventCard) or secondary containers
    */
   glow?: GlowColor;
   /** Genre-based accent color for border tinting */
   accent?: AccentColor;
-  /** Apply torn-edge-right class (StubCard-specific ticket stub tear) */
+  /** Apply torn-edge-right class (a ticket stub tear on the right edge) */
   torn?: boolean;
   padding?: boolean;
 }

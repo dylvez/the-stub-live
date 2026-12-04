@@ -8,6 +8,12 @@ import { motion } from 'framer-motion';
 import { functions } from '@/services/firebase/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation as useAppLocation } from '@/contexts/LocationContext';
+import { useMyStubs } from '@/features/journal/useMyStubs';
+import { toIsoDay } from '@/features/journal/lib/dates';
+import { roadieHistory, type RoadieHistory } from '@/features/journal/lib/roadieHistory';
+
+/** Whether this person lets The Roadie see their Showbook. Remembered on this device; off until they turn it on. */
+const SHARE_KEY = 'stub:roadie-uses-showbook';
 
 /** Render markdown-style links and bold in assistant messages */
 function renderMessageContent(content: string): React.JSX.Element {
@@ -78,6 +84,14 @@ export function AskStubPage(): React.JSX.Element {
   const { location } = useAppLocation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
+  const { stubs } = useMyStubs();
+  const [shareHistory, setShareHistory] = useState(() => {
+    try { return localStorage.getItem(SHARE_KEY) === '1'; } catch { return false; }
+  });
+  function toggleShare(on: boolean): void {
+    setShareHistory(on);
+    try { localStorage.setItem(SHARE_KEY, on ? '1' : '0'); } catch { /* private browsing */ }
+  }
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -96,13 +110,14 @@ export function AskStubPage(): React.JSX.Element {
 
     try {
       const askStub = httpsCallable<
-        { messages: ChatMessage[]; location: { city: string; state: string; lat: number; lng: number } },
+        { messages: ChatMessage[]; location: { city: string; state: string; lat: number; lng: number }; history?: RoadieHistory },
         { response: string }
       >(functions, 'askStub');
 
       const result = await askStub({
         messages: newMessages,
         location: { city: location.city, state: location.state, lat: location.lat, lng: location.lng },
+        ...(shareHistory && stubs.length > 0 ? { history: roadieHistory(stubs, toIsoDay(new Date())) } : {}),
       });
 
       setMessages([...newMessages, { role: 'assistant', content: result.data.response }]);
@@ -136,8 +151,8 @@ export function AskStubPage(): React.JSX.Element {
 
       {/* Header */}
       <div className="px-4 py-3 border-b border-stub-border flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="text-stub-muted hover:text-stub-text transition-colors">
-          <ArrowLeft className="w-5 h-5" />
+        <button type="button" aria-label="Back" onClick={() => navigate(-1)} className="-ml-1 p-1 text-stub-muted hover:text-stub-text transition-colors">
+          <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-stub-amber to-stub-coral flex items-center justify-center">
@@ -151,7 +166,7 @@ export function AskStubPage(): React.JSX.Element {
       </div>
 
       {/* Messages */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+      <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with The Roadie" className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages.length === 0 && (
           <div className="text-center py-12">
             <div className="w-16 h-16 rounded-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20 flex items-center justify-center mx-auto mb-4">
@@ -206,6 +221,20 @@ export function AskStubPage(): React.JSX.Element {
 
       {/* Input */}
       <div className="px-4 py-3 border-t border-stub-border bg-stub-bg">
+        <label className="mb-2 flex min-h-8 cursor-pointer items-start gap-2 text-sm text-stub-text">
+          <input
+            type="checkbox"
+            checked={shareHistory}
+            onChange={(e) => toggleShare(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-stub-amber)]"
+          />
+          <span>
+            Use my Showbook for suggestions
+            <span className="block text-xs text-stub-muted">
+              Sends the acts, genres and venues you have seen, and shows you are going to. Never your notes, photos or who came.
+            </span>
+          </span>
+        </label>
         <form
           onSubmit={(e) => { e.preventDefault(); handleSend(); }}
           className="flex items-center gap-2"
@@ -215,6 +244,7 @@ export function AskStubPage(): React.JSX.Element {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about upcoming shows..."
+            aria-label="Your question"
             disabled={isLoading}
             className="flex-1 bg-stub-surface border border-stub-border rounded-full px-4 py-2.5 text-sm text-stub-text
               placeholder:text-stub-muted/50 focus:outline-none focus:border-stub-amber/50 transition-colors
@@ -223,10 +253,11 @@ export function AskStubPage(): React.JSX.Element {
           <button
             type="submit"
             disabled={!input.trim() || isLoading}
+            aria-label="Send"
             className="p-2.5 bg-stub-amber text-stub-bg rounded-full hover:bg-stub-amber/90 transition-colors
               disabled:opacity-30 disabled:cursor-not-allowed"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-4 h-4" aria-hidden="true" />
           </button>
         </form>
       </div>

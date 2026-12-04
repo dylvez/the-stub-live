@@ -1,10 +1,10 @@
-import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Search, MapPin, Music, ExternalLink, Ticket,
 } from 'lucide-react';
 import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
-import { StubItButton } from '@/components/ui/StubItButton';
+import { ShowbookButton } from '@/features/journal/components/ShowbookButton';
+import { prefillFromEvent } from '@/utils/showPrefill';
 import { Badge } from '@/components/ui';
 import type { ArtistData, VenueData, EventData } from '@/types';
 
@@ -40,17 +40,6 @@ const CATEGORIES: { key: ResultCategory; label: string; icon: typeof Music }[] =
   { key: 'venues', label: 'Venues', icon: MapPin },
 ];
 
-/** Build a /create URL pre-populated with event data */
-function buildStubUrl(event: EventData, artist?: ArtistData, venue?: VenueData): string {
-  const params = new URLSearchParams();
-  params.set('eventId', event.id);
-  if (artist) params.set('artist', artist.name);
-  if (venue) params.set('venue', venue.name);
-  params.set('date', event.date.toDate().toISOString());
-  if (artist?.images.primary) params.set('artistImage', artist.images.primary);
-  return `/create?${params.toString()}`;
-}
-
 export function SearchResults({
   artists,
   venues,
@@ -68,8 +57,6 @@ export function SearchResults({
   compact = false,
   emptyMessage,
 }: SearchResultsProps): React.JSX.Element {
-  const navigate = useNavigate();
-
   const counts = {
     events: events.length,
     artists: artists.length,
@@ -187,7 +174,7 @@ export function SearchResults({
                       </a>
                     )}
                     {!compact && (
-                      <StubItButton onClick={() => navigate(buildStubUrl(event, artist, venue))} />
+                      <ShowbookButton show={prefillFromEvent(event, artist, venue)} />
                     )}
                   </div>
                 </div>
