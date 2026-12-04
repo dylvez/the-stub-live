@@ -891,3 +891,28 @@ first (`topPicksByDate` in `lib/taste.ts`, tested). "Upcoming Shows" is sorted b
 too, instead of relying on the order the listings arrive in. Checked in the app: the same six
 shows, now Dec 4, 5, 10, 15, 19, Jan 16; the upcoming list in date order. Build, 427 unit tests,
 lint unchanged. Deployed 2026-12-04 (hosting, his "Yes, all three"); live upcoming list checked in date order.
+
+### Follow-up: The Roadie's replies (2026-12-04)
+
+Dylan, with a screenshot of a live reply: "results here could be formatted better." Found:
+links inside bold showed as raw `[Act](/search?q=…)` text (the page drew bold first and printed
+its inside as plain text); Perplexity's footnote markers ([5], [1][4]) showed with no sources;
+the reply suggested a show on December 1, already past (the prompt had no date, and the model
+also searches the web); and the page would follow any link the model wrote, `javascript:`
+included.
+
+- **Page:** `src/features/recommendations/roadieText.ts` (tested) parses a reply into paragraphs,
+  "- " lists (also straight after a sentence), bold and links, nested either way, with headings
+  shown as bold. Links only to app pages or http(s); anything else shows as its words. External
+  links say they open a new tab.
+- **Server (`askStub`):** the prompt now gives today's date and says to suggest only listed
+  shows dated today or later, never one from elsewhere; short paragraphs or a list, acts in bold,
+  no headings, tables or citation numbers. `cleanReply` (tested) strips footnote markers and
+  control characters and keeps paragraphs.
+- The local stand-in now answers like the real model, awkward parts included, so this stays
+  covered.
+
+Checked on the emulators: links, bold, a list after a sentence, no footnotes, the unsafe link as
+plain words; the prompt carried "Today is 2026-12-04" and the format rules; axe clean in all three
+themes. Build, 436 unit tests, lint unchanged. Not checked: a real Perplexity answer (only after
+deploy, on Dylan's sign-in). Deployed 2026-12-04 (hosting + `askStub`, his "Yes, all three"); live askStub active on revision 13 with both keys at version 2, refusing guests.

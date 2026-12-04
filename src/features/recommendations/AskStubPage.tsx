@@ -11,59 +11,45 @@ import { useLocation as useAppLocation } from '@/contexts/LocationContext';
 import { useMyStubs } from '@/features/journal/useMyStubs';
 import { toIsoDay } from '@/features/journal/lib/dates';
 import { roadieHistory, type RoadieHistory } from '@/features/journal/lib/roadieHistory';
+import { parseReply, type Inline } from './roadieText';
 
 /** Whether this person lets The Roadie see their Showbook. Remembered on this device; off until they turn it on. */
 const SHARE_KEY = 'stub:roadie-uses-showbook';
 
-/** Render markdown-style links and bold in assistant messages */
-function renderMessageContent(content: string): React.JSX.Element {
-  // Split on markdown patterns: [text](url) and **bold**
-  const parts: React.ReactNode[] = [];
-  let remaining = content;
-  let key = 0;
+const linkClass = 'text-stub-amber underline underline-offset-4 hover:text-stub-text';
 
-  while (remaining.length > 0) {
-    // Check for markdown link [text](url)
-    const linkMatch = remaining.match(/\[([^\]]+)\]\(([^)]+)\)/);
-    // Check for bold **text**
-    const boldMatch = remaining.match(/\*\*([^*]+)\*\*/);
+function InlineText({ parts }: { parts: Inline[] }): React.JSX.Element {
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.kind === 'text') return <span key={i}>{part.text}</span>;
+        if (part.kind === 'bold') return <strong key={i} className="font-semibold text-stub-text"><InlineText parts={part.children} /></strong>;
+        return part.internal
+          ? <Link key={i} to={part.href} className={linkClass}><InlineText parts={part.children} /></Link>
+          : (
+            <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              <InlineText parts={part.children} />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          );
+      })}
+    </>
+  );
+}
 
-    // Find earliest match
-    const linkIdx = linkMatch ? remaining.indexOf(linkMatch[0]) : Infinity;
-    const boldIdx = boldMatch ? remaining.indexOf(boldMatch[0]) : Infinity;
-
-    if (linkIdx === Infinity && boldIdx === Infinity) {
-      parts.push(remaining);
-      break;
-    }
-
-    if (linkIdx <= boldIdx && linkMatch) {
-      // Add text before the link
-      if (linkIdx > 0) parts.push(remaining.slice(0, linkIdx));
-      const [full, text, url] = linkMatch;
-      // Internal links use <Link>, external use <a>
-      if (url.startsWith('/')) {
-        parts.push(
-          <Link key={key++} to={url} className="text-stub-amber hover:text-stub-amber/80 underline underline-offset-2 transition-colors">
-            {text}
-          </Link>
-        );
-      } else {
-        parts.push(
-          <a key={key++} href={url} target="_blank" rel="noopener noreferrer" className="text-stub-amber hover:text-stub-amber/80 underline underline-offset-2 transition-colors">
-            {text}
-          </a>
-        );
-      }
-      remaining = remaining.slice(linkIdx + full.length);
-    } else if (boldMatch) {
-      if (boldIdx > 0) parts.push(remaining.slice(0, boldIdx));
-      parts.push(<strong key={key++}>{boldMatch[1]}</strong>);
-      remaining = remaining.slice(boldIdx + boldMatch[0].length);
-    }
-  }
-
-  return <div className="whitespace-pre-wrap">{parts}</div>;
+/** A reply from The Roadie: paragraphs and lists, with bold and safe links (see roadieText.ts). */
+function RoadieReply({ text }: { text: string }): React.JSX.Element {
+  return (
+    <div className="space-y-3">
+      {parseReply(text).map((block, i) => block.kind === 'list'
+        ? (
+          <ul key={i} className="list-disc space-y-1 pl-5">
+            {block.items.map((item, j) => <li key={j}><InlineText parts={item} /></li>)}
+          </ul>
+        )
+        : <p key={i}><InlineText parts={block.children} /></p>)}
+    </div>
+  );
 }
 
 interface ChatMessage {
@@ -199,7 +185,7 @@ export function AskStubPage(): React.JSX.Element {
                 : 'bg-stub-surface border border-stub-border text-stub-text rounded-bl-md'
               }`}
             >
-              {msg.role === 'assistant' ? renderMessageContent(msg.content) : <div className="whitespace-pre-wrap">{msg.content}</div>}
+              {msg.role === 'assistant' ? <RoadieReply text={msg.content} /> : <div className="whitespace-pre-wrap">{msg.content}</div>}
             </div>
           </motion.div>
         ))}

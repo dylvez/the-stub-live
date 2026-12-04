@@ -3,7 +3,7 @@ const { getApps, initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { perplexityKey, ticketmasterKey, base, secretValue, askPerplexity } = require("./services");
 const { requireUser, spend } = require("./shared");
-const { cleanConversation, cleanPlace, cleanHistory, historyForPrompt } = require("./askStubLogic");
+const { cleanConversation, cleanPlace, cleanHistory, historyForPrompt, cleanReply } = require("./askStubLogic");
 
 if (getApps().length === 0) initializeApp();
 
@@ -144,6 +144,13 @@ When recommending shows:
 - If you have NEARBY UPCOMING EVENTS, use those for broader recommendations
 - If asked about an artist with no results, say you don't see them on the current schedule
 
+Today is {today}. Only recommend shows from the events listed below, dated today or later. Never
+suggest a show whose date has passed, and never suggest one that is not in the list, even if you
+know of it from elsewhere.
+
+FORMAT: short paragraphs separated by a blank line, or a "- " list for several shows. Put each
+act's name in **bold**. No headings, no tables, and no citation numbers like [1].
+
 LINKING: You can link to pages within The Stub Live app using markdown links. Use these URL patterns:
 - Search for an artist: [Artist Name](/search?q=Artist+Name)
 - Search for a venue: [Venue Name](/search?q=Venue+Name)
@@ -207,6 +214,7 @@ exports.askStub = onCall(
     eventSections.push(formatEventsForPrompt(nearbyDeduped.slice(0, 50), "NEARBY UPCOMING EVENTS"));
 
     const systemPrompt = SYSTEM_PROMPT
+      .replace("{today}", new Date().toISOString().slice(0, 10))
       .replace("{city}", city || "your area")
       .replace("{state}", state)
       .replace("{events}", [historyForPrompt(history), ...eventSections].filter(Boolean).join("\n\n"));
@@ -216,7 +224,7 @@ exports.askStub = onCall(
         { max_tokens: 1024, messages: [{ role: "system", content: systemPrompt }, ...messages] },
         "askStub",
       );
-      const text = reply.choices?.[0]?.message?.content ?? "I'm not sure how to answer that. Try asking about upcoming shows!";
+      const text = cleanReply(reply.choices?.[0]?.message?.content) || "I'm not sure how to answer that. Try asking about upcoming shows!";
       return { response: text };
     } catch (err) {
       console.error("askStub error:", err.message);

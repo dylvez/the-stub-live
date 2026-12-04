@@ -169,3 +169,16 @@ describe('the setlist.fm pass-through function', () => {
     expect(allow('a')).toBe(true);
   });
 });
+
+describe('cleanReply (The Roadie\'s answer)', () => {
+  it('drops footnote markers and control characters, keeps paragraphs', () => {
+    expect(roadie.cleanReply('Go see **[A](/search?q=A)**. [5]\r\n\r\n\r\nNext [1][4].\u0007 Done [2, 3]'))
+      .toBe('Go see **[A](/search?q=A)**.\n\nNext. Done');
+  });
+
+  it('keeps brackets that are not footnotes, caps the length, and copes with nothing', () => {
+    expect(roadie.cleanReply('A [live] set')).toBe('A [live] set');
+    expect(roadie.cleanReply('x'.repeat(5000))).toHaveLength(4000);
+    expect(roadie.cleanReply(undefined)).toBe('');
+  });
+});

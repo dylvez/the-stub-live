@@ -112,4 +112,23 @@ function historyForPrompt(history) {
   return lines.join("\n");
 }
 
-module.exports = { MAX_MESSAGES, MAX_CHARS, cleanConversation, cleanPlace, cleanHistory, historyForPrompt };
+/**
+ * The model's reply, ready for the page: footnote markers such as " [5]" or "[1][4]" dropped
+ * (their sources are not shown), control characters removed, paragraphs kept, at most 4000
+ * characters. The page still treats the text as untrusted.
+ */
+function cleanReply(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/\s*(?:\[\d{1,2}(?:,\s*\d{1,2})*\])+/g, "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 4000)
+    .trim();
+}
+
+module.exports = { MAX_MESSAGES, MAX_CHARS, cleanConversation, cleanPlace, cleanHistory, historyForPrompt, cleanReply };

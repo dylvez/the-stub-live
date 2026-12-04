@@ -65,7 +65,15 @@ function perplexityReply(system: string): unknown {
   if (/venue guide/.test(system)) return say(JSON.stringify({ overview: 'Test overview.', atmosphere: 'Test atmosphere.', tips: ['Park nearby'] }));
   if (/image researcher/.test(system)) return { choices: [{ message: { role: 'assistant', content: '' } }], images: [{ image_url: 'https://images.example.test/press.jpg', width: 1200, height: 800 }, { image_url: 'http://10.0.0.1/x.jpg', width: 2000, height: 2000 }] };
   if (/ticket purchase URLs/.test(system)) return say('https://tickets.example.test/event/123.');
-  return say('A test answer from the stand-in Roadie.');
+  // Written the way the real model answers, awkward parts included: a link inside bold,
+  // footnote markers, a list, and a link the page must refuse.
+  return say([
+    'A test answer from the stand-in Roadie. Your pick is **[Test Band](/search?q=Test+Band) with Guest Act** at [The Hall](/search?q=The+Hall) on **December 12**. [5]',
+    '',
+    'If that is sold out: [1][4]',
+    '- **[Second Band](/search?q=Second+Band)**, December 14',
+    '- [Unsafe link](javascript:alert(1)) should show as plain words',
+  ].join('\n'));
 }
 
 async function bodyOf(request: import('node:http').IncomingMessage): Promise<string> {
