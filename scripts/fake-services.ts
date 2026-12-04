@@ -1,6 +1,10 @@
-// A stand-in for Apple Music's catalog search, for local work on Playlists.
+// Stand-ins for the outside services the Cloud Functions call, for local work and testing:
+// Apple Music's catalog search, Perplexity, setlist.fm and Ticketmaster.
 //
-//   npm run fake:apple        (then `npm run emulators` and `npm run dev:emu`)
+//   npm run fake:services     (then `npm run emulators` and `npm run dev:emu`)
+//
+// Each stand-in checks that the function sent this app's own (throwaway, local) key, and keeps
+// what it was sent, readable at GET /__last, so tests can see exactly what reached it.
 //
 // It answers GET /v1/catalog/{storefront}/search from a small made-up catalog, and checks
 // that each request carries a developer token signed by the local test key. On first run it
@@ -38,6 +42,37 @@ ensureLine(secretFile, 'APPLE_MUSIC_PRIVATE_KEY', `"${throwaway.trim().replace(/
 ensureLine(envFile, 'APPLE_TEAM_ID', 'LOCALTEAM1');
 ensureLine(envFile, 'APPLE_KEY_ID', 'LOCALKEY01');
 ensureLine(envFile, 'APPLE_MUSIC_API_BASE', `http://127.0.0.1:${PORT}/v1`);
+for (const [service, path] of [['PERPLEXITY', 'perplexity'], ['TICKETMASTER', 'ticketmaster'], ['SETLISTFM', 'setlistfm']]) {
+  ensureLine(secretFile, `${service}_API_KEY`, `local-test-${service.toLowerCase()}-key`);
+  ensureLine(envFile, `${service}_API_BASE`, `http://127.0.0.1:${PORT}/${path}`);
+}
+const keyOf = (service: string): string => readValue(secretFile, `${service}_API_KEY`);
+
+/** What each stand-in was last sent, newest last. */
+const received: { service: string; at: string; path: string; query: Record<string, string>; keyOk: boolean; body?: unknown }[] = [];
+function remember(entry: Omit<(typeof received)[number], 'at'>): void {
+  received.push({ ...entry, at: new Date().toISOString() });
+  if (received.length > 100) received.shift();
+}
+
+/** A canned Perplexity reply, chosen by what the system prompt asks for. */
+function perplexityReply(system: string): unknown {
+  const say = (content: string): unknown => ({ choices: [{ message: { role: 'assistant', content } }] });
+  if (/briefings for concert-goers/.test(system)) {
+    return say('```json\n' + JSON.stringify({ summary: 'A test artist summary [1].', soundDescription: 'Test sound.', liveReputation: 'Test live.', forFansOf: ['Test A', 'Test B'], websiteUrl: 'javascript:alert(1)', imageUrl: 'https://images.example.test/artist.jpg' }) + '\n```');
+  }
+  if (/pre-show briefing/.test(system)) return say(JSON.stringify({ showPreview: 'Test preview.', venueInsight: 'Test venue.', proTips: ['Arrive early'], listeningGuide: ['Song A'] }));
+  if (/venue guide/.test(system)) return say(JSON.stringify({ overview: 'Test overview.', atmosphere: 'Test atmosphere.', tips: ['Park nearby'] }));
+  if (/image researcher/.test(system)) return { choices: [{ message: { role: 'assistant', content: '' } }], images: [{ image_url: 'https://images.example.test/press.jpg', width: 1200, height: 800 }, { image_url: 'http://10.0.0.1/x.jpg', width: 2000, height: 2000 }] };
+  if (/ticket purchase URLs/.test(system)) return say('https://tickets.example.test/event/123.');
+  return say('A test answer from the stand-in Roadie.');
+}
+
+async function bodyOf(request: import('node:http').IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
 
 const publicKey = createPublicKey(createPrivateKey(readValue(secretFile, 'APPLE_MUSIC_PRIVATE_KEY')));
 
@@ -108,7 +143,7 @@ function toneWav(hz: number): Buffer {
   return Buffer.concat([header, data]);
 }
 
-createServer((request, response) => {
+createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${PORT}`);
   const origin = `http://127.0.0.1:${PORT}`;
   response.setHeader('Access-Control-Allow-Origin', '*');
@@ -126,6 +161,36 @@ createServer((request, response) => {
     response.end(toneWav(220 + (Number(preview[1]) % 10) * 40));
     return;
   }
+  const query = Object.fromEntries(url.searchParams);
+  const json = (status: number, value: unknown): void => {
+    response.writeHead(status, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(value));
+  };
+  if (url.pathname === '/__last') { json(200, received); return; }
+  if (url.pathname === '/perplexity/chat/completions' && request.method === 'POST') {
+    const keyOk = request.headers.authorization === `Bearer ${keyOf('PERPLEXITY')}`;
+    const body = JSON.parse(await bodyOf(request) || '{}') as { messages?: { role: string; content: string }[] };
+    remember({ service: 'perplexity', path: url.pathname, query, keyOk, body });
+    if (!keyOk) { json(401, { error: 'bad key' }); return; }
+    json(200, perplexityReply(body.messages?.find((m) => m.role === 'system')?.content ?? ''));
+    return;
+  }
+  if (url.pathname.startsWith('/setlistfm/')) {
+    const keyOk = request.headers['x-api-key'] === keyOf('SETLISTFM');
+    remember({ service: 'setlistfm', path: url.pathname.slice('/setlistfm'.length), query, keyOk });
+    if (!keyOk) { json(403, { error: 'bad key' }); return; }
+    json(200, { setlist: [], page: 1, total: 0 });
+    return;
+  }
+  if (url.pathname.startsWith('/ticketmaster/')) {
+    const keyOk = query.apikey === keyOf('TICKETMASTER');
+    const rest = { ...query };
+    delete rest.apikey;
+    remember({ service: 'ticketmaster', path: url.pathname.slice('/ticketmaster'.length), query: rest, keyOk });
+    if (!keyOk) { json(401, { error: 'bad key' }); return; }
+    json(200, { _embedded: { events: [] } });
+    return;
+  }
   if (/^\/v1\/catalog\/[a-z]{2}\/search$/.test(url.pathname)) {
     if (!tokenIsGood(request.headers.authorization)) {
       response.writeHead(401, { 'Content-Type': 'application/json' });
@@ -139,7 +204,7 @@ createServer((request, response) => {
     return;
   }
   response.writeHead(url.pathname === '/' ? 200 : 404, { 'Content-Type': 'text/plain' });
-  response.end(url.pathname === '/' ? 'Fake Apple Music catalog for local testing.\n' : 'Not found.\n');
+  response.end(url.pathname === '/' ? 'Stand-in services for local testing.\n' : 'Not found.\n');
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`Fake Apple Music catalog on http://127.0.0.1:${PORT}`);
+  console.log(`Stand-in services on http://127.0.0.1:${PORT}`);
 });

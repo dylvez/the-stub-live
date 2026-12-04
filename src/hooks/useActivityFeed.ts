@@ -68,7 +68,7 @@ export function useActivityFeed(following: string[]): UseActivityFeedReturn {
         await Promise.all(
           authorIds.map(async (uid) => {
             try {
-              const snap = await getDoc(doc(db, 'users', uid));
+              const snap = await getDoc(doc(db, 'profiles', uid));
               if (snap.exists()) {
                 const data = snap.data();
                 authorMap.set(uid, {

@@ -1,8 +1,7 @@
-import { httpsCallable, getFunctions } from 'firebase/functions';
-import app from '@/services/firebase/config';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '@/services/firebase/config';
 import type { AiBriefing, AiEventBriefing } from '@/types';
 
-const functions = getFunctions(app, 'us-east1');
 const generateBriefingFn = httpsCallable(functions, 'generateArtistBriefing');
 const generateEventBriefingFn = httpsCallable(functions, 'generateEventBriefing');
 

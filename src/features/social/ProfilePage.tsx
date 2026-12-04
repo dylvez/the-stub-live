@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Ticket, MapPin, Music, LogOut, Edit2, Check, X, Star, Link2, ExternalLink, ChevronRight,
 } from 'lucide-react';
-import { doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { doc, Timestamp, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { Card, Button, Input, Badge } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
@@ -64,12 +64,20 @@ export function ProfilePage(): React.JSX.Element {
       for (const [k, v] of Object.entries(editSocialLinks)) {
         if (v && v.trim()) (cleanedLinks as Record<string, string>)[k] = v.trim();
       }
-      await updateDoc(doc(db, 'users', user.uid), {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', user.uid), {
         bio: editBio,
         handle: editHandle,
         socialLinks: cleanedLinks,
         updatedAt: Timestamp.now(),
       });
+      // What others see: name, handle and bio. Linked accounts stay private.
+      batch.set(doc(db, 'profiles', user.uid), {
+        bio: editBio.trim().slice(0, 500),
+        handle: editHandle.trim().slice(0, 40),
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      await batch.commit();
       setIsEditing(false);
     } catch (err) {
       console.error('Failed to update profile:', err);

@@ -4,11 +4,9 @@ export const apiKeys = {
   ticketmaster: import.meta.env.VITE_TICKETMASTER_API_KEY as string | undefined,
   bandsintown: import.meta.env.VITE_BANDSINTOWN_API_KEY as string | undefined,
   seatgeek: import.meta.env.VITE_SEATGEEK_CLIENT_ID as string | undefined,
-  setlistfm: import.meta.env.VITE_SETLISTFM_API_KEY as string | undefined,
   lastfm: import.meta.env.VITE_LASTFM_API_KEY as string | undefined,
   youtube: import.meta.env.VITE_YOUTUBE_API_KEY as string | undefined,
   eventbrite: import.meta.env.VITE_EVENTBRITE_TOKEN as string | undefined,
-  jambase: import.meta.env.VITE_JAMBASE_API_KEY as string | undefined,
   googleMaps: import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined,
   discogs: import.meta.env.VITE_DISCOGS_TOKEN as string | undefined,
   genius: import.meta.env.VITE_GENIUS_ACCESS_TOKEN as string | undefined,
@@ -17,12 +15,12 @@ export const apiKeys = {
 export const isTicketmasterConfigured = !!apiKeys.ticketmaster;
 // Bandsintown uses a public app_id (not a secret) — always available
 export const isBandsintownConfigured = true;
-export const isSetlistFmConfigured = !!apiKeys.setlistfm;
+// setlist.fm is reached through this app's own function, which holds the key.
+export const isSetlistFmConfigured = true;
 export const isLastFmConfigured = !!apiKeys.lastfm;
 export const isYoutubeConfigured = !!apiKeys.youtube;
 export const isSeatGeekConfigured = !!apiKeys.seatgeek;
 export const isEventbriteConfigured = !!apiKeys.eventbrite;
-export const isJambaseConfigured = !!apiKeys.jambase;
 export const isGoogleMapsConfigured = !!apiKeys.googleMaps;
 export const isDiscogsConfigured = !!apiKeys.discogs;
 export const isGeniusConfigured = !!apiKeys.genius;
@@ -85,7 +83,6 @@ const RATE_LIMITS: Record<string, number> = {
   'musicbrainz.org': 1,
   'api.seatgeek.com': 5,
   'www.eventbriteapi.com': 5,
-  'www.jambase.com': 3,
   'www.googleapis.com': 10,
   'places.googleapis.com': 5,
   'api.discogs.com': 1,

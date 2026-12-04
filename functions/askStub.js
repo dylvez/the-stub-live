@@ -1,10 +1,14 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { defineSecret } = require("firebase-functions/params");
+const { getApps, initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+const { perplexityKey, ticketmasterKey, base, secretValue, askPerplexity } = require("./services");
+const { requireUser, spend } = require("./shared");
+const { cleanConversation, cleanPlace } = require("./askStubLogic");
 
-const perplexityApiKey = defineSecret("PERPLEXITY_API_KEY");
+if (getApps().length === 0) initializeApp();
 
-const TM_API_KEY = "KtwO1AgR5iBSxQdZs1lII0MVBlv7kmUA";
-const JB_API_KEY = "3c577d7a-9471-42b3-82e4-92b7af426d63";
+/** Questions one person may ask The Roadie in a day. */
+const DAILY_QUESTIONS = 60;
 
 /**
  * Fetch events from Ticketmaster with optional keyword search
@@ -15,8 +19,10 @@ async function fetchTicketmasterEvents(lat, lng, radius = 50, keyword = "") {
   const startDateTime = now.toISOString().replace(/\.\d+Z$/, "Z");
   const endDateTime = endDate.toISOString().replace(/\.\d+Z$/, "Z");
 
-  const url = new URL("https://app.ticketmaster.com/discovery/v2/events.json");
-  url.searchParams.set("apikey", TM_API_KEY);
+  const key = secretValue(ticketmasterKey);
+  if (!key) return [];
+  const url = new URL(`${base("TICKETMASTER_API_BASE")}/discovery/v2/events.json`);
+  url.searchParams.set("apikey", key);
   url.searchParams.set("latlong", `${lat},${lng}`);
   url.searchParams.set("radius", String(radius));
   url.searchParams.set("unit", "miles");
@@ -28,7 +34,7 @@ async function fetchTicketmasterEvents(lat, lng, radius = 50, keyword = "") {
   if (keyword) url.searchParams.set("keyword", keyword);
 
   try {
-    const res = await fetch(url.toString());
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(15000) });
     if (!res.ok) return [];
     const data = await res.json();
     const events = data?._embedded?.events ?? [];
@@ -48,50 +54,6 @@ async function fetchTicketmasterEvents(lat, lng, radius = 50, keyword = "") {
     });
   } catch (err) {
     console.error("TM fetch failed:", err.message);
-    return [];
-  }
-}
-
-/**
- * Fetch events from Jambase with optional artist name search
- */
-async function fetchJambaseEvents(lat, lng, radius = 50, artistName = "") {
-  const now = new Date();
-  const endDate = new Date(now.getTime() + 120 * 24 * 60 * 60 * 1000);
-  const dateFrom = now.toISOString().split("T")[0];
-  const dateTo = endDate.toISOString().split("T")[0];
-
-  const url = new URL("https://www.jambase.com/jb-api/v1/events");
-  url.searchParams.set("apikey", JB_API_KEY);
-  url.searchParams.set("geoLatitude", String(lat));
-  url.searchParams.set("geoLongitude", String(lng));
-  url.searchParams.set("geoRadiusAmount", String(radius));
-  url.searchParams.set("geoRadiusUnits", "mi");
-  url.searchParams.set("perPage", "50");
-  url.searchParams.set("eventType", "concert");
-  url.searchParams.set("eventDateFrom", dateFrom);
-  url.searchParams.set("eventDateTo", dateTo);
-  if (artistName) url.searchParams.set("artistName", artistName);
-
-  try {
-    const res = await fetch(url.toString());
-    if (!res.ok) return [];
-    const data = await res.json();
-    const events = data?.events ?? [];
-    return events.map((e) => {
-      const performers = (e.performer ?? []).map((p) => p.name);
-      const artist = performers[0] ?? e.name ?? "Unknown";
-      const venue = e.location?.name ?? "TBA";
-      const city = e.location?.address?.addressLocality ?? "";
-      const date = (e.startDate ?? "").split("T")[0];
-      const time = (e.startDate ?? "").includes("T")
-        ? e.startDate.split("T")[1]?.slice(0, 5) ?? ""
-        : "";
-      const ticketUrl = e.offers?.[0]?.url;
-      return { artist, venue, city, date, time, genres: [], priceMin: undefined, priceMax: undefined, ticketUrl, source: "jambase" };
-    });
-  } catch (err) {
-    console.error("JB fetch failed:", err.message);
     return [];
   }
 }
@@ -194,118 +156,69 @@ You're chatting with a user in {city}, {state}.
 exports.askStub = onCall(
   {
     region: "us-east1",
-    secrets: [perplexityApiKey],
+    secrets: [perplexityKey, ticketmasterKey],
     timeoutSeconds: 90,
     memory: "256MiB",
+    maxInstances: 5,
   },
   async (request) => {
-    if (!request.auth) {
-      throw new HttpsError("unauthenticated", "Must be signed in to use Ask Stub.");
-    }
+    const uid = requireUser(request, "ask The Roadie");
+    const data = request.data ?? {};
 
-    const { messages, location } = request.data;
-    if (!messages || !Array.isArray(messages) || messages.length === 0) {
-      throw new HttpsError("invalid-argument", "Messages array is required.");
+    // Only what a conversation needs, within limits: the caller cannot add instructions.
+    const messages = cleanConversation(data.messages);
+    if (!messages) {
+      throw new HttpsError("invalid-argument", "Send a conversation that ends with your question.");
     }
+    const { city, state, lat, lng } = cleanPlace(data.location);
 
-    const city = location?.city ?? "your area";
-    const state = location?.state ?? "";
-    const lat = location?.lat ?? 37.5407;
-    const lng = location?.lng ?? -77.436;
+    await spend(getFirestore(), uid, "roadie", DAILY_QUESTIONS);
 
     // Extract keywords from the user's latest message, stripping location words
-    const latestMessage = messages[messages.length - 1]?.content ?? "";
-    // Remove city/state from the keywords so they don't pollute the artist search
+    const latestMessage = messages[messages.length - 1].content;
     const locationWords = [city.toLowerCase(), state.toLowerCase()]
       .flatMap((w) => w.split(/\s+/))
-      .filter((w) => w.length > 1);
+      .filter((w) => w.length > 1)
+      .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
+      .filter(Boolean);
     let keywords = extractKeywords(latestMessage);
-    // Strip location words from keywords
     for (const lw of locationWords) {
       keywords = keywords.replace(new RegExp(`\\b${lw}\\b`, "gi"), "").trim();
     }
-    keywords = keywords.replace(/\s+/g, " ").trim();
+    keywords = keywords.replace(/\s+/g, " ").trim().slice(0, 100);
 
-    console.log(`askStub: user="${latestMessage}", keywords="${keywords}", location=${city},${state}`);
-
-    // Run three searches in parallel:
-    // 1. Keyword search on TM (if keywords exist)
-    // 2. Keyword search on JB (if keywords exist)
-    // 3. General nearby events (always — for broader context)
-    const promises = [
-      fetchTicketmasterEvents(lat, lng, 100, ""), // broad nearby
-    ];
-
-    if (keywords) {
-      promises.push(
-        fetchTicketmasterEvents(lat, lng, 200, keywords), // targeted TM search (wider radius)
-        fetchJambaseEvents(lat, lng, 200, keywords),       // targeted JB search (wider radius)
-      );
-    }
+    // Broad nearby events always; targeted searches when the question names something.
+    const promises = [fetchTicketmasterEvents(lat, lng, 100, "")];
+    if (keywords) promises.push(fetchTicketmasterEvents(lat, lng, 200, keywords));
 
     const results = await Promise.all(promises);
     const nearbyEvents = results[0];
-    const targetedTmEvents = results[1] ?? [];
-    const targetedJbEvents = results[2] ?? [];
-
-    // Combine targeted results
-    const targetedEvents = dedupeEvents([...targetedTmEvents, ...targetedJbEvents]);
+    const targetedEvents = dedupeEvents(results[1] ?? []);
     targetedEvents.sort((a, b) => a.date.localeCompare(b.date));
-
-    // Dedupe and sort nearby
     const nearbyDeduped = dedupeEvents(nearbyEvents);
     nearbyDeduped.sort((a, b) => a.date.localeCompare(b.date));
 
-    console.log(`askStub: targeted=${targetedEvents.length}, nearby=${nearbyDeduped.length}`);
-
-    // Build events context
     const eventSections = [];
     if (targetedEvents.length > 0) {
       eventSections.push(formatEventsForPrompt(targetedEvents, "TARGETED SEARCH RESULTS"));
     }
-    // Include first 50 nearby for broader context/recs
     eventSections.push(formatEventsForPrompt(nearbyDeduped.slice(0, 50), "NEARBY UPCOMING EVENTS"));
 
-    const eventsText = eventSections.join("\n\n");
-
     const systemPrompt = SYSTEM_PROMPT
-      .replace("{city}", city)
+      .replace("{city}", city || "your area")
       .replace("{state}", state)
-      .replace("{events}", eventsText);
-
-    const chatMessages = [
-      { role: "system", content: systemPrompt },
-      ...messages.map((m) => ({ role: m.role, content: m.content })),
-    ];
+      .replace("{events}", eventSections.join("\n\n"));
 
     try {
-      const response = await fetch("https://api.perplexity.ai/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${perplexityApiKey.value()}`,
-        },
-        body: JSON.stringify({
-          model: "sonar-pro",
-          max_tokens: 1024,
-          messages: chatMessages,
-        }),
-      });
-
-      if (!response.ok) {
-        const errBody = await response.text();
-        console.error("Perplexity API error:", response.status, errBody);
-        throw new HttpsError("internal", "AI service error.");
-      }
-
-      const data = await response.json();
-      const text = data.choices?.[0]?.message?.content ?? "I'm not sure how to answer that. Try asking about upcoming shows!";
-
+      const reply = await askPerplexity(
+        { max_tokens: 1024, messages: [{ role: "system", content: systemPrompt }, ...messages] },
+        "askStub",
+      );
+      const text = reply.choices?.[0]?.message?.content ?? "I'm not sure how to answer that. Try asking about upcoming shows!";
       return { response: text };
     } catch (err) {
-      if (err instanceof HttpsError) throw err;
-      console.error("askStub error:", err);
-      throw new HttpsError("internal", "Failed to generate response.");
+      console.error("askStub error:", err.message);
+      throw new HttpsError("unavailable", "The Roadie could not answer just now. Try again in a minute.");
     }
   }
 );

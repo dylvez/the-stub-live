@@ -1,14 +1,16 @@
+// The venue briefing on a venue's page: what it is like and how to go.
+
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { defineSecret } = require("firebase-functions/params");
 const { initializeApp, getApps } = require("firebase-admin/app");
-const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getFirestore } = require("firebase-admin/firestore");
+const { perplexityKey, askPerplexity } = require("./services");
+const { userOf, cleanText, cleanLabel, cleanProse, cleanProseList, normalize, cacheId, parseJsonReply } = require("./shared");
+const { cachedOrGenerate } = require("./briefingCache");
 
-// Initialize Firebase Admin (safe to call multiple times)
-if (getApps().length === 0) {
-  initializeApp();
-}
+if (getApps().length === 0) initializeApp();
 
-const perplexityKey = defineSecret("PERPLEXITY_API_KEY");
+/** Shared with the artist and event briefings: new briefings one person may start in a day. */
+const DAILY_BRIEFINGS = 40;
 
 const SYSTEM_PROMPT = `You are a knowledgeable live music venue guide. Given information about a music venue, produce a JSON object (no markdown, no code fences) with these fields:
 - overview: A 2-3 sentence overview of the venue, its history, and what makes it special for live music. Be specific and informative.
@@ -17,142 +19,63 @@ const SYSTEM_PROMPT = `You are a knowledgeable live music venue guide. Given inf
 
 Respond with raw JSON only. No explanation, no markdown fences.`;
 
-function buildUserPrompt(params) {
-  const { venueName, venueCity, venueState, venueType, editorialSummary } = params;
-
+/** The prompt, from short checked fields only. Free text from the caller is never used. */
+function buildUserPrompt({ venueName, venueCity, venueState, venueType }) {
   const lines = [`Venue: ${venueName}`];
-  if (venueCity) lines.push(`City: ${venueCity}${venueState ? `, ${venueState}` : ""}`);
+  lines.push(`City: ${venueCity}${venueState ? `, ${venueState}` : ""}`);
   if (venueType) lines.push(`Type: ${venueType}`);
-  if (editorialSummary) lines.push(`Additional context: ${editorialSummary.slice(0, 300)}`);
   lines.push("\nWrite a venue briefing as described in the system prompt.");
-
   return lines.join("\n");
 }
 
-/** Strip footnote references like [1], [2][3] from AI text */
-function stripFootnotes(text) {
-  return text.replace(/\[\d+\]/g, "").replace(/\s{2,}/g, " ").trim();
-}
-
-/** Build a stable cache key from venue name + city */
-function buildCacheKey(venueName, venueCity) {
-  const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return `${normalize(venueName)}_${normalize(venueCity)}`;
+/** The key this briefing had before, when it can still be found under it. */
+function oldKey(venueName, venueCity) {
+  const ascii = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const v = ascii(venueName);
+  const c = ascii(venueCity);
+  return v && c ? `${v}_${c}`.slice(0, 300) : "";
 }
 
 exports.generateVenueBriefing = onCall(
-  {
-    region: "us-east1",
-    secrets: [perplexityKey],
-    timeoutSeconds: 60,
-    memory: "256MiB",
-  },
+  { region: "us-east1", secrets: [perplexityKey], timeoutSeconds: 60, memory: "256MiB", maxInstances: 5 },
   async (request) => {
-    const { venueName, venueCity, venueState, venueType, editorialSummary } = request.data ?? {};
-
-    if (!venueName || typeof venueName !== "string") {
-      throw new HttpsError("invalid-argument", "venueName is required");
-    }
-    if (!venueCity || typeof venueCity !== "string") {
-      throw new HttpsError("invalid-argument", "venueCity is required");
-    }
-
-    const db = getFirestore();
-    const cacheKey = buildCacheKey(venueName, venueCity);
-    const docRef = db.collection("venueBriefings").doc(cacheKey);
-
-    // Check for a cached briefing (< 30 days old)
-    const snapshot = await docRef.get();
-    if (snapshot.exists) {
-      const data = snapshot.data();
-
-      if (data.generating) {
-        const lockAge = Date.now() - (data.generatingAt?.toMillis() ?? 0);
-        if (lockAge < 5 * 60 * 1000) {
-          return { status: "generating" };
-        }
-        // Stale lock — fall through and regenerate
-      } else if (data.briefing && data.generatedAt) {
-        const ageMs = Date.now() - data.generatedAt.toMillis();
-        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-        if (ageMs < thirtyDaysMs) {
-          return { briefing: data.briefing, cached: true };
-        }
-      }
-    }
-
-    // Set generating lock
-    await docRef.set(
-      { generating: true, generatingAt: FieldValue.serverTimestamp() },
-      { merge: true }
-    );
+    const data = request.data ?? {};
+    const venueName = cleanText(data.venueName, 120);
+    const venueCity = cleanText(data.venueCity, 60);
+    if (!normalize(venueName) || !normalize(venueCity)) throw new HttpsError("invalid-argument", "A venue and its city are required.");
+    const fields = { venueName, venueCity, venueState: cleanText(data.venueState, 40), venueType: cleanLabel(data.venueType, 40) };
+    const legacy = oldKey(venueName, venueCity);
 
     try {
-      const apiKey = perplexityKey.value();
-      if (!apiKey) {
-        throw new HttpsError("failed-precondition", "PERPLEXITY_API_KEY secret not configured");
-      }
-
-      const userPrompt = buildUserPrompt({ venueName, venueCity, venueState, venueType, editorialSummary });
-
-      const response = await fetch("https://api.perplexity.ai/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${apiKey}`,
+      return await cachedOrGenerate({
+        db: getFirestore(),
+        collection: "venueBriefings",
+        id: cacheId("venue", venueName, venueCity),
+        legacy: legacy ? { id: legacy, matches: (d) => normalize(d.venueName) === normalize(venueName) } : null,
+        uid: userOf(request),
+        kind: "briefing",
+        limit: DAILY_BRIEFINGS,
+        record: { venueName, venueCity, venueState: fields.venueState },
+        generate: async () => {
+          const reply = await askPerplexity({
+            max_tokens: 512,
+            messages: [
+              { role: "system", content: SYSTEM_PROMPT },
+              { role: "user", content: buildUserPrompt(fields) },
+            ],
+          }, "generateVenueBriefing");
+          const parsed = parseJsonReply(reply.choices?.[0]?.message?.content);
+          return {
+            overview: cleanProse(parsed.overview, 800),
+            atmosphere: cleanProse(parsed.atmosphere, 500),
+            tips: cleanProseList(parsed.tips, 3, 240),
+          };
         },
-        body: JSON.stringify({
-          model: "sonar-pro",
-          max_tokens: 512,
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: userPrompt },
-          ],
-        }),
       });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Perplexity API error ${response.status}: ${errorText}`);
-      }
-
-      const aiData = await response.json();
-      let jsonStr = aiData.choices?.[0]?.message?.content ?? "";
-
-      // Strip markdown code fences if present
-      if (jsonStr.includes("```")) {
-        jsonStr = jsonStr.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
-      }
-      jsonStr = jsonStr.trim();
-
-      const parsed = JSON.parse(jsonStr);
-      const briefing = {
-        overview: stripFootnotes(parsed.overview ?? ""),
-        atmosphere: stripFootnotes(parsed.atmosphere ?? ""),
-        tips: Array.isArray(parsed.tips) ? parsed.tips.map(stripFootnotes) : [],
-      };
-
-      // Persist to Firestore and clear lock
-      await docRef.set({
-        briefing,
-        generatedAt: FieldValue.serverTimestamp(),
-        generating: false,
-        generatingAt: null,
-        venueName,
-        venueCity,
-        venueState,
-      });
-
-      return { briefing, cached: false };
     } catch (err) {
-      // Clear lock on failure
-      await docRef.set(
-        { generating: false, generatingAt: null },
-        { merge: true }
-      ).catch(() => {});
-
-      console.error("generateVenueBriefing error:", err);
-      throw new HttpsError("internal", err.message ?? "Venue briefing generation failed");
+      if (err instanceof HttpsError) throw err;
+      console.error("generateVenueBriefing error:", err.message);
+      throw new HttpsError("unavailable", "The briefing could not be written just now.");
     }
   }
 );

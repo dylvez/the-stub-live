@@ -1,10 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { isTicketmasterConfigured, isSeatGeekConfigured, isEventbriteConfigured, isJambaseConfigured } from '@/services/api/config';
+import { isTicketmasterConfigured, isSeatGeekConfigured, isEventbriteConfigured } from '@/services/api/config';
 import { useLocation } from '@/contexts/LocationContext';
 import { searchEvents, parseTmEvents } from '@/services/api/ticketmaster';
 import { searchSeatGeekEvents, parseSgEvents } from '@/services/api/seatgeek';
 import { searchEventbriteEvents, parseEbEvents } from '@/services/api/eventbrite';
-import { searchJambaseEvents, getJambaseEventsByPerformer, getJambaseEventsByVenue, parseJbEvents } from '@/services/api/jambase';
 import { cacheGet, cacheSet, CacheTTL } from '@/services/api/cache';
 import { mergeArtistData, mergeVenueData } from '@/utils/entityMerge';
 import { trackImageUrl, isDuplicateImage, resetImageTracker } from '@/utils/artistImage';
@@ -85,7 +84,7 @@ function dedupeEvents(
     if (existingVenue && newVenue) {
       venues.set(existing.venueId, mergeVenueData(existingVenue, newVenue));
     }
-    // Prefer TM events over Jambase
+    // Prefer TM events over other sources
     const existIsTm = existing.source.includes('ticketmaster');
     const newIsTm = e.source.includes('ticketmaster');
     if (newIsTm && !existIsTm) {
@@ -160,7 +159,7 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
     const loc = locationRef.current;
     const opts = optionsRef.current;
 
-    if (!isTicketmasterConfigured && !isSeatGeekConfigured && !isEventbriteConfigured && !isJambaseConfigured) {
+    if (!isTicketmasterConfigured && !isSeatGeekConfigured && !isEventbriteConfigured) {
       setEvents([]);
       setArtists(new Map());
       setVenues(new Map());
@@ -295,62 +294,6 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
         );
       }
 
-      // Jambase — use performer ID when available for more precise results
-      if (isJambaseConfigured) {
-        // Check if we have a Jambase performer ID for the requested artist
-        const cachedArtist = opts.artistId ? cacheGet<ArtistData>(`artist:${opts.artistId}`, true) : null;
-        const jbPerformerId = cachedArtist?.externalIds?.jambaseId
-          // Also extract from the ID itself if it's a jb-artist ID
-          ?? (opts.artistId?.startsWith('jb-artist-') ? opts.artistId.slice(10) : undefined);
-
-        let jbPromise;
-        if (jbPerformerId) {
-          // Precise performer lookup
-          jbPromise = getJambaseEventsByPerformer(jbPerformerId);
-        } else if (opts.artistId) {
-          // Artist filter is set but no Jambase performer ID — skip Jambase
-          // to avoid returning unrelated events from a broad geo search
-          jbPromise = null;
-        } else if (opts.venueId?.startsWith('jb-venue-')) {
-          // Jambase venue — use precise venue ID lookup
-          const jbVenueId = opts.venueId.slice(9); // strip "jb-venue-"
-          jbPromise = getJambaseEventsByVenue(jbVenueId);
-        } else if (opts.venueId) {
-          // TM venue — skip Jambase (TM handles it)
-          jbPromise = null;
-        } else {
-          // General discovery search
-          jbPromise = searchJambaseEvents({
-            geoLatitude: lat,
-            geoLongitude: lng,
-            geoRadiusAmount: radius,
-            geoRadiusUnits: 'mi',
-            perPage: opts.pageSize ?? 20,
-            eventType: 'concert',
-            eventDateFrom: startDateTime.split('T')[0],
-            eventDateTo: endDateTime.split('T')[0],
-            artistName: opts.keyword,
-          });
-        }
-
-        if (jbPromise) {
-          promises.push(
-            jbPromise.then((result) => {
-              const parsed = parseJbEvents(result.events);
-              allEvents.push(...parsed.events);
-              parsed.artists.forEach((v, k) => {
-                const existing = allArtists.get(k);
-                allArtists.set(k, existing ? mergeArtistData(existing, v) : v);
-              });
-              parsed.venues.forEach((v, k) => {
-                const existing = allVenues.get(k);
-                allVenues.set(k, existing ? mergeVenueData(existing, v) : v);
-              });
-              maxTotalElements += result.totalItems ?? parsed.events.length;
-            }).catch(() => { /* JB failed silently */ })
-          );
-        }
-      }
 
       await Promise.all(promises);
 

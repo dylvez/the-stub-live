@@ -1,12 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
-import { isTicketmasterConfigured, isSetlistFmConfigured, isBandsintownConfigured, isSeatGeekConfigured, isEventbriteConfigured, isJambaseConfigured } from '@/services/api/config';
+import { isTicketmasterConfigured, isSetlistFmConfigured, isBandsintownConfigured, isSeatGeekConfigured, isEventbriteConfigured } from '@/services/api/config';
 import { useLocation } from '@/contexts/LocationContext';
 import { searchEvents, searchAttractions, searchVenues as searchTmVenues, parseTmEvents, mapTmAttractionToArtistData, mapTmVenueToVenueData } from '@/services/api/ticketmaster';
 import { searchSetlists } from '@/services/api/setlistfm';
 import { getArtistEvents as getBitEvents } from '@/services/api/bandsintown';
 import { searchSeatGeekEvents, parseSgEvents } from '@/services/api/seatgeek';
 import { searchEventbriteEvents, parseEbEvents } from '@/services/api/eventbrite';
-import { searchJambaseEvents, parseJbEvents } from '@/services/api/jambase';
 import { cacheGet, cacheSet, memSet, CacheTTL } from '@/services/api/cache';
 import { convertSetlistsToEvents } from '@/utils/setlistToEvent';
 import { mergeArtistData, mergeVenueData } from '@/utils/entityMerge';
@@ -83,9 +82,8 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
         const emptyTmResult = { events: [], totalPages: 0, totalElements: 0, currentPage: 0 };
         const emptySgResult = { events: [] as never[], total: 0, page: 1, perPage: 20 };
         const emptyEbResult = { events: [] as never[], totalCount: 0, pageCount: 0, currentPage: 1, hasMore: false };
-        const emptyJbResult = { events: [] as never[], totalPages: 0, totalItems: 0, currentPage: 1 };
 
-        const [tmAttractions, tmVenues, tmFutureResult, tmPastResult, sfmResults, bitResults, sgResult, ebResult, jbResult] = await Promise.all([
+        const [tmAttractions, tmVenues, tmFutureResult, tmPastResult, sfmResults, bitResults, sgResult, ebResult] = await Promise.all([
           searchAttractions(query).catch(() => []),
           searchTmVenues(query).catch(() => []),
           isTicketmasterConfigured ? searchEvents({ keyword: query, size: 20, sort: 'date,asc', latlong: `${userLocation.lat},${userLocation.lng}`, radius: String(userLocation.radiusMiles), unit: 'miles' }).catch(() => emptyTmResult) : Promise.resolve(emptyTmResult),
@@ -94,7 +92,6 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
           isBandsintownConfigured ? getBitEvents(query).catch(() => emptyResult) : Promise.resolve(emptyResult),
           isSeatGeekConfigured ? searchSeatGeekEvents({ q: query, per_page: 20, lat: userLocation.lat, lon: userLocation.lng, range: `${userLocation.radiusMiles}mi`, type: 'concert' }).catch(() => emptySgResult) : Promise.resolve(emptySgResult),
           isEventbriteConfigured ? searchEventbriteEvents({ q: query, latitude: userLocation.lat, longitude: userLocation.lng, within: `${userLocation.radiusMiles}mi` }).catch(() => emptyEbResult) : Promise.resolve(emptyEbResult),
-          isJambaseConfigured ? searchJambaseEvents({ artistName: query, geoLatitude: userLocation.lat, geoLongitude: userLocation.lng, geoRadiusAmount: userLocation.radiusMiles, geoRadiusUnits: 'mi', perPage: 20, eventType: 'concert' }).catch(() => emptyJbResult) : Promise.resolve(emptyJbResult),
         ]);
 
         // Merge TM future + past events
@@ -159,7 +156,7 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
           return !existingEventKeys.has(key);
         });
 
-        // Parse SeatGeek, Eventbrite, Jambase results
+        // Parse SeatGeek and Eventbrite results
         const sgParsed = parseSgEvents(sgResult.events);
         sgParsed.artists.forEach((v, k) => {
           const existing = allEventArtists.get(k);
@@ -180,18 +177,8 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
           allEventVenues.set(k, existing ? mergeVenueData(existing, v) : v);
         });
 
-        const jbParsed = parseJbEvents(jbResult.events);
-        jbParsed.artists.forEach((v, k) => {
-          const existing = allEventArtists.get(k);
-          allEventArtists.set(k, existing ? mergeArtistData(existing, v) : v);
-        });
-        jbParsed.venues.forEach((v, k) => {
-          const existing = allEventVenues.get(k);
-          allEventVenues.set(k, existing ? mergeVenueData(existing, v) : v);
-        });
-
         // Dedupe supplemental source events against existing keys
-        for (const supplemental of [sgParsed.events, ebParsed.events, jbParsed.events]) {
+        for (const supplemental of [sgParsed.events, ebParsed.events]) {
           for (const se of supplemental) {
             const a = allEventArtists.get(se.artistIds[0])?.name?.toLowerCase() ?? '';
             const v = allEventVenues.get(se.venueId)?.name?.toLowerCase() ?? '';

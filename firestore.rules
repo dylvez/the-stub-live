@@ -6,19 +6,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Users: authenticated users can read any profile, only owner can write own doc.
-    // Other users can update ONLY the followers array (for follow/unfollow).
+    // A person's own record: home location, linked accounts, preferences. Theirs alone.
+    // What others may see is in profiles/{userId}.
     match /users/{userId} {
-      allow read: if signedIn();
-      allow create, delete: if signedIn() && request.auth.uid == userId;
-      allow update: if signedIn() && (
-        request.auth.uid == userId ||
-        onlyFollowersChanged()
-      );
-
-      function onlyFollowersChanged() {
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followers']);
-      }
+      allow read, write: if signedIn() && request.auth.uid == userId;
 
       // Saved playlists and import batches: private to their owner.
       match /playlists/{playlistId} {
@@ -78,6 +69,52 @@ service cloud.firestore {
           && links is list && links.size() <= 20
           && notes is string && notes.size() <= 5000;
       }
+    }
+
+    // A person's public profile: name, handle, picture, bio, and who follows whom.
+    match /profiles/{userId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == userId && validProfile();
+      allow update: if signedIn() && (
+        (request.auth.uid == userId && validProfile()
+          && request.resource.data.get('followers', []) == resource.data.get('followers', []))
+        || onlyMyFollowChange(userId)
+      );
+      allow delete: if signedIn() && request.auth.uid == userId;
+
+      function validProfile() {
+        let p = request.resource.data;
+        return p.keys().hasOnly(['displayName', 'handle', 'avatar', 'bio', 'followers', 'following', 'updatedAt'])
+          && p.get('displayName', '') is string && p.get('displayName', '').size() <= 80
+          && p.get('handle', '') is string && p.get('handle', '').size() <= 40
+          && p.get('avatar', '') is string && p.get('avatar', '').size() <= 500
+          && p.get('bio', '') is string && p.get('bio', '').size() <= 500
+          && p.get('followers', []) is list && p.get('followers', []).size() <= 5000
+          && p.get('following', []) is list && p.get('following', []).size() <= 5000;
+      }
+
+      // Someone else may add themselves to the followers list, or take themselves off it.
+      // Nothing else, and no one else's name.
+      function onlyMyFollowChange(userId) {
+        let me = request.auth.uid;
+        let before = resource.data.get('followers', []);
+        let after = request.resource.data.get('followers', []);
+        return me != userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followers'])
+          && after is list
+          && (
+            (!(me in before) && after.size() == before.size() + 1 && after.toSet() == before.toSet().union([me].toSet()))
+            || ((me in before) && after.size() == before.size() - 1 && after.toSet() == before.toSet().difference([me].toSet()))
+          );
+      }
+    }
+
+    // Caches and counters kept by Cloud Functions. No client reads or writes them.
+    match /usage/{userId} {
+      allow read, write: if false;
+    }
+    match /ticketLinks/{key} {
+      allow read, write: if false;
     }
 
     match /briefings/{artistId} {

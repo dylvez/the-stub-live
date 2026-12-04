@@ -1,4 +1,4 @@
-export { apiFetch, apiKeys, isTicketmasterConfigured, isBandsintownConfigured, isSetlistFmConfigured, isLastFmConfigured, isYoutubeConfigured, isEventbriteConfigured, isSeatGeekConfigured, isJambaseConfigured, DEFAULT_LOCATION } from './config';
+export { apiFetch, apiKeys, isTicketmasterConfigured, isBandsintownConfigured, isSetlistFmConfigured, isLastFmConfigured, isYoutubeConfigured, isEventbriteConfigured, isSeatGeekConfigured, DEFAULT_LOCATION } from './config';
 export { cacheGet, cacheSet, memGet, memSet, CacheTTL } from './cache';
 export { searchEvents, parseTmEvents, mapTmEventToEventData, mapTmAttractionToArtistData, mapTmVenueToVenueData } from './ticketmaster';
 export { getArtistEvents } from './bandsintown';
@@ -10,8 +10,6 @@ export { searchEventbriteEvents, searchEventbriteVenues, parseEbEvents } from '.
 export type { EventbriteResults } from './eventbrite';
 export { searchSeatGeekEvents, searchSeatGeekVenues, parseSgEvents } from './seatgeek';
 export type { SeatGeekResults } from './seatgeek';
-export { searchJambaseEvents, getJambaseEventsByPerformer, searchJambaseVenues, parseJbEvents } from './jambase';
-export type { JambaseResults } from './jambase';
 export { searchDiscogsArtist, getDiscogsArtist } from './discogs';
 export { searchGeniusArtist, getGeniusArtistTopSongs, searchGeniusSong } from './genius';
 export { isDiscogsConfigured, isGeniusConfigured } from './config';

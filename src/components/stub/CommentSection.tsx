@@ -43,7 +43,7 @@ export function CommentSection({
     Promise.all(
       missing.map(async (uid) => {
         try {
-          const snap = await getDoc(doc(db, 'users', uid));
+          const snap = await getDoc(doc(db, 'profiles', uid));
           if (snap.exists()) {
             const data = snap.data();
             return [uid, { displayName: data.displayName ?? 'User', avatar: data.avatar ?? '' }] as const;

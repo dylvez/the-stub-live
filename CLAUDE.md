@@ -182,7 +182,7 @@ This is the single most important visual element in the app. It should feel like
 - **Vitest** for unit tests: `npm test`
 - Security rules: `npm run test:rules` (starts the Firestore and Storage emulators; needs Java, found automatically from Homebrew's openjdk)
 - The app against local emulators with no real data: `npm run emulators`, then `npm run dev:emu` (http://localhost:5199)
-- Playlists and Apple Music locally: `npm run fake:apple` first (a stand-in catalog on port 8787 with a throwaway key), then the two commands above. The emulators also run the Cloud Functions (port 5001)
+- Cloud Functions locally: `npm run fake:services` first (stand-ins for Apple Music, Perplexity, setlist.fm, Jambase and Ticketmaster on port 8787, with throwaway keys), then the two commands above. The emulators also run the Cloud Functions (port 5001)
 - `npm run build` must pass before a phase is called done
 - **React Testing Library** for component tests
 - **Firebase Emulator Suite** for Firestore rules and Cloud Functions

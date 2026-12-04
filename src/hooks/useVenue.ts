@@ -13,13 +13,11 @@ export interface UseVenueReturn {
 export function useVenue(id: string | undefined): UseVenueReturn {
   const [venue, setVenue] = useState<VenueData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Nothing here can fail loudly any more: a venue is found in the caches or not at all.
+  const error: string | null = null;
 
   useEffect(() => {
-    if (!id) {
-      setIsLoading(false);
-      return;
-    }
+    if (!id) return;
 
     let cancelled = false;
     const venueId = id;
@@ -74,37 +72,7 @@ export function useVenue(id: string | undefined): UseVenueReturn {
         return;
       }
 
-      // 4. For Jambase venue IDs, search Jambase events using user's geo and extract venue
-      if (venueId.startsWith('jb-venue-')) {
-        try {
-          const { isJambaseConfigured } = await import('@/services/api/config');
-          if (isJambaseConfigured) {
-            const { searchJambaseEvents, parseJbEvents } = await import('@/services/api/jambase');
-            // Load user location for geo search
-            const { getStoredLocation } = await import('@/contexts/LocationContext');
-            const loc = getStoredLocation();
-            const result = await searchJambaseEvents({
-              geoLatitude: loc.lat,
-              geoLongitude: loc.lng,
-              geoRadiusAmount: loc.radiusMiles,
-              geoRadiusUnits: 'mi',
-              perPage: 50, // larger page to increase chance of finding our venue
-            });
-            if (result.events.length > 0) {
-              const parsed = parseJbEvents(result.events);
-              foundVenue = parsed.venues.get(venueId) ?? null;
-            }
-          }
-        } catch (err) {
-          setError(err instanceof Error ? err.message : 'Failed to fetch venue');
-        }
-      }
-
       if (cancelled) return;
-      if (foundVenue) {
-        setVenue(foundVenue);
-        cacheSet(`venue:${venueId}`, foundVenue, CacheTTL.VENUE, true);
-      }
       setIsLoading(false);
     }
 
@@ -126,5 +94,6 @@ export function useVenue(id: string | undefined): UseVenueReturn {
     return () => { cancelled = true; };
   }, [venue?.id, venue?.placesEnriched]);
 
-  return { venue, isLoading, error };
+  // With no id there is nothing to load.
+  return { venue, isLoading: id ? isLoading : false, error };
 }

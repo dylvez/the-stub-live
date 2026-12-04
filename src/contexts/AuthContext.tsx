@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured, clearLocalCache } from '@/services/firebase/config';
+import { ensureProfile, handleFor } from '@/services/firebase/profiles';
 import type { UserData } from '@/types';
 
 interface AuthContextValue {
@@ -31,7 +32,10 @@ async function ensureUserDoc(firebaseUser: User): Promise<UserData> {
   const snapshot = await getDoc(userRef);
 
   if (snapshot.exists()) {
-    return snapshot.data() as UserData;
+    const existing = snapshot.data() as UserData;
+    // Accounts made before public profiles existed get theirs now. Not fatal if it fails.
+    await ensureProfile(firebaseUser.uid, existing).catch((err) => console.warn('Could not make the public profile:', err));
+    return existing;
   }
 
   // Create new user doc from Google profile
@@ -39,7 +43,7 @@ async function ensureUserDoc(firebaseUser: User): Promise<UserData> {
   const newUser: UserData = {
     id: firebaseUser.uid,
     displayName: firebaseUser.displayName ?? 'Music Fan',
-    handle: firebaseUser.email?.split('@')[0] ?? `user${Date.now()}`,
+    handle: handleFor(firebaseUser.displayName),
     avatar: firebaseUser.photoURL ?? '',
     bio: '',
     location: { city: 'Richmond', state: 'VA', lat: 37.5407, lng: -77.436, radiusMiles: 50 },
@@ -54,6 +58,7 @@ async function ensureUserDoc(firebaseUser: User): Promise<UserData> {
   };
 
   await setDoc(userRef, newUser);
+  await ensureProfile(firebaseUser.uid, newUser).catch((err) => console.warn('Could not make the public profile:', err));
   return newUser;
 }
 

@@ -1,0 +1,404 @@
+# One app: Showbook woven through The Stub Live
+
+Date: 2026-12-03. Status: proposed, nothing built. Follows
+`2026-12-03-showbook-archive-design.md`, which put Showbook inside the app as its own section.
+
+## Why
+
+Dylan asked for three things:
+
+1. Truly integrate Showbook with the rest of The Stub Live, including the "Stub It" buttons.
+2. Bring the colours back towards the original Stub look, and refresh the imagery.
+3. Say what else is worth improving, since the older half of the app is from March.
+
+Today Showbook is a well-built room in a house that does not know it is there. This plan
+connects the rooms, restores the original look, and deals with what the older half has been
+carrying since March.
+
+## What was found
+
+Two read-only reviews of everything outside `src/features/journal`, `src/features/make`,
+`scripts/` and the rules. The most serious findings were checked by hand.
+
+### Showbook and the rest of the app do not talk
+
+- **"Stub It" is on six screens** (artist upcoming and recent shows, venue, event, search
+  results, home feed cards). Each passes the artist, venue, date and picture. None passes the
+  city, state, genre, or the artist and venue ids it already holds, and none says whether the
+  show is in the future or the past.
+- **It always starts a new stub**, even when you already have one for that show.
+- **A date bug**: from an artist's "Recent shows", the date is sent as midnight UTC, so the
+  saved day can be one day early in US time zones.
+- **Artist, venue and event pages know nothing about you.** No "you have seen them 5 times",
+  no list of your shows at this venue, no "you are going" on an event.
+- **The home feed does not know what you are going to.**
+- **"Recommended for you" ignores the archive.** It counts genres through artist ids, which
+  imported stubs do not have. Your 129 shows add nothing to it.
+- **The Roadie knows nothing about your history.** It is sent your messages and your location.
+- **Your profile repeats Showbook, less accurately**: its counts include shows you are only
+  going to, and its recent list uses the old date field and never the poster.
+- **A public profile lists shows in the order they were imported**, not the order they
+  happened, with no pictures.
+- **Dead code**: the old stub card, the activity feed page and its hook, and three unused
+  constants.
+
+### The older half has safety problems
+
+- **Two service keys are written into function source in a public repository** (Ticketmaster
+  and Jambase, in `functions/askStub.js`).
+- **The Perplexity key is inside the site that every browser downloads.** One paid lookup
+  runs for every card on the home feed.
+- **Four paid functions answer anyone, signed in or not**, with no limit: the artist, event
+  and venue briefings and the artist image search. One of them can be made to store wrong
+  content that is then served to everyone for 30 days.
+- **The Roadie's function** requires sign-in but accepts messages of any length and number,
+  and lets the caller supply system instructions.
+- **The two pass-through functions** (setlist.fm, Jambase) are open to any site.
+- **Any signed-in user can read any profile**, including its home location, and can replace
+  anyone's whole followers list.
+- **Other personal tokens are shipped to browsers** (Genius, Discogs, Eventbrite).
+
+### It is slower and less reachable than it should be
+
+- **57 MB of pictures** are shipped. Nearly all are 1024 pixels square and about 1 MB each,
+  including a loading spinner, the stars and the app icons. 27 are not used by any screen.
+- **Almost no picture is loaded lazily** or has its size declared.
+- **The service worker keeps a copy of every response**, third-party ones included, with no
+  limit, and has no fallback page, so a deep link fails offline.
+- **Older screens miss the accessibility standard**: 11 clickable areas that a keyboard
+  cannot reach, a pop-up with no dialog behaviour, 8 inputs with no label, 42 uses of text
+  under 12px, tabs that do not say which is selected, pages with no main heading, and a chat
+  that does not announce replies.
+
+### Other things
+
+- The functions run on Node 20, which passed end of life in April 2026.
+- The "40 lint errors" are 14. The other 26 come from a stale copy under `.claude/` that the
+  linter should not be reading.
+- The artist page keeps the previous artist's videos, setlists and briefing when you move
+  from one artist to another.
+- Errors are discarded silently in 17 places.
+- Following someone has no visible effect: the activity feed page is no longer reachable.
+- Only Google sign-in is offered. Spotify is shown as an integration and does nothing.
+- There are no share pictures for public stubs, and no page titles on five screens.
+
+## The plan
+
+Five phases. Each ends in something usable, is checked the same way as before (build, tests,
+axe in three themes, keyboard, 320px, forced colors and Reduce Motion with the Playwright
+script) and is reviewed before the next starts. Deploys and live changes are asked for by
+name.
+
+### Phase A. Safety first
+
+Small, and the one part that should not wait.
+
+- Move the Ticketmaster and Jambase keys out of source and into secrets.
+- Move every Perplexity call behind a function, so the key never reaches a browser. Stop the
+  per-card lookup on the home feed: look tickets up when a card is opened, not for all of
+  them.
+- Require sign-in on the four AI functions, and count calls per person per day, as the Apple
+  Music function already does. Key the shared caches on what the function itself resolves,
+  not on what the caller sends.
+- Bound the Roadie's input: message count and length, and only "user" and "assistant" roles.
+- Put the setlist.fm and Jambase keys on the server side of the pass-through functions, limit
+  them to the paths the app uses, and require sign-in. This also settles the technical half
+  of D4.
+- Profiles: split what is public (name, handle, picture) from what is private (location,
+  links to other services), and let a person add or remove only themselves as a follower.
+  Rules tests for each.
+- Functions to Node 22. Lint to ignore `.claude/`.
+
+**Dylan's part:** rotate the Ticketmaster, Jambase and Perplexity keys at each provider once
+the code no longer needs the old ones. The old ones are in the repository's history and in
+the live site, so they should be treated as known to others.
+
+### Phase B. One app
+
+- **One button with three states, on all six screens:**
+  - a show in the future: "I'm going". One tap makes a going stub. No form.
+  - a show in the past: "I was there". Opens the form with everything the screen knows:
+    city, state, genre, ids, and the setlist when the screen already has it.
+  - a show already in your Showbook: "In your Showbook", linking to it. No duplicates.
+    A show is matched by event id, or by the same act on the same day (the rule the import
+    already uses).
+- Fix the date so the saved day is the day at the venue.
+- **Your history where it is useful:**
+  - artist page: "You have seen them 5 times", with the shows.
+  - venue page: your shows there.
+  - event page: "You are going" or "You were there".
+  - home feed: events you are going to are marked, with "Your next show" at the top.
+- **Recommendations draw on the archive**: genres and artists from every show, not only
+  those with ids.
+- **The Roadie can use your history**, when you allow it: counts of artists, genres and
+  venues, and what you are going to. Never private notes, never who came, never photos.
+- **Profile**: one set of numbers, Showbook's, counting only shows you attended. Recent
+  shows use the show date and the card picture.
+- **Public profile**: shows in the order they happened, with card pictures.
+- Remove the dead code.
+
+### Phase C. The original look, and lighter pictures
+
+**Colours.** The default theme goes back to the original palette: the near-black blue
+background (`#0A0A12`), the original surfaces, the deep amber (`#E8A838`), the original cyan
+and green and text colour. Four values have to be lifted to stay readable, because the
+originals did not meet the contrast standard:
+
+| | Original | Proposed | Why |
+|---|---|---|---|
+| Secondary text | `#7A7688` (3.8:1) | `#A39FB3` (6.6:1) | text needs 4.5:1 |
+| Coral | `#FF4F6D` (5.3:1) | `#FF6B84` (6.2:1) | more room on raised surfaces |
+| Violet | `#7B68EE` (4.1:1) | `#9D8CFF` (6.1:1) | text needs 4.5:1 |
+| Edges of fields and buttons | `#3A3740` (1.5:1) | `#7C7890` (4.0:1) | controls need 3:1 |
+
+Stage light and Mono stay as choices in Profile. The contrast test guards every pairing as it
+does now. Wrapped's five slide palettes are separate and stay.
+
+**Pictures.**
+
+- Resize and compress what is kept: icons at their real sizes, photos as WebP or JPEG. The
+  aim is under 3 MB shipped, from 57 MB.
+- Remove the 27 unused files.
+- Give every picture its size and lazy loading.
+- New imagery where the look has changed: see decision D8.
+
+### Phase D. The older screens, brought up to standard
+
+- Accessibility to WCAG 2.2 AA on the home feed, search, artist, event, venue, The Roadie,
+  profile, sign-in, the location picker and the map: real buttons and links, a proper dialog,
+  labels, text at 12px or more, tabs that say which is selected, a main heading on each page,
+  replies announced in the chat. Checked the same way as Showbook.
+- Reliability: reset the artist page between artists, show a message where errors are now
+  discarded, stop assuming Richmond when no location is set.
+- Service worker: keep static files only, add an offline page, cap what is kept.
+- Page titles and share tags on every screen. Manifest tidied.
+
+### Phase E. Product decisions
+
+Not built until decided. See D9 to D11.
+
+## Decisions for Dylan
+
+| | Decision | Recommended |
+|---|---|---|
+| D6 | Order of the phases | A first. It is small, and the keys are exposed today. Then B and C, the two things asked for. |
+| D7 | Words on the button | "I'm going", "I was there", "In your Showbook". "Stub It" retires as a label. |
+| D8 | New imagery | Regenerate four things in one style to match the restored palette: the sign-in picture, the empty-state pictures, the genre pictures and the app icon. Keep the logo. Made with OpenArt, which uses Dylan's credits, so style and count are agreed first. |
+| D9 | Following and the feed | Remove following for now. The feed is unreachable, and the app has one user. Bring it back when there are people to follow. |
+| D10 | Fonts | Keep the current ones (Big Shoulders Display, Archivo, IBM Plex Mono). The request was about colour. Say so if the originals (Outfit, DM Sans) should return too. |
+| D11 | Before inviting others | A way to download your whole archive, a way to delete your account, App Check on the functions, a spending alert, and setlist.fm's answer (D4). |
+
+## Not in this plan
+
+- Apple or email sign-in, venue notes, a rebuilt recommendation engine, Spotify. Each is a
+  feature of its own.
+- Native apps.
+
+## Not checked while writing this
+
+- Whether the exposed keys have been used by anyone else. The providers' dashboards would
+  show it.
+- The exact date Google stops accepting deploys on Node 20.
+- The accessibility counts for the older screens come from reading the code, not from running
+  axe on them. Phase D starts by measuring.
+
+## Phase A as built (2026-12-03)
+
+Built and checked locally. **Nothing is deployed, and no key has been changed at any
+provider.** Until the steps under "What Dylan has to do" are done, the live site is exactly as
+exposed as before.
+
+### What changed
+
+**Keys.** No key is written in source any more. The functions read three secrets:
+`PERPLEXITY_API_KEY` (already set), and new `TICKETMASTER_API_KEY` and `SETLISTFM_API_KEY`
+(`functions/services.js`).
+
+The site no longer carries the Perplexity or setlist.fm keys. Checked by building it and
+searching the output for each key's value. Still in the site, by design or for later:
+
+- Firebase (meant to be public).
+- Ticketmaster (the home feed calls it from the browser).
+- YouTube, Last.fm and Google Maps. These should be limited to the site's address in each
+  provider's console.
+
+**Perplexity is reached only through functions.**
+
+- The browser's own Perplexity client is deleted.
+- The ticket-link lookup is a new function, `findTicketUrl`. It is for signed-in people only,
+  is cached for a week, and is counted.
+- Feed cards no longer look tickets up at all; only an opened event does. Before, every card on
+  the home feed fired a paid lookup.
+
+**The four AI functions** (artist, event and venue briefings, artist image search):
+
+- Anyone, guests included, gets a briefing that is already cached.
+- Writing a new one needs sign-in, and counts against a daily allowance: 40 briefings and 40
+  image searches a person a day.
+- Caches are keyed on what the briefing is about (a hash of the name, or of the act, venue and
+  date). They are no longer keyed on an id the caller supplies, so a caller cannot file one
+  artist's briefing under another's entry. Old entries are still used when their stored name
+  matches.
+- Free text from the caller (biographies, summaries, editorial notes) never reaches a prompt.
+  Names, genres and tags are cut to short, plain labels.
+- Links the model returns are kept only if they are ordinary web addresses. That excludes
+  `javascript:`, private IP addresses and links with passwords.
+- The service's own error text is no longer passed back to the browser.
+- Each function is capped at 5 instances.
+
+**The Roadie:**
+
+- Only "user" and "assistant" turns pass, so a caller cannot add system instructions.
+- At most 20 turns of 2,000 characters each.
+- The place it is given is checked.
+- 60 questions a person a day, with a friendly message when the limit is reached.
+
+**The setlist.fm pass-through function:**
+
+- It adds the key itself.
+- It forwards only the requests the app makes: known paths and known parameters. A caller's
+  own key is dropped.
+- GET only, at most 120 requests a minute per visitor.
+- Only the site's own pages may call it from a browser.
+- It marks responses so the site's CDN can keep a copy for an hour, which spares
+  setlist.fm's rate limit.
+- It does **not** require sign-in, because guests browse artist pages with it. This is a
+  deliberate change from the plan.
+
+**Jambase is gone** (Dylan, 2026-12-03: "jambase is out").
+
+- The Jambase pass-through function is removed, along with its address on the site.
+- The browser's Jambase client is removed. The home feed, search, artist and venue pages now
+  draw events from Ticketmaster only (SeatGeek and Eventbrite are wired in but have no keys).
+- The Roadie searches Ticketmaster only.
+- Old links to a Jambase artist or venue (ids starting `jb-`) now find nothing unless the
+  page has the artist or venue cached.
+
+**Profiles:**
+
+- `users/{uid}` is now readable and writable only by its owner. It holds home location,
+  linked accounts and preferences.
+- The public part is a new `profiles/{uid}`: name, handle, picture, bio, followers, following.
+  It is created on a person's next sign-in.
+- Anyone signed in may add themselves to someone's followers or take themselves off, and
+  nothing else. The owner cannot rewrite their own followers list.
+- A public profile no longer shows the person's city.
+- New accounts get a handle made from their name, not from their email address. Existing
+  handles are unchanged.
+
+**Other:**
+
+- Functions run on Node 22.
+- Lint ignores `.claude/`: 13 errors remain, all in the older screens (Phase D).
+- `.env.example` no longer lists browser variables for server secrets.
+- The local stand-in server (`npm run fake:services`, was `fake:apple`) now also plays
+  Perplexity, setlist.fm, Jambase and Ticketmaster. Each checks the key it is sent and
+  records what arrives.
+
+### Checked
+
+- 390 unit tests, including 20 new ones for the functions' checks.
+- 51 rules tests, including 8 new ones for private records, public profiles and following.
+- An end-to-end run on the emulators against the stand-ins: 33 of 33 checks passed, after
+  Jambase was removed.
+  - Guests get nothing new and cost nothing.
+  - Signed in, every function answers, and the stand-ins confirm each was sent the server's
+    own key.
+  - Caller free text and injected system turns never arrive.
+  - The cache cannot be overwritten under another name.
+  - The daily limit stops The Roadie.
+  - The setlist.fm pass-through refuses other paths and other methods, drops a caller's key and
+    rate-limits. The Jambase one answers "not found", and nothing asked Jambase.
+- The emulator allows every site to call the pass-through function: a debug mode of the
+  functions library. So the allowed-sites list was checked against that library directly:
+  only the site's two addresses and localhost are allowed.
+- In the app, on the emulators:
+  - A second person's private record is refused.
+  - Following and unfollowing work and are saved.
+  - Editing the profile updates the public bio and keeps linked accounts private.
+  - Comment authors show by name.
+  - The home feed made no ticket lookups, and after Jambase was removed it still showed 25
+    shows, all from Ticketmaster.
+
+Not checked: the real services (only stand-ins), the CDN caching on the live site, and a real
+deploy. Nothing on the deployed site was touched.
+
+### What Dylan has to do
+
+1. **Decide which keys to replace.** The deploy itself works with the keys there are now: the
+   secrets can be set to the current values. A new key only matters where the old one has been
+   public and is worth protecting. All four are readable in the live site today (checked
+   2026-12-03), and the Ticketmaster and Jambase keys have been in the public repository since
+   commit `1c76726`.
+   - **Perplexity: replace it.** It is paid, and anyone who has loaded the site could have
+     copied it. Moving it to the server stops it being handed out from now on; only a new key
+     makes a copied one useless.
+   - **setlist.fm: worth replacing**, low stakes. It is free; misuse would only use up its rate
+     limit.
+   - **Ticketmaster: not yet.** The home feed still calls Ticketmaster from the browser, so a
+     new key would be just as public. Set the current one as the secret. Replace it when those
+     calls move to the server (a later phase).
+   - **Jambase: delete it** at Jambase. It is no longer used.
+2. **Set the three secrets** (each command asks for the value):
+   ```
+   firebase functions:secrets:set PERPLEXITY_API_KEY --project the-stub-live
+   firebase functions:secrets:set TICKETMASTER_API_KEY --project the-stub-live
+   firebase functions:secrets:set SETLISTFM_API_KEY --project the-stub-live
+   ```
+3. **`.env.local`:** `VITE_JAMBASE_API_KEY` can be deleted. If the setlist.fm key is replaced,
+   put the new one in as `SETLISTFM_API_KEY` for local development.
+4. **Deploy rules, functions and site together**. Leave the Apple Music functions out until
+   their key is set:
+   ```
+   firebase deploy --project the-stub-live --only firestore:rules,hosting,functions:askStub,functions:findTicketUrl,functions:generateArtistBriefing,functions:generateEventBriefing,functions:generateVenueBriefing,functions:searchArtistImage,functions:setlistfmProxy
+   ```
+   The live `jambaseProxy` function is not in the code any more, but a named deploy does not
+   remove it. It has to be deleted on its own:
+   ```
+   firebase functions:delete jambaseProxy --region us-east1 --project the-stub-live
+   ```
+5. **Then revoke the replaced keys** (Perplexity, and setlist.fm if replaced) and the Jambase
+   key. Revoke only after the deploy, or the live site stops working in between. Perplexity's
+   usage page shows whether the old key was used by anyone else.
+6. **Limit the Google keys** (Maps, YouTube) to the site's addresses in Google Cloud's console.
+
+Only after step 4 should this document go to GitHub. It describes holes that are open on the
+live site until then.
+
+### Deployed (2026-12-03)
+
+With Dylan's "Yes, deploy", after he set the three secrets himself (a new Perplexity key; the
+current Ticketmaster and setlist.fm keys):
+
+- **Released:** Firestore rules, the site, and seven functions on Node 22: `askStub`,
+  `findTicketUrl` (new), the three briefings, `searchArtistImage` and `setlistfmProxy`.
+- **The Apple Music functions now load only when `APPLE_TEAM_ID` is set.** The first deploy
+  attempt stopped before releasing anything, because the deploy tool checks the secrets of
+  every function in the code, even ones not being deployed, and the Apple key is not set.
+- **`jambaseProxy` deleted** from the project.
+- **Version 1 of `PERPLEXITY_API_KEY` (the old key) destroyed**, after checking that every
+  live function is bound to version 2.
+- Earlier the same day, a "re-deploy the functions" answer to the secrets tool had tried to
+  redeploy the old functions. Google refused it ("Runtime 'nodejs20' is not supported"), so
+  nothing changed then.
+
+**Checked on the live site afterwards:**
+
+- It serves the new build, and its scripts no longer contain the Perplexity, setlist.fm or
+  Jambase keys. The Ticketmaster key is still there, as planned.
+- setlist.fm through the site returned 20 real setlists, marked for the CDN to keep. Another
+  setlist.fm path answered 404.
+- The old Jambase address now just serves the app page.
+- As a guest, the artist briefing returned "sign in to generate" without spending anything.
+  The Roadie and the ticket lookup refused with "Sign in".
+
+**Not yet checked live:** a signed-in call, which is the first use of the new Perplexity key
+and of the Ticketmaster secret. Also the creation of Dylan's public profile, which happens at
+his next sign-in.
+
+**Found:** two functions from March are still live although the code removed them:
+`spotifyProxy` and `spotifyAuthProxy`, on Node 20. They hold no key. They are open
+pass-throughs to Spotify that anyone can use. Deleted the same day with Dylan's "Yes, delete
+them"; the project now runs only the seven Phase A functions.
+
+**Left for Dylan:** revoke the old Perplexity key at Perplexity, and delete the Jambase key.

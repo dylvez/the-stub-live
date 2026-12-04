@@ -209,11 +209,64 @@ describe('shared Apple Music matches', () => {
   });
 });
 
-describe('user profiles (unchanged behaviour)', () => {
-  it('lets others change only the followers list', async () => {
-    await seed(`users/${ALICE}`, { displayName: 'Alice', followers: [] });
-    await assertSucceeds(updateDoc(doc(bob, `users/${ALICE}`), { followers: [BOB] }));
-    await assertFails(updateDoc(doc(bob, `users/${ALICE}`), { displayName: 'Hacked' }));
+describe('a person\'s own record', () => {
+  it('is theirs alone to read and write', async () => {
+    await seed(`users/${ALICE}`, { displayName: 'Alice', location: { city: 'Richmond', lat: 37.5, lng: -77.4 } });
+    await assertSucceeds(getDoc(doc(alice, `users/${ALICE}`)));
     await assertSucceeds(updateDoc(doc(alice, `users/${ALICE}`), { displayName: 'Alice F.' }));
+    await assertFails(getDoc(doc(bob, `users/${ALICE}`)));
+    await assertFails(getDoc(doc(nobody, `users/${ALICE}`)));
+    await assertFails(updateDoc(doc(bob, `users/${ALICE}`), { followers: [BOB] }));
+    await assertFails(setDoc(doc(bob, `users/${ALICE}`), { displayName: 'Hacked' }));
+  });
+});
+
+describe('public profiles', () => {
+  const profile = (extra: Record<string, unknown> = {}) => ({ displayName: 'Alice', handle: 'alice1234', avatar: '', bio: '', followers: [], following: [], ...extra });
+
+  it('can be read by anyone signed in, and made and changed by their owner', async () => {
+    await assertSucceeds(setDoc(doc(alice, `profiles/${ALICE}`), profile()));
+    await assertSucceeds(getDoc(doc(bob, `profiles/${ALICE}`)));
+    await assertFails(getDoc(doc(nobody, `profiles/${ALICE}`)));
+    await assertSucceeds(updateDoc(doc(alice, `profiles/${ALICE}`), { bio: 'Live music, mostly jazz.' }));
+    await assertFails(setDoc(doc(bob, `profiles/${ALICE}`), profile({ displayName: 'Hacked' })));
+  });
+
+  it('holds only public fields, within limits', async () => {
+    await assertFails(setDoc(doc(alice, `profiles/${ALICE}`), profile({ location: { city: 'Richmond' } })));
+    await assertFails(setDoc(doc(alice, `profiles/${ALICE}`), profile({ bio: 'x'.repeat(501) })));
+    await assertFails(setDoc(doc(alice, `profiles/${ALICE}`), profile({ followers: 'everyone' })));
+  });
+
+  it('lets someone follow and unfollow, as themselves only', async () => {
+    await seed(`profiles/${ALICE}`, profile({ followers: [] }));
+    await assertFails(updateDoc(doc(bob, `profiles/${ALICE}`), { followers: ['carol'] }));
+    await assertFails(updateDoc(doc(bob, `profiles/${ALICE}`), { followers: [BOB, 'carol'] }));
+    await assertSucceeds(updateDoc(doc(bob, `profiles/${ALICE}`), { followers: [BOB] }));
+    await assertFails(updateDoc(doc(bob, `profiles/${ALICE}`), { followers: [BOB, BOB] }));
+    await assertFails(updateDoc(doc(bob, `profiles/${ALICE}`), { followers: [BOB], bio: 'Hacked' }));
+    await assertSucceeds(updateDoc(doc(bob, `profiles/${ALICE}`), { followers: [] }));
+  });
+
+  it('does not let anyone take someone else off a followers list', async () => {
+    await seed(`profiles/${ALICE}`, profile({ followers: ['carol', BOB] }));
+    await assertFails(updateDoc(doc(bob, `profiles/${ALICE}`), { followers: [BOB] }));
+    await assertSucceeds(updateDoc(doc(bob, `profiles/${ALICE}`), { followers: ['carol'] }));
+  });
+
+  it('does not let the owner rewrite their own followers', async () => {
+    await seed(`profiles/${ALICE}`, profile({ followers: ['carol'] }));
+    await assertFails(updateDoc(doc(alice, `profiles/${ALICE}`), { followers: ['carol', 'dave', 'erin'] }));
+    await assertSucceeds(updateDoc(doc(alice, `profiles/${ALICE}`), { following: [BOB] }));
+  });
+});
+
+describe('caches and counters kept by functions', () => {
+  it('cannot be read or written by anyone', async () => {
+    for (const path of [`usage/${ALICE}`, 'ticketLinks/k1']) {
+      await seed(path, { a: 1 });
+      await assertFails(getDoc(doc(alice, path)));
+      await assertFails(setDoc(doc(alice, path), { a: 2 }));
+    }
   });
 });

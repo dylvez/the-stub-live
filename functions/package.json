@@ -4,7 +4,7 @@
   "description": "The Stub Live Cloud Functions",
   "main": "index.js",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "scripts": {
     "test": "echo \"No tests\" && exit 0"

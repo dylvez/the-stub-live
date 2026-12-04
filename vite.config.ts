@@ -1,7 +1,14 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
+
+// Local development only. In production the site's /api/* addresses go to this app's Cloud
+// Functions, which hold the keys. Here, the dev server adds them itself, read from .env.local on
+// this machine. They never reach the browser: only names the app's code reads as
+// import.meta.env.VITE_* are built into the site, and these are not read there any more.
+const env = loadEnv(process.env.NODE_ENV === 'production' ? 'production' : 'development', process.cwd(), '')
+const setlistfmKey = env.SETLISTFM_API_KEY || env.VITE_SETLISTFM_API_KEY || ''
 
 // Custom middleware to proxy setlist.fm with correct Accept header
 function setlistFmProxy(): Plugin {
@@ -14,10 +21,7 @@ function setlistFmProxy(): Plugin {
           const headers: Record<string, string> = {
             'Accept': 'application/json',
           };
-          // Forward relevant headers from the original request
-          if (req.headers['x-api-key']) {
-            headers['x-api-key'] = req.headers['x-api-key'] as string;
-          }
+          if (setlistfmKey) headers['x-api-key'] = setlistfmKey;
           const response = await fetch(targetUrl, { headers });
           res.writeHead(response.status, {
             'Content-Type': 'application/json',
@@ -25,7 +29,7 @@ function setlistFmProxy(): Plugin {
           });
           const body = await response.text();
           res.end(body);
-        } catch (err) {
+        } catch {
           res.writeHead(502);
           res.end(JSON.stringify({ error: 'Proxy failed' }));
         }
@@ -39,15 +43,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
-    },
-  },
-  server: {
-    proxy: {
-      '/api/jambase': {
-        target: 'https://www.jambase.com',
-        changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/api\/jambase/, '/jb-api/v1'),
-      },
     },
   },
 })

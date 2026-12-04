@@ -6,7 +6,6 @@ import { StubItButton } from '@/components/ui/StubItButton';
 import { getArtistDisplayImage } from '@/utils/artistImage';
 import { canonicalizeGenres } from '@/utils/genres';
 import { isTicketPurchaseUrl } from '@/utils/ticketUrl';
-import { useTicketLookup } from '@/hooks/useTicketLookup';
 import type { EventData, ArtistData, VenueData } from '@/types';
 
 /** Map genre keywords to accent colors for visual variety */
@@ -106,12 +105,9 @@ export function EventCard({
     : null;
 
   const hasOriginalTicketUrl = isTicketPurchaseUrl(ticketUrl, source);
-  const resolvedTicketUrl = useTicketLookup(
-    artistName,
-    venueName,
-    date,
-    hasOriginalTicketUrl ? ticketUrl : undefined,
-  );
+  // Only the link the event came with. Looking one up costs money, so that happens on the
+  // event's own page, not for every card in the feed.
+  const resolvedTicketUrl = hasOriginalTicketUrl ? ticketUrl : undefined;
   const hasTicketUrl = Boolean(resolvedTicketUrl);
 
   function handleCardClick(): void {

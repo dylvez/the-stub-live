@@ -108,10 +108,13 @@ export function AskStubPage(): React.JSX.Element {
       setMessages([...newMessages, { role: 'assistant', content: result.data.response }]);
     } catch (err) {
       console.error('The Roadie failed:', err);
-      setMessages([...newMessages, {
-        role: 'assistant',
-        content: "Sorry, I'm having trouble connecting right now. Try again in a moment!",
-      }]);
+      const code = (err as { code?: string }).code ?? '';
+      const content = code === 'functions/resource-exhausted'
+        ? "That's all the questions I can take from you today. Ask me again tomorrow!"
+        : code === 'functions/invalid-argument'
+          ? 'That message was too long for me. Try asking in fewer words.'
+          : "Sorry, I'm having trouble connecting right now. Try again in a moment!";
+      setMessages([...newMessages, { role: 'assistant', content }]);
     } finally {
       setIsLoading(false);
     }

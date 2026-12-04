@@ -110,24 +110,6 @@ export function useArtist(id: string | undefined): UseArtistReturn {
         }
       }
 
-      // 5. For Jambase artist IDs, fetch events by performer to recover artist data
-      if (!baseArtist && artistId.startsWith('jb-artist-')) {
-        try {
-          const { isJambaseConfigured } = await import('@/services/api/config');
-          if (isJambaseConfigured) {
-            const { getJambaseEventsByPerformer, parseJbEvents } = await import('@/services/api/jambase');
-            const jbId = artistId.slice(10); // strip "jb-artist-"
-            const result = await getJambaseEventsByPerformer(jbId);
-            if (result.events.length > 0) {
-              const parsed = parseJbEvents(result.events);
-              baseArtist = parsed.artists.get(artistId) ?? null;
-            }
-          }
-        } catch (err) {
-          setError(err instanceof Error ? err.message : 'Failed to fetch artist');
-        }
-      }
-
       if (cancelled) return;
       if (!baseArtist) {
         setIsLoading(false);

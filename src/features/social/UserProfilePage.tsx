@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { doc, getDoc, collection, query, where, orderBy, getDocs } from 'firebase/firestore';
+import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft, MapPin, Calendar, Star, Ticket, UserPlus, UserMinus,
@@ -8,9 +8,8 @@ import {
 import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
 import { Card, Badge, Button } from '@/components/ui';
 import { db } from '@/services/firebase/config';
-import { followUser, unfollowUser } from '@/services/firebase/social';
+import { followUser, getProfile, unfollowUser, type PublicProfile } from '@/services/firebase/profiles';
 import { useAuth } from '@/contexts/AuthContext';
-import type { UserData } from '@/types';
 
 interface PublicStub {
   id: string;
@@ -31,24 +30,22 @@ function toDate(val: { toDate?: () => Date } | string): Date {
 export function UserProfilePage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, userData, refreshUserData } = useAuth();
-  const [profile, setProfile] = useState<UserData | null>(null);
+  const { user } = useAuth();
+  const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [stubs, setStubs] = useState<PublicStub[]>([]);
   const [loading, setLoading] = useState(true);
   const [followLoading, setFollowLoading] = useState(false);
 
   const isOwnProfile = user?.uid === id;
-  const isFollowing = userData?.following?.includes(id ?? '') ?? false;
+  const isFollowing = !!user && (profile?.followers.includes(user.uid) ?? false);
 
   useEffect(() => {
     if (!id) return;
 
     async function load(): Promise<void> {
       try {
-        const userSnap = await getDoc(doc(db, 'users', id!));
-        if (userSnap.exists()) {
-          setProfile(userSnap.data() as UserData);
-        }
+        // Only the public part of a person is readable by others.
+        setProfile(await getProfile(id!));
 
         // Fetch their public stubs
         const q = query(
@@ -73,12 +70,14 @@ export function UserProfilePage(): React.JSX.Element {
     if (!user?.uid || !id || isOwnProfile) return;
     setFollowLoading(true);
     try {
+      const me = user.uid;
       if (isFollowing) {
-        await unfollowUser(user.uid, id);
+        await unfollowUser(me, id);
+        setProfile((p) => (p ? { ...p, followers: p.followers.filter((f) => f !== me) } : p));
       } else {
-        await followUser(user.uid, id);
+        await followUser(me, id);
+        setProfile((p) => (p ? { ...p, followers: [...p.followers, me] } : p));
       }
-      refreshUserData?.();
     } catch (err) {
       console.warn('Follow/unfollow failed:', err);
     } finally {
@@ -135,12 +134,6 @@ export function UserProfilePage(): React.JSX.Element {
           {profile.handle && (
             <p className="text-sm text-stub-muted">@{profile.handle}</p>
           )}
-          {profile.location && (
-            <p className="text-xs text-stub-muted flex items-center gap-1 mt-1">
-              <MapPin className="w-3 h-3" />
-              {profile.location.city}, {profile.location.state}
-            </p>
-          )}
           {profile.bio && (
             <p className="text-sm text-stub-text/80 mt-2">{profile.bio}</p>
           )}
@@ -171,11 +164,11 @@ export function UserProfilePage(): React.JSX.Element {
             <div className="text-[10px] text-stub-muted">Stubs</div>
           </div>
           <div>
-            <div className="text-sm font-display font-bold text-stub-text">{profile.followers?.length ?? 0}</div>
+            <div className="text-sm font-display font-bold text-stub-text">{profile.followers.length}</div>
             <div className="text-[10px] text-stub-muted">Followers</div>
           </div>
           <div>
-            <div className="text-sm font-display font-bold text-stub-text">{profile.following?.length ?? 0}</div>
+            <div className="text-sm font-display font-bold text-stub-text">{profile.following.length}</div>
             <div className="text-[10px] text-stub-muted">Following</div>
           </div>
         </div>

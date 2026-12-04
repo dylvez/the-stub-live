@@ -1,6 +1,6 @@
 // setlist.fm API client (uses Vite proxy for CORS)
 
-import { apiFetch, apiKeys, isSetlistFmConfigured } from './config';
+import { apiFetch, isSetlistFmConfigured } from './config';
 import { cacheGet, cacheSet, CacheTTL } from './cache';
 import type { SetlistSong } from '@/types';
 import {
@@ -68,7 +68,6 @@ async function fetchSetlists(path: string): Promise<SfmSetlist[]> {
     `${PROXY_BASE}${path}`,
     {
       headers: {
-        'x-api-key': apiKeys.setlistfm!,
         'Accept': 'application/json',
       },
     }

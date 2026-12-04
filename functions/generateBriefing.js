@@ -1,14 +1,16 @@
+// The artist briefing on an artist's page: who they are and what they are like live.
+
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { defineSecret } = require("firebase-functions/params");
 const { initializeApp, getApps } = require("firebase-admin/app");
-const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getFirestore } = require("firebase-admin/firestore");
+const { perplexityKey, askPerplexity } = require("./services");
+const { userOf, cleanText, cleanLabels, cleanProse, normalize, cacheId, safeUrl, parseJsonReply } = require("./shared");
+const { cachedOrGenerate, legacyId } = require("./briefingCache");
 
-// Initialize Firebase Admin (safe to call multiple times)
-if (getApps().length === 0) {
-  initializeApp();
-}
+if (getApps().length === 0) initializeApp();
 
-const perplexityKey = defineSecret("PERPLEXITY_API_KEY");
+/** New briefings (artist, event and venue together) one person may start in a day. */
+const DAILY_BRIEFINGS = 40;
 
 const SYSTEM_PROMPT = `You are a music journalist writing concise briefings for concert-goers.
 Given information about an artist, produce a JSON object (no markdown, no code fences) with these fields:
@@ -21,143 +23,63 @@ Given information about an artist, produce a JSON object (no markdown, no code f
 
 Respond with raw JSON only. No explanation, no markdown fences.`;
 
-function buildUserPrompt(params) {
-  const {
-    name,
-    genres = [],
-    tags = [],
-    lastfmBio,
-    listenerCount,
-  } = params;
-
+/** The prompt, from short checked fields only. Free text from the caller is never used. */
+function buildUserPrompt({ name, genres, tags, listenerCount }) {
   const lines = [`Artist: ${name}`];
-
   if (genres.length > 0) lines.push(`Genres: ${genres.join(", ")}`);
   if (tags.length > 0) lines.push(`Tags: ${tags.join(", ")}`);
-  if (listenerCount != null) lines.push(`Last.fm monthly listeners: ${listenerCount.toLocaleString()}`);
-  if (lastfmBio) lines.push(`Bio excerpt: ${lastfmBio.slice(0, 500)}`);
-
+  if (listenerCount !== null) lines.push(`Last.fm monthly listeners: ${listenerCount.toLocaleString("en-US")}`);
   lines.push("\nWrite a concert-goer briefing as described in the system prompt.");
-
   return lines.join("\n");
 }
 
 exports.generateArtistBriefing = onCall(
-  {
-    region: "us-east1",
-    secrets: [perplexityKey],
-    timeoutSeconds: 60,
-    memory: "256MiB",
-  },
+  { region: "us-east1", secrets: [perplexityKey], timeoutSeconds: 60, memory: "256MiB", maxInstances: 5 },
   async (request) => {
-    const { artistId, name, ...params } = request.data ?? {};
-
-    // Validate required fields
-    if (!artistId || typeof artistId !== "string") {
-      throw new HttpsError("invalid-argument", "artistId is required");
-    }
-    if (!name || typeof name !== "string") {
-      throw new HttpsError("invalid-argument", "name is required");
-    }
-
-    const db = getFirestore();
-    const docRef = db.collection("briefings").doc(artistId);
-
-    // Check for a cached briefing (< 30 days old)
-    const snapshot = await docRef.get();
-    if (snapshot.exists) {
-      const data = snapshot.data();
-
-      if (data.generating) {
-        const lockAge = Date.now() - (data.generatingAt?.toMillis() ?? 0);
-        if (lockAge < 5 * 60 * 1000) {
-          // Lock is fresh — another invocation is generating
-          return { status: "generating" };
-        }
-        // Stale lock — fall through and regenerate
-      } else if (data.briefing && data.generatedAt) {
-        const ageMs = Date.now() - data.generatedAt.toMillis();
-        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-        if (ageMs < thirtyDaysMs) {
-          return { briefing: data.briefing, cached: true };
-        }
-      }
-    }
-
-    // Set generating lock
-    await docRef.set(
-      { generating: true, generatingAt: FieldValue.serverTimestamp() },
-      { merge: true }
-    );
+    const data = request.data ?? {};
+    const name = cleanText(data.name, 120);
+    if (!name || !normalize(name)) throw new HttpsError("invalid-argument", "An artist name is required.");
+    const genres = cleanLabels(data.genres, 5, 30);
+    const tags = cleanLabels(data.tags, 8, 30);
+    const listeners = Number(data.listenerCount);
+    const listenerCount = Number.isFinite(listeners) && listeners >= 0 ? Math.round(listeners) : null;
+    const oldId = legacyId(data.artistId);
 
     try {
-      const apiKey = perplexityKey.value();
-      if (!apiKey) {
-        throw new HttpsError("failed-precondition", "PERPLEXITY_API_KEY secret not configured");
-      }
-
-      const userPrompt = buildUserPrompt({ name, ...params });
-
-      const response = await fetch("https://api.perplexity.ai/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${apiKey}`,
+      return await cachedOrGenerate({
+        db: getFirestore(),
+        collection: "briefings",
+        // The briefing is about the name, so the name decides where it is kept. A caller cannot
+        // file a briefing about one artist under another's id.
+        id: cacheId("artist", name),
+        legacy: oldId ? { id: oldId, matches: (d) => normalize(d.artistName) === normalize(name) } : null,
+        uid: userOf(request),
+        kind: "briefing",
+        limit: DAILY_BRIEFINGS,
+        record: { artistName: name },
+        generate: async () => {
+          const reply = await askPerplexity({
+            max_tokens: 512,
+            messages: [
+              { role: "system", content: SYSTEM_PROMPT },
+              { role: "user", content: buildUserPrompt({ name, genres, tags, listenerCount }) },
+            ],
+          }, "generateArtistBriefing");
+          const parsed = parseJsonReply(reply.choices?.[0]?.message?.content);
+          return {
+            summary: cleanProse(parsed.summary, 800),
+            soundDescription: cleanProse(parsed.soundDescription, 500),
+            liveReputation: cleanProse(parsed.liveReputation, 500),
+            forFansOf: cleanLabels(parsed.forFansOf, 5, 60),
+            websiteUrl: safeUrl(parsed.websiteUrl),
+            imageUrl: safeUrl(parsed.imageUrl),
+          };
         },
-        body: JSON.stringify({
-          model: "sonar-pro",
-          max_tokens: 512,
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: userPrompt },
-          ],
-        }),
       });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Perplexity API error ${response.status}: ${errorText}`);
-      }
-
-      const aiData = await response.json();
-      let jsonStr = aiData.choices?.[0]?.message?.content ?? "";
-
-      // Strip markdown code fences if present
-      if (jsonStr.includes("```")) {
-        jsonStr = jsonStr.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
-      }
-      jsonStr = jsonStr.trim();
-
-      const parsed = JSON.parse(jsonStr);
-      const briefing = {
-        summary: parsed.summary ?? "",
-        soundDescription: parsed.soundDescription ?? "",
-        liveReputation: parsed.liveReputation ?? "",
-        forFansOf: Array.isArray(parsed.forFansOf) ? parsed.forFansOf : [],
-        websiteUrl: parsed.websiteUrl || null,
-        imageUrl: parsed.imageUrl || null,
-      };
-
-      // Persist to Firestore and clear lock
-      await docRef.set({
-        briefing,
-        generatedAt: FieldValue.serverTimestamp(),
-        generating: false,
-        generatingAt: null,
-        artistId,
-        artistName: name,
-      });
-
-      return { briefing, cached: false };
     } catch (err) {
-      // Clear lock on failure
-      await docRef.set(
-        { generating: false, generatingAt: null },
-        { merge: true }
-      ).catch(() => {});
-
-      console.error("generateArtistBriefing error:", err);
-      throw new HttpsError("internal", err.message ?? "Briefing generation failed");
+      if (err instanceof HttpsError) throw err;
+      console.error("generateArtistBriefing error:", err.message);
+      throw new HttpsError("unavailable", "The briefing could not be written just now.");
     }
   }
 );

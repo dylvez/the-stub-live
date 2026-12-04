@@ -1,5 +1,5 @@
-import { httpsCallable, getFunctions } from 'firebase/functions';
-import app from '@/services/firebase/config';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '@/services/firebase/config';
 
 export interface VenueBriefing {
   overview: string;
@@ -7,7 +7,6 @@ export interface VenueBriefing {
   tips: string[];
 }
 
-const functions = getFunctions(app, 'us-east1');
 const generateVenueBriefingFn = httpsCallable(functions, 'generateVenueBriefing');
 
 interface VenueBriefingResponse {

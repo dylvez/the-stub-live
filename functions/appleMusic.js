@@ -10,6 +10,8 @@
 //   and two lines in functions/.env.<project id>:
 //     APPLE_TEAM_ID=XXXXXXXXXX
 //     APPLE_KEY_ID=XXXXXXXXXX
+// The two functions are only loaded (functions/index.js) when APPLE_TEAM_ID is set, so they join
+// a deploy once that file exists.
 // The private key never leaves the server. The token it signs is meant for the browser, and
 // the two ids can be read from any token, so they are settings, not secrets.
 // Until all three are in place both functions answer "Apple Music is not set up".
