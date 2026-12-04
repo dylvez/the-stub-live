@@ -1,6 +1,7 @@
 // Building a playlist from setlists. Pure: no network, no Firestore.
 
 import type { StubRecord } from '@/types';
+import { csvCell } from '@/utils/csv';
 import { artistKeys, artistLabel } from '@/features/journal/lib/artists';
 import { chronological, stubShowDate } from '@/features/journal/lib/dates';
 import { formatDay, plural, whereLine } from '@/features/journal/lib/format';
@@ -185,13 +186,6 @@ export function playlistText(draft: Pick<PlaylistDraft, 'name' | 'tracks'>, show
   return `${draft.name}\n\n${lines.join('\n')}`;
 }
 
-/** A spreadsheet cell that starts with =, +, - or @ is treated as text, not a formula. */
-function cell(value: string | number): string {
-  const text = String(value ?? '');
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
-
 /** The playlist as a CSV spreadsheet. */
 export function playlistCsv(draft: Pick<PlaylistDraft, 'tracks'>, showOf: ShowLookup): string {
   const rows: (string | number)[][] = [['#', 'Song', 'Artist', 'Original artist', 'Show date', 'Venue', 'Apple Music']];
@@ -199,7 +193,7 @@ export function playlistCsv(draft: Pick<PlaylistDraft, 'tracks'>, showOf: ShowLo
     const show = showOf(t.showId);
     rows.push([i + 1, t.title, t.artist, t.cover, show ? stubShowDate(show) : '', show?.venueName ?? '', t.apple?.url ?? '']);
   });
-  return rows.map((row) => row.map(cell).join(',')).join('\r\n');
+  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
 }
 
 /** "47 min" or "1 hr 12 min". */

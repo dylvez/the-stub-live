@@ -669,3 +669,96 @@ none from elsewhere.
 more, because its copy of the page was saved under the old one-hour rule; the reload after
 it brought the new build. From this release on, pages are checked on every visit, so that
 delay should not recur.
+
+## Phase E decisions (2026-12-03)
+
+Dylan's answers:
+
+- **D9, following: hide it for now.** The Follow button and the follower and following counts
+  come off public profiles. The stored data, `profiles` fields and security rules stay, so it
+  can come back with a real feed when there are people to follow.
+- **D11, before inviting others: build "Download my archive" and "Delete my account".** Not
+  chosen for now: App Check, a spending alert, and asking setlist.fm (D4). Those stay open and
+  are worth settling before the site is promoted beyond friends.
+
+### Phase E, as it would be built
+
+1. **Hide following** on `UserProfilePage` (button and counts). Nothing else reads it.
+2. **Download my archive**, in Showbook: one button that builds a zip in the browser (reusing
+   Wrapped's zip writer) holding every show as JSON and CSV (artist, venue, date, status,
+   ratings, notes, setlist, companions), plus your own photos, fetched with your own sign-in.
+   Nothing goes through a server. Photos make it large: about 370 MB for Dylan's, so photos
+   are a separate choice from the data.
+3. **Delete my account**, in Profile: a confirm dialog that asks you to type a word, then a
+   callable function (`deleteMyAccount`) that removes your stubs, their photos in Storage,
+   your `profiles` and `users` records, your `usage` record, you from others' follower lists,
+   and finally the sign-in account. Rules tests and an emulator test that nothing of yours is
+   left. It suggests downloading the archive first.
+
+Deploy would be the site plus one new function. Account deletion is permanent, so it is
+tested only on the emulators; Dylan's own account is never used to try it.
+
+## Phase E as built (2026-12-03)
+
+Deployed 2026-12-04 (see the end of this section); not committed. The deploy was the site plus
+one new function, `deleteMyAccount`; no rules change.
+
+### What changed
+
+- **Following is hidden.** The Follow button and the follower and following counts are off
+  public profiles (`UserProfilePage`). The `profiles` fields, the rules and the follow
+  functions in `profiles.ts` stay.
+- **"Your data" on Profile**, holding both new pieces. (The plan put the download in Showbook;
+  it sits better beside account deletion.)
+- **Download my shows** (`src/features/journal/archive/`): one zip, built in the browser, with
+  `README.txt`, `showbook.csv` (one row per show, 19 columns, spreadsheet formulas defused,
+  UTF-8 marked) and `showbook.json` (every field, Timestamps as ISO dates). Only your own
+  photos count as yours; posters and review pictures are listed with their credits in the
+  JSON, not copied. The CSV cell helper moved to `src/utils/csv.ts`, shared with playlists.
+- **Download photos**, a year at a time, each show in its own folder, fetched with your own
+  sign-in. A progress bar and Cancel; any photo that cannot be fetched is listed in
+  `MISSING.txt` inside the zip and in the message, not dropped silently.
+- **Delete my account** (`DeleteAccountPanel`, `functions/deleteAccount.js`,
+  `functions/deleteAccountLogic.js`): a dialog lists what goes and says it cannot be undone,
+  points to the downloads, and asks for DELETE to be typed. The function needs that word and a
+  sign-in from the last ten minutes; otherwise the screen asks you to sign in again in a pop-up
+  and carries on. It removes your shows and their photos (both folder layouts), `users/{uid}`
+  with its playlists and import batches, `profiles`, `usage`, `appleUsage`, venue notes, you
+  from others' follow lists, your reactions and comments on others' public shows, and the
+  sign-in last, so a run that stops part-way can be repeated. Shared caches stay. Afterwards
+  you are signed out and the home page says the account was deleted.
+- `npm run test:rules` now also starts the Auth emulator.
+
+### Checked
+
+- Build; 425 unit tests (8 new, for the archive) and 55 rules tests (4 new: deletion against
+  the Firestore, Storage and Auth emulators, with a second person who must be left untouched;
+  repeating after a part-way stop; refusing with no person; the ten-minute check). Lint at the
+  same 13 errors as before.
+- End to end in Chromium on the emulators, with 129 imported shows, 4 test photos and a second
+  person: no Follow button or counts on a public profile; the data zip held 3 files (129 CSV
+  rows, 129 JSON shows); the 2025 photo zip held 3 photos in 2 folders and tested intact; the
+  wrong word deleted nothing; Keep closed the dialog and put focus back on its button; DELETE
+  signed the test person out, the home page said so, and the emulators held none of their
+  shows, records or photos, while the second person kept their own comment and lost the
+  deleted person's comment, reaction and follow.
+- axe in all three themes: Profile with "Your data", the delete dialog open, a public profile.
+  320px: no sideways scrolling on Profile. Forced colours and Reduce Motion: no problems.
+
+**Not checked:** the re-sign-in pop-up (emulator sign-ins are always fresh, so the ten-minute
+rule never triggered in the app; it is covered by a unit test), a real phone (memory for a
+large year of photos), a screen reader by ear, and anything on the live site. Account deletion
+was never run against the live project.
+
+### Deployed (2026-12-04)
+
+With Dylan's "Yes, deploy it": hosting and `functions:deleteMyAccount`.
+
+**Checked live afterwards:** the site serves the new build; `deleteMyAccount` is active on
+Node 22 (300 s timeout, at most 5 instances, 512 MiB); called with no sign-in it refuses with
+"Sign in to delete your account." The project now runs eight functions: `askStub`,
+`deleteMyAccount`, `findTicketUrl`, the three briefings, `searchArtistImage` and
+`setlistfmProxy`. The home page loaded the new build with 17 shows and no console errors.
+
+**Not checked live:** anything signed in. Account deletion has never been run on the live
+project, and should not be tried on Dylan's account.

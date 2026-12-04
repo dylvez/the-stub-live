@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
+import { DELETED_NOTICE_KEY } from '@/features/social/DeleteAccountPanel';
 import { Helmet } from 'react-helmet-async';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -48,6 +49,13 @@ export function DiscoveryPage(): React.JSX.Element {
   );
   const [carouselTab, setCarouselTab] = useState<'tonight' | 'venues'>('venues');
   const { location: userLocation, locationSource, detectLocation, isDetecting, detectError } = useAppLocation();
+  // A one-time note left before a reload, such as "your account has been deleted".
+  const [notice] = useState(() => {
+    try { return sessionStorage.getItem(DELETED_NOTICE_KEY); } catch { return null; }
+  });
+  useEffect(() => {
+    try { sessionStorage.removeItem(DELETED_NOTICE_KEY); } catch { /* storage blocked */ }
+  }, []);
 
   const { events, artists, venues, isLoading, error, hasMore, loadMore, refresh } = useEvents({
     genre: activeGenre !== 'All' ? activeGenre : undefined,
@@ -184,6 +192,7 @@ export function DiscoveryPage(): React.JSX.Element {
   return (
     <div className="px-4 py-4">
       <h1 className="sr-only">Shows near {userLocation.city || 'you'}</h1>
+      {notice && <p role="status" className="mb-4 rounded-lg border border-stub-border-light bg-stub-surface p-3 text-sm text-stub-text">{notice}</p>}
       <Helmet><title>{`Shows near ${userLocation.city || 'you'} — The Stub Live`}</title></Helmet>
       {locationSource === 'default' && (
         <section aria-label="Your location" className="mb-4 rounded-lg border border-stub-border-light bg-stub-surface p-3 text-sm text-stub-text">

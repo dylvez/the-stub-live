@@ -4,13 +4,11 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft, MapPin, Calendar, Star, Ticket, UserPlus, UserMinus,
+  ArrowLeft, MapPin, Calendar, Star, Ticket,
 } from 'lucide-react';
-import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
-import { Card, Badge, Button } from '@/components/ui';
+import { Card, Badge } from '@/components/ui';
 import { db } from '@/services/firebase/config';
-import { followUser, getProfile, unfollowUser, type PublicProfile } from '@/services/firebase/profiles';
-import { useAuth } from '@/contexts/AuthContext';
+import { getProfile, type PublicProfile } from '@/services/firebase/profiles';
 import type { StubRecord } from '@/types';
 import { ShowArt } from '@/features/journal/components/ShowCard';
 import { formatShowDate } from '@/features/journal/lib/format';
@@ -27,14 +25,9 @@ function asSeenByOthers(stub: StubRecord): StubRecord {
 export function UserProfilePage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [stubs, setStubs] = useState<StubRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [followLoading, setFollowLoading] = useState(false);
-
-  const isOwnProfile = user?.uid === id;
-  const isFollowing = !!user && (profile?.followers.includes(user.uid) ?? false);
 
   useEffect(() => {
     if (!id) return;
@@ -63,25 +56,6 @@ export function UserProfilePage(): React.JSX.Element {
 
     load();
   }, [id]);
-
-  async function handleFollow(): Promise<void> {
-    if (!user?.uid || !id || isOwnProfile) return;
-    setFollowLoading(true);
-    try {
-      const me = user.uid;
-      if (isFollowing) {
-        await unfollowUser(me, id);
-        setProfile((p) => (p ? { ...p, followers: p.followers.filter((f) => f !== me) } : p));
-      } else {
-        await followUser(me, id);
-        setProfile((p) => (p ? { ...p, followers: [...p.followers, me] } : p));
-      }
-    } catch (err) {
-      console.warn('Follow/unfollow failed:', err);
-    } finally {
-      setFollowLoading(false);
-    }
-  }
 
   if (loading) {
     return (
@@ -141,39 +115,8 @@ export function UserProfilePage(): React.JSX.Element {
         </div>
       </div>
 
-      {/* Follow button + stats */}
-      <div className="px-4 flex items-center gap-4 mb-6">
-        {!isOwnProfile && user && (
-          <Button
-            variant={isFollowing ? 'secondary' : 'primary'}
-            size="sm"
-            icon={followLoading
-              ? <BrandedSpinner size={14} />
-              : isFollowing
-                ? <UserMinus className="w-3.5 h-3.5" />
-                : <UserPlus className="w-3.5 h-3.5" />
-            }
-            onClick={handleFollow}
-            disabled={followLoading}
-          >
-            {isFollowing ? 'Unfollow' : 'Follow'}
-          </Button>
-        )}
-        <div className="flex gap-4 text-center">
-          <div>
-            <div className="text-sm font-display font-bold text-stub-text">{stubs.length}</div>
-            <div className="text-xs text-stub-muted">Shows</div>
-          </div>
-          <div>
-            <div className="text-sm font-display font-bold text-stub-text">{profile.followers.length}</div>
-            <div className="text-xs text-stub-muted">Followers</div>
-          </div>
-          <div>
-            <div className="text-sm font-display font-bold text-stub-text">{profile.following.length}</div>
-            <div className="text-xs text-stub-muted">Following</div>
-          </div>
-        </div>
-      </div>
+      {/* Following is hidden for now (decision D9, 2026-12-03): with one person on the app it
+          did nothing. The data, rules and profiles.ts functions stay, so it can come back. */}
 
       {/* Public stubs */}
       <div className="px-4">

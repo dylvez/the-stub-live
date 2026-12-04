@@ -1,4 +1,6 @@
 import { useState, useMemo } from 'react';
+import { ArchivePanel } from '@/features/journal/archive/ArchivePanel';
+import { DeleteAccountPanel } from './DeleteAccountPanel';
 import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -347,6 +349,13 @@ export function ProfilePage(): React.JSX.Element {
           ))}
         </div>
       </fieldset>
+
+      {/* Your data: take it with you, or delete it */}
+      <section aria-labelledby="your-data-h" className="mt-6 pt-6 border-t border-stub-border">
+        <h2 id="your-data-h" className="font-display font-bold text-stub-text text-lg mb-3">Your data</h2>
+        <ArchivePanel />
+        <DeleteAccountPanel />
+      </section>
 
       {/* Sign out */}
       <div className="mt-6 pt-6 border-t border-stub-border">

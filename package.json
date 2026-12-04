@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rules": "sh scripts/with-java.sh firebase emulators:exec --only firestore,storage --project demo-stub-live \"npx vitest run --config vitest.rules.config.ts\"",
+    "test:rules": "sh scripts/with-java.sh firebase emulators:exec --only firestore,storage,auth --project demo-stub-live \"npx vitest run --config vitest.rules.config.ts\"",
     "dev:emu": "VITE_USE_EMULATORS=1 vite --port 5199 --strictPort",
     "emulators": "sh scripts/with-java.sh firebase emulators:start --only auth,firestore,storage,functions --project demo-stub-live",
     "fake:services": "node scripts/fake-services.ts",
