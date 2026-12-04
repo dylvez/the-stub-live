@@ -136,7 +136,7 @@ describe('The Roadie', () => {
   });
 
   it('checks the place it is given', () => {
-    expect(roadie.cleanPlace({ city: 'Richmond', state: 'VA', lat: 37.5, lng: -77.4 })).toEqual({ city: 'Richmond', state: 'VA', lat: 37.5, lng: -77.4 });
+    expect(roadie.cleanPlace({ city: 'Richmond', state: 'VA', lat: 37.5, lng: -77.4 })).toEqual({ city: 'Richmond', state: 'VA', lat: 37.5, lng: -77.4, radius: 50 });
     const bad = roadie.cleanPlace({ city: 'x'.repeat(200), lat: 'north', lng: 500 });
     expect(bad.city).toHaveLength(60);
     expect(Math.abs(bad.lat)).toBeLessThanOrEqual(90);
@@ -180,5 +180,15 @@ describe('cleanReply (The Roadie\'s answer)', () => {
     expect(roadie.cleanReply('A [live] set')).toBe('A [live] set');
     expect(roadie.cleanReply('x'.repeat(5000))).toHaveLength(4000);
     expect(roadie.cleanReply(undefined)).toBe('');
+  });
+});
+
+describe('cleanPlace radius', () => {
+  it('uses the distance the person set, kept between 10 and 200 miles', () => {
+    expect(roadie.cleanPlace({ lat: 37.5, lng: -77.4, radiusMiles: 50 }).radius).toBe(50);
+    expect(roadie.cleanPlace({ lat: 37.5, lng: -77.4, radiusMiles: 5000 }).radius).toBe(200);
+    expect(roadie.cleanPlace({ lat: 37.5, lng: -77.4, radiusMiles: 1 }).radius).toBe(10);
+    expect(roadie.cleanPlace({ lat: 37.5, lng: -77.4 }).radius).toBe(50);
+    expect(roadie.cleanPlace({ lat: 37.5, lng: -77.4, radiusMiles: 'far' }).radius).toBe(50);
   });
 });

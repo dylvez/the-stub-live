@@ -21,6 +21,11 @@ export interface UseEventsOptions {
   artistId?: string;
   venueId?: string;
   pageSize?: number;
+  /**
+   * Every show, wherever it is: no place filter, a year ahead. For an artist's own page, which
+   * should show the whole tour. Ticketmaster only: the other sources cannot filter by artist.
+   */
+  anywhere?: boolean;
 }
 
 export interface UseEventsReturn {
@@ -36,7 +41,7 @@ export interface UseEventsReturn {
 }
 
 function buildCacheKey(opts: UseEventsOptions, lat: number, lng: number, radius: number): string {
-  return ['events-multi', lat, lng, radius, opts.genre ?? 'all', opts.keyword ?? '', opts.artistId ?? '', opts.venueId ?? ''].join(':');
+  return ['events-multi', opts.anywhere ? 'anywhere' : `${lat}:${lng}:${radius}`, opts.genre ?? 'all', opts.keyword ?? '', opts.artistId ?? '', opts.venueId ?? ''].join(':');
 }
 
 /** Deduplicate events from multiple sources by artist+venue+date, merging entity data */
@@ -195,7 +200,7 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
         ? opts.startDate.toISOString().replace(/\.\d+Z$/, 'Z')
         : now.toISOString().replace(/\.\d+Z$/, 'Z');
 
-      const endDate = opts.endDate ?? new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
+      const endDate = opts.endDate ?? new Date(now.getTime() + (opts.anywhere ? 365 : 60) * 24 * 60 * 60 * 1000);
       const endDateTime = endDate.toISOString().replace(/\.\d+Z$/, 'Z');
 
       const allEvents: EventData[] = [];
@@ -210,9 +215,9 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
       if (isTicketmasterConfigured) {
         promises.push(
           searchEvents({
-            latlong: `${lat},${lng}`,
-            radius: String(radius),
-            unit: 'miles',
+            latlong: opts.anywhere ? undefined : `${lat},${lng}`,
+            radius: opts.anywhere ? undefined : String(radius),
+            unit: opts.anywhere ? undefined : 'miles',
             startDateTime,
             endDateTime,
             size: opts.pageSize ?? 20,
@@ -239,7 +244,7 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
       }
 
       // SeatGeek
-      if (isSeatGeekConfigured) {
+      if (isSeatGeekConfigured && !opts.anywhere) {
         promises.push(
           searchSeatGeekEvents({
             lat,
@@ -269,7 +274,7 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
       }
 
       // Eventbrite
-      if (isEventbriteConfigured) {
+      if (isEventbriteConfigured && !opts.anywhere) {
         promises.push(
           searchEventbriteEvents({
             latitude: lat,

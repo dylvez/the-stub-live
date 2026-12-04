@@ -49,11 +49,14 @@ function cleanPlace(location) {
   const lat = Number(place.lat);
   const lng = Number(place.lng);
   const valid = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  // How far the person said they would go (the location picker's radius), 10 to 200 miles.
+  const miles = Math.round(Number(place.radiusMiles));
   return {
     city: cleanText(place.city, 60),
     state: cleanText(place.state, 40),
     lat: valid ? lat : DEFAULT_PLACE.lat,
     lng: valid ? lng : DEFAULT_PLACE.lng,
+    radius: Number.isFinite(miles) ? Math.min(200, Math.max(10, miles)) : 50,
   };
 }
 

@@ -96,13 +96,13 @@ export function AskStubPage(): React.JSX.Element {
 
     try {
       const askStub = httpsCallable<
-        { messages: ChatMessage[]; location: { city: string; state: string; lat: number; lng: number }; history?: RoadieHistory },
+        { messages: ChatMessage[]; location: { city: string; state: string; lat: number; lng: number; radiusMiles: number }; history?: RoadieHistory },
         { response: string }
       >(functions, 'askStub');
 
       const result = await askStub({
         messages: newMessages,
-        location: { city: location.city, state: location.state, lat: location.lat, lng: location.lng },
+        location: { city: location.city, state: location.state, lat: location.lat, lng: location.lng, radiusMiles: location.radiusMiles },
         ...(shareHistory && stubs.length > 0 ? { history: roadieHistory(stubs, toIsoDay(new Date())) } : {}),
       });
 
@@ -154,7 +154,7 @@ export function AskStubPage(): React.JSX.Element {
           <div className="text-center py-12">
             <h2 className="uppercase font-display font-extrabold text-stub-text text-lg mb-2">What should I see?</h2>
             <p className="text-sm text-stub-muted mb-6 max-w-xs mx-auto">
-              Ask me anything about upcoming shows in {location.city}. I know what's happening and can help you find your next great concert.
+              Ask me anything about upcoming shows within {location.radiusMiles} miles of {location.city}. I know what's happening and can help you find your next great concert.
             </p>
             <div className="space-y-2">
               {SUGGESTED_PROMPTS.map((prompt) => (

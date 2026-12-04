@@ -916,3 +916,24 @@ Checked on the emulators: links, bold, a list after a sentence, no footnotes, th
 plain words; the prompt carried "Today is 2026-12-04" and the format rules; axe clean in all three
 themes. Build, 436 unit tests, lint unchanged. Not checked: a real Perplexity answer (only after
 deploy, on Dylan's sign-in). Deployed 2026-12-04 (hosting + `askStub`, his "Yes, all three"); live askStub active on revision 13 with both keys at version 2, refusing guests.
+
+### Follow-up: The Roadie and artist pages agree (2026-12-04)
+
+Dylan: The Roadie recommended Shakey Graves at the Jefferson Theater in Charlottesville on
+December 7; the artist page it linked to showed no upcoming shows. (The formatting fix was
+visibly working in the same screenshot.) Cause: the artist page asked Ticketmaster for the
+artist's shows only within the person's radius (50 miles around Richmond), while The Roadie
+searched 100 miles, or 200 for a named act. Charlottesville is 66 miles away.
+
+- **Artist pages show the whole tour** (`useEvents({ anywhere: true })`: no place filter, a year
+  ahead, Ticketmaster only, since the other sources cannot filter by artist), sorted by date.
+  Each date says "Near you" within your radius, or how far it is ("66 mi from Richmond").
+- **The Roadie keeps to the radius you set** in the location picker: the page sends it,
+  `cleanPlace` keeps it between 10 and 200 miles (50 if missing; tested), both Ticketmaster
+  searches use it, and the prompt says so. At 50 miles it would no longer suggest
+  Charlottesville; a wider radius brings it back.
+
+Checked on the emulators: Shakey Graves' page lists 13 dates in order, including the Jefferson
+Theater, "66 mi from Richmond, Monday, December 7"; The Roadie's two Ticketmaster searches both
+used radius 50; axe clean on the artist page in all three themes. Build, 437 unit tests, lint
+unchanged. Deployed 2026-12-04 (hosting + `askStub`, his "Yes, all three"); live askStub active on revision 14, keys at version 2, refusing guests.

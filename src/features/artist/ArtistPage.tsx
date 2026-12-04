@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
+import type { VenueData } from '@/types';
+import { haversineDistance } from '@/utils/geo';
+import { useLocation as useAppLocation } from '@/contexts/LocationContext';
 import { shareLink, shareMessage } from '@/utils/share';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -29,7 +32,9 @@ export function ArtistPage(): React.JSX.Element {
   const [searchParams] = useSearchParams();
   const initialTab = (searchParams.get('tab') as ArtistTab) || 'shows';
   const { artist, lastfmInfo, mbArtist, isLoading: artistLoading } = useArtist(id);
-  const { events: allEvents, venues } = useEvents({ artistId: id });
+  // The artist's whole tour, wherever it is; dates near you are marked below.
+  const { events: allEvents, venues } = useEvents({ artistId: id, anywhere: true });
+  const { location: here } = useAppLocation();
   const [activeTab, setActiveTab] = useState<ArtistTab>(initialTab);
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [setlists, setSetlists] = useState<SetlistResult[]>([]);
@@ -113,7 +118,12 @@ export function ArtistPage(): React.JSX.Element {
   const briefingLoading = !briefing && !lastfmInfo?.bio;
 
   const now = new Date();
-  const upcomingEvents = allEvents.filter((e) => e.date.toDate() > now);
+  const upcomingEvents = allEvents
+    .filter((e) => e.date.toDate() > now)
+    .sort((a, b) => a.date.toDate().getTime() - b.date.toDate().getTime());
+  /** Miles from where you are, or null when the venue has no place. */
+  const milesAway = (v: VenueData | undefined): number | null =>
+    v && (v.lat !== 0 || v.lng !== 0) ? Math.round(haversineDistance(here.lat, here.lng, v.lat, v.lng)) : null;
   // Past events available for future use
   // const pastEvents = allEvents.filter((e) => e.date.toDate() <= now);
 
@@ -327,8 +337,15 @@ export function ArtistPage(): React.JSX.Element {
                           <div className="flex items-center gap-1.5 text-sm text-stub-text">
                             <MapPin className="w-3.5 h-3.5 text-stub-muted" aria-hidden="true" />
                             {venue?.name ?? 'Unknown Venue'}
-                            {venue?.city && <span className="text-stub-muted">· {venue.city}</span>}
+                            {venue?.city && <span className="text-stub-muted">· {venue.city}{venue.state ? `, ${venue.state}` : ''}</span>}
                           </div>
+                          {(() => {
+                            const miles = milesAway(venue);
+                            if (miles === null) return null;
+                            return miles <= here.radiusMiles
+                              ? <Badge variant="amber" className="mt-1">Near you</Badge>
+                              : <p className="mt-1 font-mono text-xs text-stub-muted">{miles} mi from {here.city}</p>;
+                          })()}
                           {/* The row opens the event for a pointer; the date is the way in by keyboard. */}
                           <button
                             type="button"

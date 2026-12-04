@@ -156,7 +156,7 @@ LINKING: You can link to pages within The Stub Live app using markdown links. Us
 - Search for a venue: [Venue Name](/search?q=Venue+Name)
 When mentioning an artist or venue, make the FIRST mention a link. Don't over-link — one link per artist/venue is enough.
 
-You're chatting with a user in {city}, {state}.
+You're chatting with a user in {city}, {state}. Every show listed below is within {radius} miles of them, the distance they chose.
 
 {events}`;
 
@@ -177,7 +177,7 @@ exports.askStub = onCall(
     if (!messages) {
       throw new HttpsError("invalid-argument", "Send a conversation that ends with your question.");
     }
-    const { city, state, lat, lng } = cleanPlace(data.location);
+    const { city, state, lat, lng, radius } = cleanPlace(data.location);
     // Only when the person switched it on in the app: counts and names, never notes or companions.
     const history = cleanHistory(data.history);
 
@@ -197,8 +197,10 @@ exports.askStub = onCall(
     keywords = keywords.replace(/\s+/g, " ").trim().slice(0, 100);
 
     // Broad nearby events always; targeted searches when the question names something.
-    const promises = [fetchTicketmasterEvents(lat, lng, 100, "")];
-    if (keywords) promises.push(fetchTicketmasterEvents(lat, lng, 200, keywords));
+    // Both within the distance the person set, so every show suggested is one the app's own
+    // pages list for them too.
+    const promises = [fetchTicketmasterEvents(lat, lng, radius, "")];
+    if (keywords) promises.push(fetchTicketmasterEvents(lat, lng, radius, keywords));
 
     const results = await Promise.all(promises);
     const nearbyEvents = results[0];
@@ -215,6 +217,7 @@ exports.askStub = onCall(
 
     const systemPrompt = SYSTEM_PROMPT
       .replace("{today}", new Date().toISOString().slice(0, 10))
+      .replace("{radius}", String(radius))
       .replace("{city}", city || "your area")
       .replace("{state}", state)
       .replace("{events}", [historyForPrompt(history), ...eventSections].filter(Boolean).join("\n\n"));
