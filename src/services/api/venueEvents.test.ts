@@ -79,7 +79,7 @@ describe('the same show from Ticketmaster and from the venue', () => {
     const fromSite = toEntities(rmh);
     const tmEvent: EventData = {
       id: 'tm-G5v0', artistIds: ['tm-K8vZ9171'], venueId: 'tm-KovZpZA6eFIA', date: at('2026-12-09T01:00:00Z'),
-      status: 'scheduled', ticketUrl: 'https://www.ticketmaster.com/resale/x', source: 'ticketmaster',
+      status: 'scheduled', ticketUrl: 'https://www.ticketmaster.com/resale/x', ticketIsResale: true, source: 'ticketmaster',
       externalIds: { ticketmasterId: 'G5v0' }, lastUpdated: at('2026-12-04T00:00:00Z'),
     };
     const artists = new Map<string, ArtistData>([
@@ -90,8 +90,8 @@ describe('the same show from Ticketmaster and from the venue', () => {
     const out = dedupeEvents([tmEvent, fromSite.event], artists, venues);
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({
-      id: 'tm-G5v0', ticketUrl: 'https://www.etix.com/ticket/p/1/test',
-      sourcePage: { label: 'thebroadberry.com' },
+      id: 'tm-G5v0', ticketUrl: 'https://www.etix.com/ticket/p/1/test', ticketIsResale: false,
+      resaleUrl: 'https://www.ticketmaster.com/resale/x', sourcePage: { label: 'thebroadberry.com' },
     });
   });
 });

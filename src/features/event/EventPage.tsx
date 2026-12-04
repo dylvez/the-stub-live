@@ -15,6 +15,7 @@ import { useEvent } from '@/hooks/useEvent';
 import { useTicketLookup } from '@/hooks/useTicketLookup';
 import { isTicketPurchaseUrl } from '@/utils/ticketUrl';
 import { formatPriceRange } from '@/utils/formatPrice';
+import { ticketButtonLabel } from '@/utils/ticketOutlets';
 import { generateEventBriefing } from '@/services/ai/briefings';
 import { getArtistDisplayImage } from '@/utils/artistImage';
 import type { AiEventBriefing } from '@/types';
@@ -219,11 +220,26 @@ export function EventPage(): React.JSX.Element {
               href={resolvedTicketUrl} target="_blank" rel="noopener noreferrer"
               icon={<Ticket className="w-4 h-4" aria-hidden="true" />}
             >
-              Tickets
+              {ticketButtonLabel(event)}
             </Button>
           )}
           <ShowbookButton show={prefillFromEvent(event, artist, venue)} />
         </div>
+        {hasTicketUrl && event.ticketIsResale && (
+          <p className="mb-2 text-sm text-stub-muted">
+            These are resale tickets on Ticketmaster, which can cost more than face value. The venue
+            may sell them for less.
+          </p>
+        )}
+        {hasTicketUrl && !event.ticketIsResale && event.resaleUrl && (
+          <p className="mb-2 text-sm text-stub-muted">
+            The Tickets button goes to the venue's own sale. Ticketmaster also has{' '}
+            <a href={event.resaleUrl} target="_blank" rel="noopener noreferrer" className="text-stub-text underline underline-offset-4">
+              resale tickets<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            , which can cost more than face value.
+          </p>
+        )}
         <div className="mb-6 flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="xs"
             onClick={handleShare} icon={<Share2 className="w-3.5 h-3.5" aria-hidden="true" />}

@@ -2,7 +2,7 @@
 
 Date: 2026-12-04. Status: S1 built, including a reader for Reveler's pages (see "S1 as built"
 below); not deployed. S2's "ask Reveler" route is set aside for now (Dylan: "we won't ask
-reveler anything directly yet"). S3 and S4 not started.
+reveler anything directly yet"). S1 deployed 2026-12-04. S3 built (see "S3 as built"). S4 not started.
 
 Dylan: "it's been several months since we started this, and it might be a good idea to see if
 there are other more recent data enrichment opportunities for the site. for instance, one of my
@@ -139,6 +139,27 @@ Broadberry site 63 shows (1 page not recognised), Ember 22, Canal Club 24, Galle
 **Tests**: `tests/unit/venue-reader.test.ts` (parsing, on made-up pages shaped like the real
 ones), `src/services/api/venueEvents.test.ts` (conversion, filtering, merging with Ticketmaster),
 rules tests for both collections.
+
+## S3 as built
+
+**Checked 2026-12-04.** Ticketmaster's Discovery data names where each show is sold, in an
+`outlets` list. Of 79 music listings within 30 miles of Richmond, 71 were on Ticketmaster's resale
+market (`tmMarketPlace`), including every show at The National, Altria Theater and the Carpenter
+Theatre, and 63 of those also named the venue's box office (`venueBoxOffice`, usually the venue's
+website). Only 8 were first-hand Ticketmaster sales (no outlets listed). The app's Tickets button
+used the event's `url`, which for these is the resale page. Ticketmaster's own resale page says
+the market is not the primary ticket provider and that resale prices may exceed face value.
+
+**Built** (`src/utils/ticketOutlets.ts`):
+
+- Resale listing with a box office: Tickets goes to the box office; the event page adds "Ticketmaster
+  also has resale tickets, which can cost more than face value", linking to the resale page.
+- Resale only: the button says "Resale tickets", and the event page says so in plain words.
+- First-hand Ticketmaster sales: unchanged.
+- When a venue's own site lists the same show (S1), its show page wins, and resale stays second.
+
+In the local feed afterwards, 2 of about 128 shows still went to resale (both labelled), against
+nearly all before. The Roadie never passes ticket links to the model, so it needed no change.
 
 ## Sources
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { ticketButtonLabel } from '@/utils/ticketOutlets';
 import type { VenueData } from '@/types';
 import { haversineDistance } from '@/utils/geo';
 import { useLocation as useAppLocation } from '@/contexts/LocationContext';
@@ -365,9 +366,9 @@ export function ArtistPage(): React.JSX.Element {
                             <span onClick={(e) => e.stopPropagation()}>
                               <Button variant="tinted" tintColor="amber" shape="pill" size="sm"
                                 href={event.ticketUrl} target="_blank" rel="noopener noreferrer"
-                                icon={<Ticket className="w-4 h-4" />}
+                                icon={<Ticket className="w-4 h-4" aria-hidden="true" />}
                               >
-                                Tickets
+                                {ticketButtonLabel(event)}
                               </Button>
                             </span>
                           )}

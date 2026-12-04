@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { ticketButtonLabel } from '@/utils/ticketOutlets';
 import { useNavigate } from 'react-router-dom';
 import { hashOf } from '@/features/journal/lib/format';
 import { MapPin, Users, Ticket } from 'lucide-react';
@@ -194,7 +195,7 @@ export function EventCard({
               href={resolvedTicketUrl} target="_blank" rel="noopener noreferrer"
               icon={<Ticket className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              Tickets
+              {ticketButtonLabel(event)}
             </Button>
           )}
           <ShowbookButton compact show={prefillFromCard({ artistName, venueName, date, eventId, artistId, venueId, artistImage, genres, venue })} />

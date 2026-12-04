@@ -18,6 +18,10 @@ export interface EventData {
   endTime?: Timestamp;
   status: EventStatus;
   ticketUrl?: string;
+  /** True when ticketUrl is a resale market, not a first-hand sale. */
+  ticketIsResale?: boolean;
+  /** Ticketmaster's resale page, when ticketUrl goes to a first-hand sale instead. */
+  resaleUrl?: string;
   priceRange?: EventPriceRange;
   ageRestriction?: string;
   source: string;

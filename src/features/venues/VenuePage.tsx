@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { ticketButtonLabel } from '@/utils/ticketOutlets';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
@@ -556,9 +557,9 @@ function EventRow({
             <span onClick={(e) => e.stopPropagation()}>
               <Button variant="tinted" tintColor="amber" shape="pill" size="sm"
                 href={event.ticketUrl} target="_blank" rel="noopener noreferrer"
-                icon={<Ticket className="w-4 h-4" />}
+                icon={<Ticket className="w-4 h-4" aria-hidden="true" />}
               >
-                Tickets
+                {ticketButtonLabel(event)}
               </Button>
             </span>
           )}

@@ -109,7 +109,14 @@ export function dedupeEvents(
     let winner = sourceRank(e) > sourceRank(existing) ? e : existing;
     const loser = winner === e ? existing : e;
     if (loser.source === VENUE_SOURCE && winner.source !== VENUE_SOURCE) {
-      winner = { ...winner, ticketUrl: loser.ticketUrl ?? winner.ticketUrl, sourcePage: loser.sourcePage, setTimes: loser.setTimes, soldOut: loser.soldOut };
+      const resaleUrl = winner.ticketIsResale ? winner.ticketUrl : winner.resaleUrl;
+      winner = {
+        ...winner,
+        ticketUrl: loser.ticketUrl ?? winner.ticketUrl,
+        ticketIsResale: loser.ticketUrl ? false : winner.ticketIsResale,
+        resaleUrl,
+        sourcePage: loser.sourcePage, setTimes: loser.setTimes, soldOut: loser.soldOut,
+      };
     }
     if (winner !== existing) {
       const idx = result.indexOf(existing);

@@ -1,4 +1,5 @@
 import { Timestamp } from 'firebase/firestore';
+import { ticketLinksFromTm, type TmOutlet } from '@/utils/ticketOutlets';
 import { apiFetch, apiKeys } from './config';
 import { sanitizeArtistImage } from '@/utils/artistImage';
 import type { EventData, ArtistData, VenueData, VenueType } from '@/types';
@@ -85,6 +86,8 @@ interface TmEvent {
   dates?: TmDates;
   priceRanges?: TmPriceRange[];
   ageRestrictions?: { legalAgeEnforced: boolean };
+  /** Where tickets are sold: the venue's box office, Ticketmaster's resale market, ... */
+  outlets?: TmOutlet[];
   _embedded?: {
     venues?: TmVenue[];
     attractions?: TmAttraction[];
@@ -251,7 +254,7 @@ export function mapTmEventToEventData(tm: TmEvent): EventData {
     doorsTime: undefined,
     showTime: Timestamp.fromDate(date),
     status: mapTmStatus(tm.dates?.status?.code),
-    ticketUrl: tm.url,
+    ...ticketLinksFromTm(tm.url, tm.outlets),
     priceRange: tm.priceRanges?.[0]
       ? { min: tm.priceRanges[0].min, max: tm.priceRanges[0].max, currency: tm.priceRanges[0].currency }
       : undefined,
