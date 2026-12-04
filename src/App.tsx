@@ -42,6 +42,8 @@ const PlaylistsPage = lazyPage(() => import('@/features/make/PlaylistsPage').the
 const StatsPage = lazyPage(() => import('@/features/journal/StatsPage').then((m) => m.StatsPage));
 const AskStubPage = lazyPage(() => import('@/features/recommendations/AskStubPage').then((m) => m.AskStubPage));
 const EventPage = lazyPage(() => import('@/features/event/EventPage').then((m) => m.EventPage));
+const TermsPage = lazyPage(() => import('@/features/legal/TermsPage').then((m) => m.TermsPage));
+const PrivacyPage = lazyPage(() => import('@/features/legal/PrivacyPage').then((m) => m.PrivacyPage));
 
 /**
  * A page that starts afresh for each id. Without this, going from one artist straight to
@@ -84,6 +86,8 @@ export default function App(): React.JSX.Element {
               <Route path="/venue/:id" element={<FreshFor page={VenuePage} />} />
               <Route path="/stub/:id" element={<ShowPage />} />
               <Route path="/user/:id" element={<UserProfilePage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
 
               {/* Protected — require sign-in */}
               <Route path="/create" element={<RequireAuth><CreateStubPage /></RequireAuth>} />

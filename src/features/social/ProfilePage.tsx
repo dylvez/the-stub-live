@@ -271,6 +271,12 @@ export function ProfilePage(): React.JSX.Element {
         <h2 id="your-data-h" className="uppercase font-display font-extrabold text-stub-text text-lg mb-3">Your data</h2>
         <ArchivePanel />
         <DeleteAccountPanel />
+        <p className="mt-4 text-sm text-stub-muted">
+          What the app keeps and who sees it:{' '}
+          <Link to="/privacy" className="text-stub-text underline underline-offset-4">Privacy</Link>
+          {' · '}
+          <Link to="/terms" className="text-stub-text underline underline-offset-4">Terms</Link>
+        </p>
       </section>
 
       {/* Sign out */}

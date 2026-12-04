@@ -958,3 +958,21 @@ Uncategorized.
 - Genre pictures now show only as an event page's header when the act has no photo; feed cards
   use the drawn poster. `tests/unit/artist-image.test.ts` checks every genre and manifest icon
   path points at a file that exists.
+
+## Terms and Privacy pages (2026-12-04)
+
+Dylan: "let's add a tos and privacy page". His choices: a separate contact address (not yet
+given; until it is set in `src/features/legal/legal.ts`, the pages say one is on its way and point
+to the Profile page's download and delete); run by Dylan Fulmer personally, in Richmond, Virginia;
+13 and older (under 18 with a parent's or guardian's permission); Virginia law.
+
+- `/privacy` and `/terms`, public, in plain words, from facts checked in the code on 2026-12-04:
+  what is stored (Google name, email and picture; profile; Showbook; daily usage counts; device-only
+  location, settings and offline copies), who sees what (Private; Public to signed-in people, photos
+  to anyone with the link; Friends only works like Private), each outside service and what it
+  receives, no ads, analytics or tracking, what account deletion removes, and the archive download.
+- Linked from the sign-in page's sentence and the Profile page's "Your data" section.
+- Not legal advice; worth a lawyer's read before the site is promoted widely.
+- Noticed while writing: the full stub form starts new shows as Public, while "I'm going", "I was
+  there" and imports start as Private. The page says so; whether the form should start Private is
+  Dylan's call.

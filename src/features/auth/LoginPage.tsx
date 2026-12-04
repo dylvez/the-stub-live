@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Music } from 'lucide-react';
 import { Button } from '@/components/ui';
@@ -78,8 +78,11 @@ export function LoginPage(): React.JSX.Element {
           Sign in with Google
         </Button>
 
-        <p className="text-xs text-stub-muted mt-6">
-          By signing in, you agree to our Terms of Service and Privacy Policy.
+        <p className="text-sm text-stub-muted mt-6">
+          By signing in, you agree to the{' '}
+          <Link to="/terms" className="text-stub-text underline underline-offset-4">Terms</Link>.
+          {' '}<Link to="/privacy" className="text-stub-text underline underline-offset-4">Privacy</Link>
+          {' '}explains what the app keeps and who sees it.
         </p>
 
         <button
