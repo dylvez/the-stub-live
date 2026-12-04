@@ -156,7 +156,7 @@ export function CommentSection({
             onChange={(e) => setNewComment(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
             placeholder="Add a comment"
-            className="flex-1 min-w-0 min-h-11 bg-stub-surface border rounded-full px-4 text-base text-stub-text
+            className="flex-1 min-w-0 min-h-11 bg-stub-surface border rounded-md px-4 text-base text-stub-text
               placeholder:text-stub-muted"
           />
           <button

@@ -14,8 +14,8 @@ export function TopBar(): React.JSX.Element {
 
   return (
     <>
-      <header className="sticky top-0 z-20 bg-stub-bg/95 backdrop-blur-md border-b border-stub-border">
-        <div className="flex items-center justify-between px-4 py-3 max-w-5xl mx-auto">
+      <header className="sticky top-0 z-20 bg-stub-bg border-b border-stub-border-light">
+        <div className="flex items-center justify-between gap-2 px-4 py-2 max-w-5xl mx-auto">
           <button
             onClick={() => {
               if (window.location.pathname === '/') {
@@ -26,11 +26,11 @@ export function TopBar(): React.JSX.Element {
               }
             }}
             aria-label="The Stub Live, home"
-            className="flex min-h-11 items-center gap-2"
+            className="flex min-h-11 shrink-0 items-center gap-2"
           >
-            <img width={32} height={32} src="/images/logo-stub-v4.jpg" alt="" className="w-8 h-8 rounded-lg hidden sm:block" />
-            <span className="font-display font-bold text-stub-text text-sm tracking-tight">
-              THE STUB LIVE
+            <img width={28} height={28} src="/images/logo-stub-v4.jpg" alt="" className="h-7 w-7 rounded-md" />
+            <span className="hidden min-[360px]:inline font-display text-lg font-extrabold uppercase leading-none tracking-wide text-stub-text whitespace-nowrap">
+              The Stub Live
             </span>
           </button>
 
@@ -46,21 +46,23 @@ export function TopBar(): React.JSX.Element {
               <>
                 <button
                   onClick={() => navigate('/search')}
-                  className="p-2 text-stub-muted hover:text-stub-text transition-colors rounded-lg hover:bg-stub-surface"
+                  type="button"
+                  className="inline-flex h-11 w-11 items-center justify-center text-stub-muted hover:text-stub-text transition-colors rounded-md hover:bg-stub-surface"
                   aria-label="Search"
                 >
-                  <Search className="w-5 h-5" />
+                  <Search className="w-5 h-5" aria-hidden="true" />
                 </button>
                 <button
                   onClick={() => navigate('/profile')}
+                  type="button"
                   aria-label="Your profile"
-                  className="w-8 h-8 rounded-full overflow-hidden ml-1 border-2 border-transparent hover:border-stub-amber transition-colors"
+                  className="h-9 w-9 shrink-0 rounded-md overflow-hidden border-2 border-stub-border-light hover:border-stub-amber transition-colors"
                 >
                   {user.photoURL ? (
                     <img src={user.photoURL} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-stub-amber to-stub-coral flex items-center justify-center">
-                      <span className="text-xs font-bold text-stub-bg">
+                    <div className="w-full h-full bg-stub-amber flex items-center justify-center">
+                      <span className="font-display text-base font-extrabold text-stub-bg">
                         {(user.displayName ?? 'U').charAt(0)}
                       </span>
                     </div>
@@ -68,9 +70,9 @@ export function TopBar(): React.JSX.Element {
                 </button>
               </>
             ) : (
-              <Button variant="primary" shape="pill" size="sm"
+              <Button variant="primary" size="sm"
                 onClick={() => navigate('/login')}
-                icon={<LogIn className="w-3.5 h-3.5" />}
+                icon={<LogIn className="w-3.5 h-3.5" aria-hidden="true" />}
               >
                 Sign In
               </Button>

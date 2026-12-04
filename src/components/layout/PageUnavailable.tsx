@@ -17,11 +17,11 @@ export function PageUnavailable(): React.JSX.Element {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="inline-flex min-h-11 items-center rounded-full bg-stub-amber px-5 font-semibold text-stub-bg"
+          className="inline-flex min-h-11 items-center rounded-md bg-stub-amber px-5 font-semibold text-stub-bg"
         >
           Reload
         </button>
-        <Link to="/" className="inline-flex min-h-11 items-center rounded-full border border-stub-border-light px-5 font-semibold">
+        <Link to="/" className="inline-flex min-h-11 items-center rounded-md border border-stub-border-light px-5 font-semibold">
           Go home
         </Link>
       </div>

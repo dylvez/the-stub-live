@@ -196,13 +196,13 @@ export function VenuePage(): React.JSX.Element {
           type="button"
           aria-label="Back"
           onClick={() => navigate(-1)}
-          className="absolute top-4 left-4 p-2 bg-stub-bg/60 backdrop-blur-sm rounded-full text-stub-text"
+          className="absolute top-4 left-4 inline-flex h-11 w-11 items-center justify-center rounded-md border-2 border-stub-text bg-stub-bg text-stub-text hover:bg-stub-surface-hover"
         >
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
         <div className="absolute bottom-4 left-4 right-4">
           <Badge variant="cyan" className="mb-2">{venue.venueType}</Badge>
-          <h1 className="font-display font-bold text-stub-text text-2xl drop-shadow-lg">{venue.name}</h1>
+          <h1 className="sb-display sb-print text-4xl sm:text-5xl text-stub-text break-words">{venue.name}</h1>
           <p className="text-sm text-stub-muted mt-1 flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5" />
             {venue.address}, {venue.city}, {venue.state}
@@ -335,13 +335,13 @@ export function VenuePage(): React.JSX.Element {
             <div className="space-y-2 text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-stub-muted">Wheelchair Accessible</span>
-                <span className={venue.accessibility.wheelchairAccessible ? 'text-green-400' : 'text-stub-muted'}>
+                <span className={venue.accessibility.wheelchairAccessible ? 'text-stub-green' : 'text-stub-muted'}>
                   {venue.accessibility.wheelchairAccessible ? 'Yes' : 'Unknown'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-stub-muted">Assistive Listening</span>
-                <span className={venue.accessibility.assistiveListening ? 'text-green-400' : 'text-stub-muted'}>
+                <span className={venue.accessibility.assistiveListening ? 'text-stub-green' : 'text-stub-muted'}>
                   {venue.accessibility.assistiveListening ? 'Yes' : 'Unknown'}
                 </span>
               </div>
@@ -355,27 +355,24 @@ export function VenuePage(): React.JSX.Element {
         <section className="mb-6">
           <div className="flex flex-wrap items-center gap-1 mb-4 border-b border-stub-border">
             {([
-              { key: 'upcoming' as const, icon: Calendar, label: 'Upcoming Shows', count: upcomingEvents.length },
-              { key: 'recent' as const, icon: Clock, label: 'Recent Shows', count: allPastEvents.length },
-              { key: 'youtube' as const, icon: Video, label: `YouTube: ${venue.name}`, count: 0 },
+              { key: 'upcoming' as const, icon: Calendar, label: 'Upcoming', count: upcomingEvents.length },
+              { key: 'recent' as const, icon: Clock, label: 'Past', count: allPastEvents.length },
+              { key: 'youtube' as const, icon: Video, label: 'Videos', count: 0 },
             ]).map(({ key, icon: Icon, label, count }) => (
               <button
                 key={key}
                 type="button"
                 aria-pressed={showsTab === key}
                 onClick={() => setShowsTab(key)}
-                className={`flex items-center gap-1.5 px-3 py-2 text-sm font-semibold transition-colors border-b-2 -mb-px
+                className={`flex min-h-11 items-center gap-1.5 px-2 font-mono text-xs uppercase tracking-wider transition-colors border-b-2 -mb-px
                   ${showsTab === key
-                    ? 'text-stub-amber border-stub-amber'
+                    ? 'text-stub-amber border-stub-amber font-semibold'
                     : 'text-stub-muted border-transparent hover:text-stub-text'}`}
               >
                 <Icon className="w-4 h-4" aria-hidden="true" />
-                <span className="truncate max-w-[120px]">{label}</span>
+                <span>{label}</span>
                 {count > 0 && (
-                  <span className={`text-xs font-mono px-1.5 py-0.5 rounded-full
-                    ${showsTab === key ? 'bg-stub-amber/15 text-stub-amber' : 'bg-stub-border text-stub-muted'}`}>
-                    {count}
-                  </span>
+                  <span className="text-stub-muted">{count}</span>
                 )}
               </button>
             ))}

@@ -120,7 +120,7 @@ export function UserProfilePage(): React.JSX.Element {
 
       {/* Public stubs */}
       <div className="px-4">
-        <h2 className="font-display font-bold text-stub-text text-lg mb-3 flex items-center gap-2">
+        <h2 className="uppercase font-display font-extrabold text-stub-text text-lg mb-3 flex items-center gap-2">
           <Ticket className="w-5 h-5 text-stub-amber" />
           Shows
           <span className="text-xs font-mono text-stub-muted ml-auto">{stubs.length}</span>

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ArrowLeft, Send, Sparkles, Music } from 'lucide-react';
+import { ArrowLeft, Send } from 'lucide-react';
 import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
 import { httpsCallable } from 'firebase/functions';
 import { motion } from 'framer-motion';
@@ -155,12 +155,9 @@ export function AskStubPage(): React.JSX.Element {
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-stub-amber to-stub-coral flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-stub-bg" />
-          </div>
           <div>
-            <h1 className="font-display font-bold text-stub-text text-sm">The Roadie</h1>
-            <p className="text-xs text-stub-muted">Your concert discovery assistant</p>
+            <h1 className="sb-display sb-print text-4xl text-stub-text">The Roadie</h1>
+            <p className="mt-1 font-mono text-xs text-stub-muted">Asks about shows near you</p>
           </div>
         </div>
       </div>
@@ -169,10 +166,7 @@ export function AskStubPage(): React.JSX.Element {
       <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with The Roadie" className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages.length === 0 && (
           <div className="text-center py-12">
-            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-stub-amber/20 to-stub-coral/20 flex items-center justify-center mx-auto mb-4">
-              <Music className="w-8 h-8 text-stub-amber" />
-            </div>
-            <h2 className="font-display font-bold text-stub-text text-lg mb-2">What should I see?</h2>
+            <h2 className="uppercase font-display font-extrabold text-stub-text text-lg mb-2">What should I see?</h2>
             <p className="text-sm text-stub-muted mb-6 max-w-xs mx-auto">
               Ask me anything about upcoming shows in {location.city}. I know what's happening and can help you find your next great concert.
             </p>
@@ -181,7 +175,7 @@ export function AskStubPage(): React.JSX.Element {
                 <button
                   key={prompt}
                   onClick={() => handleSend(prompt)}
-                  className="w-full text-left px-4 py-3 bg-stub-surface border border-stub-border rounded-xl text-sm text-stub-text
+                  className="w-full text-left px-4 py-3 bg-stub-surface border-2 border-stub-border-light hover:border-stub-text rounded-lg text-sm text-stub-text
                     hover:border-stub-amber/50 hover:bg-stub-surface transition-colors"
                 >
                   <span className="text-stub-amber mr-1.5">✦</span>
@@ -199,7 +193,7 @@ export function AskStubPage(): React.JSX.Element {
             animate={{ opacity: 1, y: 0 }}
             className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
-            <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed
+            <div className={`max-w-[85%] rounded-lg px-4 py-3 text-sm leading-relaxed
               ${msg.role === 'user'
                 ? 'bg-stub-amber text-stub-bg rounded-br-md'
                 : 'bg-stub-surface border border-stub-border text-stub-text rounded-bl-md'
@@ -212,7 +206,7 @@ export function AskStubPage(): React.JSX.Element {
 
         {isLoading && (
           <div className="flex justify-start">
-            <div className="bg-stub-surface border border-stub-border rounded-2xl rounded-bl-md px-4 py-3">
+            <div className="bg-stub-surface border border-stub-border rounded-lg rounded-bl-md px-4 py-3">
               <BrandedSpinner size={16} className="text-stub-amber" />
             </div>
           </div>
@@ -246,7 +240,7 @@ export function AskStubPage(): React.JSX.Element {
             placeholder="Ask about upcoming shows..."
             aria-label="Your question"
             disabled={isLoading}
-            className="flex-1 bg-stub-surface border border-stub-border rounded-full px-4 py-2.5 text-sm text-stub-text
+            className="flex-1 bg-stub-surface border border-stub-border rounded-md px-4 py-2.5 text-sm text-stub-text
               placeholder:text-stub-muted/50 focus:outline-none focus:border-stub-amber/50 transition-colors
               disabled:opacity-50"
           />
@@ -254,7 +248,7 @@ export function AskStubPage(): React.JSX.Element {
             type="submit"
             disabled={!input.trim() || isLoading}
             aria-label="Send"
-            className="p-2.5 bg-stub-amber text-stub-bg rounded-full hover:bg-stub-amber/90 transition-colors
+            className="p-2.5 bg-stub-amber text-stub-bg rounded-md hover:bg-stub-amber/90 transition-colors
               disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <Send className="w-4 h-4" aria-hidden="true" />

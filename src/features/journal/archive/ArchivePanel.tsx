@@ -9,7 +9,7 @@ import { useMyStubs } from '../useMyStubs';
 import { archiveCsv, archiveJson, archiveReadme, photoFilesFor, photoYears } from './archive';
 
 const encoder = new TextEncoder();
-const button = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-stub-amber px-4 font-semibold text-stub-amber hover:bg-stub-amber/10';
+const button = 'inline-flex min-h-11 items-center gap-2 rounded-md border border-stub-amber px-4 font-semibold text-stub-amber hover:bg-stub-amber/10';
 
 function save(entries: ZipEntry[], fileName: string): void {
   const url = URL.createObjectURL(new Blob([zipBytes(entries) as BlobPart], { type: 'application/zip' }));

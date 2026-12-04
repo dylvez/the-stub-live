@@ -13,8 +13,8 @@ interface FilterChipProps {
 
 const activeStyles: Record<ChipColor, string> = {
   amber: 'bg-stub-amber text-stub-bg font-semibold',
-  cyan: 'bg-stub-cyan text-stub-bg font-semibold',
-  coral: 'bg-stub-coral text-stub-bg font-semibold',
+  cyan: 'bg-stub-amber text-stub-bg font-semibold',
+  coral: 'bg-stub-amber text-stub-bg font-semibold',
 };
 
 export function FilterChip({
@@ -30,10 +30,10 @@ export function FilterChip({
       type="button"
       aria-pressed={isActive}
       onClick={onClick}
-      className={`px-3 py-1 text-xs rounded-full border whitespace-nowrap transition-colors inline-flex items-center gap-1.5 font-medium
+      className={`min-h-8 px-3 py-1 text-xs rounded-md border-2 whitespace-nowrap transition-colors inline-flex items-center gap-1.5 font-medium
         ${isActive
-          ? `${activeStyles[activeColor]} border-transparent forced-colors:underline`
-          : 'bg-stub-surface text-stub-muted border-stub-border hover:text-stub-text hover:border-stub-amber/30'
+          ? `${activeStyles[activeColor]} border-stub-amber forced-colors:underline`
+          : 'bg-transparent text-stub-text border-stub-border-light hover:border-stub-text'
         }`}
     >
       {icon && <span className="shrink-0">{icon}</span>}

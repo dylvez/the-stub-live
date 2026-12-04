@@ -762,3 +762,108 @@ Node 22 (300 s timeout, at most 5 instances, 512 MiB); called with no sign-in it
 
 **Not checked live:** anything signed in. Account deletion has never been run on the live
 project, and should not be tried on Dylan's account.
+
+## Phase F: one look (proposed 2026-12-04)
+
+Dylan, after a phone-size tour of the screens: "I still think we can do some UI improvements."
+The tour found the app wearing two styles: Showbook, Stats and Make have a hard-edged poster
+look, and the rest has soft rounded cards with glows and pill buttons. His choices: **the poster
+look everywhere**, plus four fixes (bottom bar and header, tabs that fit, tidier action buttons,
+lighter home and profile).
+
+### The rules (taken from what Showbook already does)
+
+- **Page titles:** `sb-display sb-print`, uppercase Big Shoulders with the two-ink misprint
+  shadow. Section headings: Big Shoulders, uppercase, extra-bold, no shadow.
+- **Boxes:** square-cornered (`rounded-lg`, 8px at most), a 2px edge in the text colour for
+  anything you can press, a 1px hairline for plain containers. No glows, no gradients, no
+  coloured tints behind cards.
+- **Buttons:** one primary per screen, solid amber with dark text; others outlined 2px; text
+  links underlined. No pill shapes. All at least 44px tall on touch screens.
+- **Labels and metadata:** IBM Plex Mono, uppercase and spaced for labels (VENUE, DATE),
+  normal case for values.
+- **Tabs:** the Showbook tab style everywhere (mono caps, underline on the chosen one).
+- **Show cards in discovery** become ticket stubs: a date block on the left (day, month,
+  weekday in mono), a dashed perforation, the act in display type, the venue in mono, and one
+  row of actions. Artist photos stay where there is a real one, framed with the 2px edge; where
+  there is none, the drawn show art replaces the stock genre picture.
+- **Colour** stays as in Phase C; amber is the accent, violet and cyan only for small marks.
+
+### Screens
+
+1. **Shared pieces first:** `Button`, `Card`, `Badge`, `FilterChip`, tabs, page and section
+   headings, the event card. Most screens follow from these.
+2. **Top bar:** the wordmark in display type at a readable size, the location button square
+   and quieter. **Bottom bar:** line icons (home, search, ticket, sparkle) instead of emoji,
+   mono caps labels, the chosen tab marked by colour, weight and a bar, not colour alone.
+3. **Home:** a one-line location note ("Near Richmond, VA · Use my location · Change"),
+   ticket-stub show cards about a third shorter, genre filters next to the list they filter.
+4. **Artist and venue:** poster-style header; tabs that fit on one row (Upcoming · Past ·
+   Videos); history and briefing in the same boxes.
+5. **Event:** two main actions (Tickets, I'm going) on one row; Share, Directions and the
+   artist and venue links as a smaller row of outlined buttons.
+6. **Search, The Roadie, sign-in, Profile:** same headings, boxes and buttons. Profile keeps
+   who you are, theme and "Your data"; the counts and recent shows it repeats from Showbook go,
+   replaced by one link to Showbook.
+7. **Show page:** Delete moves off the top, beside Edit at the bottom of the page.
+
+Checked as before: axe in all three themes, keyboard, 320px, forced colours, Reduce Motion,
+plus a before-and-after phone-size tour for Dylan to look at. Contrast stays guarded by the
+test. Only the site deploys; no functions or data change.
+
+## Phase F as built (2026-12-04)
+
+Deployed 2026-12-04 (see the end of this section); not committed. Site only.
+
+### What changed
+
+- **Shared pieces.** `Button`: square corners, outlined in its own colour (one solid amber
+  primary), no hover zoom, at least 32/36/44/48px tall by size. `Card`: no glows, gradients or
+  tints; a hairline box, or a 2px edge when it can be pressed. `Badge`: mono capitals in a
+  square box. `FilterChip`: square, 2px edge, amber when chosen. `SectionHeader` and every h2/h3
+  on the older screens: uppercase Big Shoulders, extra-bold. About 30 hand-drawn pills and
+  rounded boxes squared off.
+- **Top bar:** logo and "The Stub Live" in display type (logo only under 360px wide), a quieter
+  location button showing the city (the state stays in its spoken name), square avatar.
+  **Bottom bar:** line icons for the emoji, mono capital labels, the current tab marked by an
+  amber bar, colour and weight.
+- **Home:** a one-line location note; the Popular Venues / Tonight switch as underlined tabs;
+  the List/Map switch and genre filters moved under "Upcoming Shows", the list they filter.
+  **Show cards are ticket stubs:** a date block (month, day, weekday, time) as the stub, a
+  dashed perforation, the act in display type, the venue in mono, a real photo only where there
+  is one (no stock genre or venue pictures), compact Tickets and Showbook buttons, one genre.
+  124px tall, down from about 185. The date block is the keyboard way into the event, named in
+  the order it is shown ("Dec 4 Fri") for voice control, with its focus ring drawn inside the
+  card so it is never clipped.
+- **Artist, venue, event:** titles in the misprint style; square, solid back buttons; tabs
+  Upcoming · Past · Videos on one row in mono capitals.
+- **Event:** two main actions (Tickets, solid; I'm going), then Share and Directions as small
+  outlined buttons. The artist and venue buttons went: the header already links to both.
+- **The Roadie and Profile:** misprint titles; no gradient circles; square avatar. Profile
+  keeps who you are, theme and "Your data", and links once to the Showbook (with the show count)
+  instead of repeating its numbers and recent shows.
+- **Show page:** Delete is no longer at the top; "Edit this show" and "Delete this show" sit at
+  the bottom of the page (Edit stays at the top too).
+- **Fixed on the way:** the venue page's "Yes" for wheelchair access used a raw Tailwind green
+  that nearly vanished in the light themes (1.7:1); it now uses the theme's green.
+
+### Checked
+
+- Build; 425 unit tests and 55 rules tests; lint at the same 13 errors as before; the contrast
+  test passes.
+- axe in all three themes on 15 screens (home, search empty and with results, artist, venue,
+  event, profile, public profile, The Roadie, the form, Showbook, stats, a show page, Make,
+  not found): no violations after the green fix.
+- 320px: no sideways scrolling on 11 screens. Keyboard: the date block takes focus with a full,
+  unclipped ring. Forced colours (light and dark) and Reduce Motion on 11 screens: no problems.
+- A before-and-after phone-size tour (390px, Night) of 20 screens.
+
+**Not checked:** a real phone, a screen reader by ear, the live site.
+
+### Deployed (2026-12-04)
+
+With Dylan's "Yes, deploy it": hosting only. **Checked live afterwards**, at 390px as a guest:
+the site serves the new build; the home feed shows 17 ticket-stub cards, each with its
+perforation; the bottom bar has its four line icons; nothing scrolls sideways; no console
+errors. The browser pane is in light mode, so it showed Stage light, as decided ("keep
+following device").

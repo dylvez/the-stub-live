@@ -25,15 +25,9 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
   pressable?: boolean;
 }
 
-const accentBorder: Record<AccentColor, string> = {
-  amber: 'border-stub-amber/30 hover:border-stub-amber/50',
-  coral: 'border-stub-coral/30 hover:border-stub-coral/50',
-  cyan: 'border-stub-cyan/30 hover:border-stub-cyan/50',
-  violet: 'border-stub-violet/30 hover:border-stub-violet/50',
-  green: 'border-stub-green/30 hover:border-stub-green/50',
-  orange: 'border-stub-orange/30 hover:border-stub-orange/50',
-};
-
+// The poster look (Phase F): a hairline box for plain content; a 2px edge in the control
+// colour for anything you can press. `glow` and `accent` are still accepted from callers but no
+// longer tint or glow: one quiet box style everywhere.
 export function Card({
   children,
   hover = false,
@@ -45,7 +39,8 @@ export function Card({
   className = '',
   ...props
 }: CardProps): React.JSX.Element {
-  const borderClass = accent ? accentBorder[accent] : 'border-stub-border';
+  void glow; void accent;
+  const interactive = hover || pressable;
   const control = pressable && props.onClick
     ? {
         role: props.role ?? 'button',
@@ -62,10 +57,8 @@ export function Card({
     : {};
   return (
     <div
-      className={`bg-stub-surface rounded-xl border paper-grain
-        ${borderClass}
-        ${hover ? 'hover:bg-stub-surface-hover hover:border-stub-border-light transition-colors cursor-pointer' : ''}
-        ${glow ? `glow-${glow}` : ''}
+      className={`bg-stub-surface rounded-lg
+        ${interactive ? 'border-2 border-stub-border-light hover:border-stub-text hover:bg-stub-surface-hover transition-colors cursor-pointer' : 'border border-stub-border'}
         ${torn ? 'torn-edge-right' : ''}
         ${padding ? 'p-4' : ''}
         ${className}`}

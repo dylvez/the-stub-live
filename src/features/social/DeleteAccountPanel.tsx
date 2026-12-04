@@ -72,7 +72,7 @@ export function DeleteAccountPanel(): React.JSX.Element {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="inline-flex min-h-11 items-center rounded-full border border-stub-coral px-4 font-semibold text-stub-coral hover:bg-stub-coral/10"
+        className="inline-flex min-h-11 items-center rounded-md border border-stub-coral px-4 font-semibold text-stub-coral hover:bg-stub-coral/10"
       >
         Delete my account…
       </button>
@@ -111,7 +111,7 @@ export function DeleteAccountPanel(): React.JSX.Element {
             <button
               type="submit"
               aria-disabled={!ready || busy}
-              className={`inline-flex min-h-11 items-center rounded-full px-5 font-semibold
+              className={`inline-flex min-h-11 items-center rounded-md px-5 font-semibold
                 ${ready && !busy ? 'bg-stub-coral text-stub-bg' : 'border border-stub-border-light text-stub-muted cursor-not-allowed'}`}
             >
               {busy ? 'Deleting…' : 'Delete my account'}
@@ -120,7 +120,7 @@ export function DeleteAccountPanel(): React.JSX.Element {
               type="button"
               onClick={close}
               disabled={busy}
-              className="inline-flex min-h-11 items-center rounded-full border border-stub-border-light px-5 font-semibold"
+              className="inline-flex min-h-11 items-center rounded-md border border-stub-border-light px-5 font-semibold"
             >
               Keep my account
             </button>

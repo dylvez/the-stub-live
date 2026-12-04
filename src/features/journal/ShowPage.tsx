@@ -276,11 +276,6 @@ export function ShowPage(): React.JSX.Element {
               <button type="button" onClick={() => { setCopied(false); setShareOpen(true); }} className={quietButton}>Share</button>
             )}
             {isOwner && <Link to={editLink} className={quietButton}>Edit</Link>}
-            {isOwner && (
-              <button type="button" onClick={() => { setDeleteError(''); setDeleteOpen(true); }} className={`${quietButton} border-stub-coral text-stub-coral`}>
-                Delete
-              </button>
-            )}
           </div>
         </div>
       </header>
@@ -466,6 +461,17 @@ export function ShowPage(): React.JSX.Element {
             </Link>
           ) : <span />}
         </nav>
+      )}
+
+      {/* Changing or removing this show, kept away from the top so Delete is never the first
+          thing a thumb finds. */}
+      {isOwner && (
+        <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-stub-border pt-4">
+          <Link to={editLink} className={quietButton}>Edit this show</Link>
+          <button type="button" onClick={() => { setDeleteError(''); setDeleteOpen(true); }} className={`${quietButton} border-stub-coral text-stub-coral`}>
+            Delete this show
+          </button>
+        </div>
       )}
 
       <ModalDialog open={shareOpen} title="Share this show" onClose={() => setShareOpen(false)}>

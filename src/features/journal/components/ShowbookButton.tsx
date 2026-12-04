@@ -10,9 +10,11 @@ import { addGoing, removeGoing } from '../showbookActions';
 
 interface ShowbookButtonProps {
   show: ShowPrefill;
+  /** Smaller, for dense lists such as the home feed's cards. */
+  compact?: boolean;
 }
 
-const pill = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border border-transparent px-3 text-sm font-medium transition-colors';
+const pillBase = 'inline-flex items-center rounded-md border-2 border-current font-semibold transition-colors';
 
 /**
  * The one way into your Showbook from any show in the app, in three states:
@@ -21,13 +23,14 @@ const pill = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border borde
  *   "In your Showbook" the show is already there: links to it.
  * Clicks stop here, so a card around it does not also open.
  */
-export function ShowbookButton({ show }: ShowbookButtonProps): React.JSX.Element | null {
+export function ShowbookButton({ show, compact = false }: ShowbookButtonProps): React.JSX.Element | null {
   const { user } = useAuth();
   const { stubs, loading } = useMyStubs();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   const [message, setMessage] = useState('');
+  const pill = `${pillBase} ${compact ? 'min-h-8 gap-1 px-2 text-xs' : 'min-h-9 gap-1.5 px-3 text-sm'}`;
   // After an add or an undo the control changes element (button ↔ link). Focus follows it
   // there once it has that state, so a keyboard user is not dropped back at the top.
   const [focusWhen, setFocusWhen] = useState<ButtonState['kind'] | null>(null);
@@ -94,7 +97,7 @@ export function ShowbookButton({ show }: ShowbookButtonProps): React.JSX.Element
   let element: React.JSX.Element;
   if (state.kind === 'in-showbook') {
     element = (
-      <Link ref={setControl} to={`/stub/${state.stub.id}`} onClick={stop} className={`${pill} bg-stub-green/15 text-stub-green hover:bg-stub-green/25`}>
+      <Link ref={setControl} to={`/stub/${state.stub.id}`} onClick={stop} className={`${pill} text-stub-green hover:bg-stub-green/10`}>
         <Check className="h-4 w-4" aria-hidden="true" />
         {state.stub.status === 'going' ? "You're going" : 'In your Showbook'}
         <span className="sr-only">: {about}</span>
@@ -102,7 +105,7 @@ export function ShowbookButton({ show }: ShowbookButtonProps): React.JSX.Element
     );
   } else if (state.kind === 'going') {
     element = (
-      <button ref={setControl} type="button" onClick={(e) => { stop(e); void goTo(); }} aria-disabled={busy} className={`${pill} bg-stub-violet/15 text-stub-violet hover:bg-stub-violet/25`}>
+      <button ref={setControl} type="button" onClick={(e) => { stop(e); void goTo(); }} aria-disabled={busy} className={`${pill} text-stub-violet hover:bg-stub-violet/10`}>
         <CalendarPlus className="h-4 w-4" aria-hidden="true" />
         {busy ? 'Adding…' : "I'm going"}
         <span className="sr-only">: {about}</span>
@@ -110,7 +113,7 @@ export function ShowbookButton({ show }: ShowbookButtonProps): React.JSX.Element
     );
   } else {
     element = (
-      <Link ref={setControl} to={wasThereUrl(show)} state={show.setlist ? { setlist: show.setlist } : undefined} onClick={stop} className={`${pill} bg-stub-violet/15 text-stub-violet hover:bg-stub-violet/25`}>
+      <Link ref={setControl} to={wasThereUrl(show)} state={show.setlist ? { setlist: show.setlist } : undefined} onClick={stop} className={`${pill} text-stub-violet hover:bg-stub-violet/10`}>
         <PenLine className="h-4 w-4" aria-hidden="true" />
         I was there
         <span className="sr-only">: {about}</span>

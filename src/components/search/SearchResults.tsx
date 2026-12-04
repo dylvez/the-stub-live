@@ -77,7 +77,7 @@ export function SearchResults({
               <button
                 key={key}
                 onClick={() => onCategoryChange?.(key)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors
                   ${isActive
                     ? 'bg-stub-amber text-stub-bg'
                     : 'bg-stub-surface text-stub-muted border border-stub-border hover:border-stub-amber/50 hover:text-stub-text'
@@ -120,7 +120,7 @@ export function SearchResults({
                 key={event.id}
                 initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-center gap-3 p-3 bg-stub-surface rounded-xl border border-stub-border
+                className="flex items-center gap-3 p-3 bg-stub-surface rounded-lg border border-stub-border
                   hover:border-stub-amber/50 transition-colors"
               >
                 <button
@@ -189,7 +189,7 @@ export function SearchResults({
               initial={{ opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               onClick={() => onArtistClick?.(artist)}
-              className="w-full text-left flex items-center gap-3 p-3 bg-stub-surface rounded-xl border border-stub-border
+              className="w-full text-left flex items-center gap-3 p-3 bg-stub-surface rounded-lg border border-stub-border
                 hover:border-stub-amber/50 transition-colors"
             >
               <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0">
@@ -221,7 +221,7 @@ export function SearchResults({
               initial={{ opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               onClick={() => onVenueClick?.(venue)}
-              className="w-full text-left flex items-center gap-3 p-3 bg-stub-surface rounded-xl border border-stub-border
+              className="w-full text-left flex items-center gap-3 p-3 bg-stub-surface rounded-lg border border-stub-border
                 hover:border-stub-amber/50 transition-colors"
             >
               <div className="w-11 h-11 rounded-lg bg-stub-border flex items-center justify-center text-stub-muted">

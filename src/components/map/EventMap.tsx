@@ -65,7 +65,7 @@ export function EventMap({
 
   if (!isLoaded) {
     return (
-      <div className="flex items-center justify-center h-96 bg-stub-surface rounded-xl border border-stub-border">
+      <div className="flex items-center justify-center h-96 bg-stub-surface rounded-lg border border-stub-border">
         <div className="w-8 h-8 border-2 border-stub-amber border-t-transparent rounded-full animate-spin" aria-hidden="true" />
         <span className="sr-only" role="status">Loading the map</span>
       </div>
@@ -77,7 +77,7 @@ export function EventMap({
     <p className="text-sm text-stub-muted">
       Every show on this map is also in the List view, which works with a keyboard and screen reader.
     </p>
-    <div className="rounded-xl overflow-hidden border border-stub-border h-[500px]">
+    <div className="rounded-lg overflow-hidden border border-stub-border h-[500px]">
       <GoogleMap
         mapContainerStyle={{ width: '100%', height: '100%' }}
         center={{ lat: centerLat, lng: centerLng }}

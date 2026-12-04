@@ -4,18 +4,15 @@ import { DeleteAccountPanel } from './DeleteAccountPanel';
 import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Ticket, MapPin, Music, LogOut, Edit2, Check, X, Star, Link2, ExternalLink, ChevronRight,
+  MapPin, LogOut, Edit2, Check, X, Link2, ExternalLink, ChevronRight,
 } from 'lucide-react';
 import { doc, Timestamp, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { Card, Button, Input } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
 import { db } from '@/services/firebase/config';
-import { ShowArt } from '@/features/journal/components/ShowCard';
-import { formatShowDate } from '@/features/journal/lib/format';
 import { sortStubs } from '@/features/journal/lib/filters';
 import { useMyStubs } from '@/features/journal/useMyStubs';
-import { artistKeys } from '@/features/journal/lib/artists';
 import { THEMES, setTheme, useTheme } from '@/utils/theme';
 import type { SocialLinks } from '@/types';
 
@@ -41,15 +38,6 @@ export function ProfilePage(): React.JSX.Element {
 
   // The same numbers as the Showbook: shows you were at, not ones you are only going to.
   const attended = useMemo(() => sortStubs(stubs.filter((s) => s.status !== 'going'), 'date', 'descending'), [stubs]);
-  const computedStats = useMemo(() => {
-    const artistSet = new Set<string>();
-    const venueSet = new Set<string>();
-    for (const s of attended) {
-      for (const key of artistKeys(s.artistName ?? '')) artistSet.add(key);
-      if (s.venueName) venueSet.add(s.venueName.toLowerCase());
-    }
-    return { totalShows: attended.length, totalArtists: artistSet.size, totalVenues: venueSet.size };
-  }, [attended]);
 
   async function handleSignOut(): Promise<void> {
     await signOut();
@@ -95,17 +83,17 @@ export function ProfilePage(): React.JSX.Element {
       <Helmet><title>Your profile — The Stub Live</title></Helmet>
       <div className="flex items-start justify-between mb-6">
         <div className="flex items-center gap-3">
-          <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-stub-amber">
+          <div className="w-16 h-16 shrink-0 rounded-md overflow-hidden border-2 border-stub-text">
             {avatar ? (
               <img src={avatar} alt={displayName} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-stub-amber to-stub-coral flex items-center justify-center">
-                <span className="text-2xl font-display font-bold text-stub-bg">{displayName.charAt(0)}</span>
+              <div className="w-full h-full bg-stub-amber flex items-center justify-center">
+                <span className="text-3xl font-display font-extrabold text-stub-bg">{displayName.charAt(0)}</span>
               </div>
             )}
           </div>
           <div>
-            <h1 className="font-display font-bold text-stub-text text-xl">{displayName}</h1>
+            <h1 className="sb-display sb-print text-4xl text-stub-text break-words">{displayName}</h1>
             {isEditing ? (
               <div className="flex items-center gap-1 mt-0.5">
                 <span className="text-sm text-stub-muted" aria-hidden="true">@</span>
@@ -217,7 +205,7 @@ export function ProfilePage(): React.JSX.Element {
                   href={`${urlBase}${links![key]}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-stub-surface border border-stub-border rounded-full text-xs text-stub-muted hover:text-stub-text hover:border-stub-amber/50 transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-stub-surface border border-stub-border rounded-md text-xs text-stub-muted hover:text-stub-text hover:border-stub-amber/50 transition-colors"
                 >
                   <img width={16} height={16} src={iconPath} alt={label} className="w-4 h-4" />
                   <span>@{links![key]}</span>
@@ -237,90 +225,18 @@ export function ProfilePage(): React.JSX.Element {
         })()
       )}
 
-      {/* Stats grid */}
-      <div className="grid grid-cols-3 gap-2 mb-6">
-        {[
-          { icon: Ticket, label: 'Shows', value: String(computedStats.totalShows), color: 'text-stub-amber' },
-          { icon: Music, label: 'Artists', value: String(computedStats.totalArtists), color: 'text-stub-coral' },
-          { icon: MapPin, label: 'Venues', value: String(computedStats.totalVenues), color: 'text-stub-cyan' },
-        ].map(({ icon: Icon, label, value, color }) => (
-          <Card key={label} className="text-center !p-3">
-            <Icon className={`w-4 h-4 mx-auto mb-1 ${color}`} />
-            <div className={`text-lg font-display font-bold ${color}`}>{value}</div>
-            <div className="text-xs text-stub-muted">{label}</div>
-          </Card>
-        ))}
-      </div>
-
-      {/* Recent Stubs */}
-      {stubsLoading ? (
-        <div className="flex items-center justify-center py-8">
-          <div className="w-6 h-6 border-2 border-stub-amber border-t-transparent rounded-full animate-spin" />
-        </div>
-      ) : attended.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 text-center">
-          <Ticket className="w-10 h-10 text-stub-border-light mb-3" />
-          <h3 className="font-display font-bold text-stub-text mb-1">Your concert story starts here</h3>
-          <p className="text-sm text-stub-muted max-w-xs mb-4">
-            Create stubs from shows you attend to build your taste profile, stats, and concert history.
-          </p>
-          <Button variant="primary" icon={<Ticket className="w-4 h-4" />} onClick={() => navigate('/stubs')}>
-            Go to your Showbook
-          </Button>
-        </div>
-      ) : (
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-display font-bold text-stub-text text-lg">Recent shows</h2>
-            <button
-              onClick={() => navigate('/stubs')}
-              className="text-xs text-stub-amber hover:text-stub-text transition-colors"
-            >
-              View All
-            </button>
-          </div>
-          <div className="space-y-2">
-            {attended.slice(0, 5).map((stub) => (
-              <Card key={stub.id} hover className="cursor-pointer" onClick={() => navigate(`/stub/${stub.id}`)}>
-                <div className="flex items-center gap-3">
-                  <div className="w-12 shrink-0">
-                    <ShowArt stub={stub} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <Link to={`/stub/${stub.id}`} onClick={(e) => e.stopPropagation()} className="block truncate text-sm font-semibold text-stub-text underline-offset-4 hover:underline">
-                      {stub.artistName ?? 'Unknown Artist'}
-                    </Link>
-                    <div className="text-xs text-stub-muted flex flex-wrap items-center gap-x-2">
-                      <span className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3" aria-hidden="true" />
-                        {stub.venueName ?? 'Unknown Venue'}
-                      </span>
-                      <span className="font-mono">{formatShowDate(stub, 'short')}</span>
-                    </div>
-                  </div>
-                  {stub.rating && stub.rating > 0 ? (
-                    <div className="shrink-0 flex items-center gap-0.5">
-                      <Star className="w-3 h-3 fill-stub-amber text-stub-amber" aria-hidden="true" />
-                      <span className="text-xs font-mono text-stub-amber"><span className="sr-only">Rated </span>{stub.rating}</span>
-                    </div>
-                  ) : null}
-                </div>
-              </Card>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Analytics link */}
+      {/* One way into the Showbook; its numbers and shows live there, not repeated here. */}
       <Link
-        to="/stubs/stats"
-        className="mt-6 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-stub-border-light bg-stub-surface p-4 hover:bg-stub-surface-hover"
+        to="/stubs"
+        className="flex min-h-11 items-center justify-between gap-3 rounded-lg border-2 border-stub-border-light bg-stub-surface p-4 hover:border-stub-text hover:bg-stub-surface-hover"
       >
         <span>
-          <span className="block text-sm font-semibold text-stub-text">Concert stats</span>
-          <span className="block text-xs text-stub-muted">Your live music journey, by the numbers</span>
+          <span className="block font-display text-2xl font-extrabold uppercase leading-none text-stub-text">Your Showbook</span>
+          <span className="mt-1 block font-mono text-xs text-stub-muted">
+            {stubsLoading ? 'Loading…' : `${attended.length} ${attended.length === 1 ? 'show' : 'shows'}, stats, playlists and Wrapped`}
+          </span>
         </span>
-        <ChevronRight className="w-4 h-4 text-stub-muted" aria-hidden="true" />
+        <ChevronRight className="w-5 h-5 text-stub-muted" aria-hidden="true" />
       </Link>
 
       {/* Theme */}
@@ -352,7 +268,7 @@ export function ProfilePage(): React.JSX.Element {
 
       {/* Your data: take it with you, or delete it */}
       <section aria-labelledby="your-data-h" className="mt-6 pt-6 border-t border-stub-border">
-        <h2 id="your-data-h" className="font-display font-bold text-stub-text text-lg mb-3">Your data</h2>
+        <h2 id="your-data-h" className="uppercase font-display font-extrabold text-stub-text text-lg mb-3">Your data</h2>
         <ArchivePanel />
         <DeleteAccountPanel />
       </section>

@@ -161,7 +161,7 @@ export function EventPage(): React.JSX.Element {
           type="button"
           aria-label="Back"
           onClick={() => navigate(-1)}
-          className="absolute top-4 left-4 p-2 bg-stub-bg/60 backdrop-blur-sm rounded-full text-stub-text hover:bg-stub-bg/80 transition-colors"
+          className="absolute top-4 left-4 inline-flex h-11 w-11 items-center justify-center rounded-md border-2 border-stub-text bg-stub-bg text-stub-text hover:bg-stub-surface-hover"
         >
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
@@ -174,23 +174,20 @@ export function EventPage(): React.JSX.Element {
               {isPostponed && <Badge variant="amber">POSTPONED</Badge>}
             </div>
           )}
-          <Link
-            to={`/artist/${event.artistIds[0]}`}
-            className="hover:text-stub-amber transition-colors"
-          >
-            <h1 className="font-display font-bold text-stub-text text-3xl sm:text-4xl drop-shadow-lg hover:text-stub-amber transition-colors">
+          <h1 className="sb-display sb-print text-5xl sm:text-6xl text-stub-text break-words">
+            <Link to={`/artist/${event.artistIds[0]}`} className="underline-offset-4 hover:underline">
               {artist?.name ?? 'Unknown Artist'}
-            </h1>
-          </Link>
-          {venue && (
-            <Link
-              to={`/venue/${venue.id}`}
-              className="hover:text-stub-cyan transition-colors"
-            >
-              <p className="text-sm text-stub-text/80 mt-0.5 drop-shadow hover:text-stub-cyan transition-colors flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" /> {venue.name}
-              </p>
             </Link>
+          </h1>
+          {venue && (
+            <p className="mt-1">
+              <Link
+                to={`/venue/${venue.id}`}
+                className="inline-flex min-h-6 items-center gap-1 font-mono text-sm text-stub-text underline-offset-4 hover:underline"
+              >
+                <MapPin className="w-3.5 h-3.5" aria-hidden="true" /> {venue.name}
+              </Link>
+            </p>
           )}
           {hasSupportActs && (
             <p className="text-sm text-stub-muted mt-1">
@@ -199,54 +196,40 @@ export function EventPage(): React.JSX.Element {
                 : '+ special guests'}
             </p>
           )}
-          <p className="text-sm text-stub-text/80 mt-1 font-mono">{dateStr}</p>
+          <p className="mt-1 font-mono text-sm uppercase tracking-wide text-stub-text">{dateStr}</p>
         </div>
       </div>
 
       <div className="px-4 -mt-2 relative z-10">
-        {/* Action Buttons */}
-        <div className="flex flex-wrap gap-2 mb-6">
+        {/* The two things people come here to do, then the rest, smaller. The artist and venue
+            are already links in the header above. */}
+        <div className="mb-2 flex flex-wrap items-center gap-2">
           {hasTicketUrl && resolvedTicketUrl && (
-            <Button variant="tinted" tintColor="amber" shape="pill" size="sm"
+            <Button variant="primary" size="md"
               href={resolvedTicketUrl} target="_blank" rel="noopener noreferrer"
-              icon={<Ticket className="w-4 h-4" />}
+              icon={<Ticket className="w-4 h-4" aria-hidden="true" />}
             >
               Tickets
             </Button>
           )}
           <ShowbookButton show={prefillFromEvent(event, artist, venue)} />
-          <Button variant="tinted" tintColor="cyan" shape="pill" size="sm"
-            onClick={handleShare} icon={<Share2 className="w-4 h-4" />}
+        </div>
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="xs"
+            onClick={handleShare} icon={<Share2 className="w-3.5 h-3.5" aria-hidden="true" />}
           >
             Share
           </Button>
           {venue && (
-            <Button variant="tinted" tintColor="green" shape="pill" size="sm"
+            <Button variant="secondary" size="xs"
               href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${venue.name} ${venue.address} ${venue.city} ${venue.state}`)}`}
               target="_blank" rel="noopener noreferrer"
-              icon={<Navigation className="w-4 h-4" />}
+              icon={<Navigation className="w-3.5 h-3.5" aria-hidden="true" />}
             >
               Directions
             </Button>
           )}
-          <p role="status" className="basis-full text-sm text-stub-text empty:basis-0">{shareStatus}</p>
-          <div className="flex-1" />
-          {artist && (
-            <Button variant="secondary" shape="pill" size="sm"
-              onClick={() => navigate(`/artist/${event.artistIds[0]}`)}
-              icon={<Music className="w-4 h-4" />}
-            >
-              {artist.name}
-            </Button>
-          )}
-          {venue && (
-            <Button variant="secondary" shape="pill" size="sm"
-              onClick={() => navigate(`/venue/${venue.id}`)}
-              icon={<MapPin className="w-4 h-4" />}
-            >
-              {venue.name}
-            </Button>
-          )}
+          <p role="status" className="basis-full text-sm text-stub-text">{shareStatus}</p>
         </div>
 
         {/* AI Event Briefing */}

@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { MapPin, Calendar, Clock, Users, Ticket } from 'lucide-react';
+import { MapPin, Users, Ticket } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { ShowbookButton } from '@/features/journal/components/ShowbookButton';
 import { prefillFromCard } from '@/utils/showPrefill';
@@ -8,31 +7,6 @@ import { getArtistDisplayImage } from '@/utils/artistImage';
 import { canonicalizeGenres } from '@/utils/genres';
 import { isTicketPurchaseUrl } from '@/utils/ticketUrl';
 import type { EventData, ArtistData, VenueData } from '@/types';
-
-/** Map genre keywords to accent colors for visual variety */
-function getGenreAccent(genres?: string[]): { border: string; glow: string; badge: string; text: string; bg: string } {
-  if (!genres || genres.length === 0) return ACCENT_MAP.default;
-  const g = genres[0].toLowerCase();
-  if (g.includes('rock') || g.includes('metal') || g.includes('punk') || g.includes('alternative')) return ACCENT_MAP.rock;
-  if (g.includes('jazz') || g.includes('blues') || g.includes('soul')) return ACCENT_MAP.jazz;
-  if (g.includes('electronic') || g.includes('dance') || g.includes('edm') || g.includes('house')) return ACCENT_MAP.electronic;
-  if (g.includes('hip') || g.includes('rap') || g.includes('r&b')) return ACCENT_MAP.hiphop;
-  if (g.includes('country') || g.includes('folk') || g.includes('americana')) return ACCENT_MAP.folk;
-  if (g.includes('pop')) return ACCENT_MAP.pop;
-  if (g.includes('classical') || g.includes('orchestr')) return ACCENT_MAP.classical;
-  return ACCENT_MAP.default;
-}
-
-const ACCENT_MAP = {
-  rock:       { border: 'border-stub-orange/30', glow: 'hover:border-stub-orange/50', badge: 'bg-stub-orange/15 text-stub-orange', text: 'text-stub-orange', bg: 'from-stub-orange/5 to-transparent' },
-  jazz:       { border: 'border-stub-cyan/30', glow: 'hover:border-stub-cyan/50', badge: 'bg-stub-cyan/15 text-stub-cyan', text: 'text-stub-cyan', bg: 'from-stub-cyan/5 to-transparent' },
-  electronic: { border: 'border-stub-violet/30', glow: 'hover:border-stub-violet/50', badge: 'bg-stub-violet/15 text-stub-violet', text: 'text-stub-violet', bg: 'from-stub-violet/5 to-transparent' },
-  hiphop:     { border: 'border-stub-amber/30', glow: 'hover:border-stub-amber/50', badge: 'bg-stub-amber/15 text-stub-amber', text: 'text-stub-amber', bg: 'from-stub-amber/5 to-transparent' },
-  folk:       { border: 'border-stub-green/30', glow: 'hover:border-stub-green/50', badge: 'bg-stub-green/15 text-stub-green', text: 'text-stub-green', bg: 'from-stub-green/5 to-transparent' },
-  pop:        { border: 'border-stub-violet/30', glow: 'hover:border-stub-violet/50', badge: 'bg-stub-violet/15 text-stub-violet', text: 'text-stub-violet', bg: 'from-stub-violet/5 to-transparent' },
-  classical:  { border: 'border-stub-cyan/30', glow: 'hover:border-stub-cyan/50', badge: 'bg-stub-cyan/15 text-stub-cyan', text: 'text-stub-cyan', bg: 'from-stub-cyan/5 to-transparent' },
-  default:    { border: 'border-stub-border', glow: 'hover:border-stub-border-light', badge: 'bg-stub-muted/15 text-stub-muted', text: 'text-stub-amber', bg: 'from-transparent to-transparent' },
-};
 
 interface EventCardProps {
   artistName: string;
@@ -91,15 +65,14 @@ export function EventCard({
   onClick,
 }: EventCardProps): React.JSX.Element {
   const navigate = useNavigate();
-  const canonicalGenres = canonicalizeGenres(genres, 2);
-  const accent = getGenreAccent(genres);
+  // One genre: two wrap onto a third line on a phone.
+  const canonicalGenres = canonicalizeGenres(genres, 1);
   const displayImage = getArtistDisplayImage(artistImage, genres, artistName, venueImage);
 
-  const dateStr = date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
+  const month = date.toLocaleDateString('en-US', { month: 'short' });
+  const weekday = date.toLocaleDateString('en-US', { weekday: 'short' });
+  // A real photo of the act, or nothing: the stock genre and venue pictures are left out.
+  const photo = displayImage.isFallback ? null : displayImage.url;
 
   const timeStr = doorsTime
     ? doorsTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -139,137 +112,109 @@ export function EventCard({
 
 
 
+  const opensEvent = Boolean(eventId || onClick);
+  // Spoken in the order it is shown ("Dec 4 Fri 8:00 PM"), so voice control can say what it sees.
+  const stubLabel = [month, date.getDate(), weekday, timeStr].filter(Boolean).join(' ');
+  const stub = (
+    <>
+      <span className="font-mono text-xs uppercase tracking-wider text-stub-amber">{month}</span>
+      <span className="font-display text-4xl font-extrabold leading-none text-stub-text">{date.getDate()}</span>
+      <span className="font-mono text-xs uppercase tracking-wider text-stub-muted">{weekday}</span>
+      {timeStr && <span className="mt-1 font-mono text-xs text-stub-muted">{timeStr}</span>}
+    </>
+  );
+
+  // A ticket stub: the date on the left, a perforation, then the show. The whole card opens
+  // the event for a pointer; the date block is the way in by keyboard.
   return (
-    <motion.div
-      whileHover={{ y: -2 }}
-      whileTap={{ scale: 0.98 }}
+    <article
       onClick={handleCardClick}
-      className={`bg-gradient-to-r ${accent.bg} bg-stub-surface rounded-xl ${accent.border} overflow-hidden cursor-pointer
-        ${accent.glow} transition-all duration-300 paper-grain group`}
+      className={`group flex overflow-hidden rounded-lg border-2 border-stub-border-light bg-stub-surface transition-colors
+        ${opensEvent ? 'cursor-pointer hover:border-stub-text' : ''}`}
     >
-      <div className="flex">
-        {/* Artist image */}
-        <div className="w-28 sm:w-36 relative shrink-0">
-          <img loading="lazy" decoding="async"
-            src={displayImage.url}
-            alt={artistName}
-            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent to-stub-surface/60" />
-
-          {/* Match score */}
-          {matchScore !== undefined && matchScore > 0 && (
-            <div className="absolute top-2 left-2 bg-stub-bg/80 backdrop-blur-sm rounded-full px-2 py-0.5">
-              <span className="text-xs font-mono font-bold text-stub-cyan">{matchScore}%</span>
-            </div>
-          )}
+      {opensEvent ? (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); handleCardClick(); }}
+          className="sb-inset-focus flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 py-2 hover:bg-stub-surface-hover"
+        >
+          <span aria-hidden="true" className="contents">{stub}</span>
+          <span className="sr-only">{stubLabel}: details for {artistName}</span>
+        </button>
+      ) : (
+        <div className="flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 py-2">
+          <span aria-hidden="true" className="contents">{stub}</span>
+          <span className="sr-only">{stubLabel}</span>
         </div>
+      )}
+      <div className="sb-perf-v" aria-hidden="true" />
 
-        {/* Event info */}
-        <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                {isTonight && <Badge variant="coral" className="mb-1.5">TONIGHT</Badge>}
-                <h3 className="font-display font-bold text-stub-text text-base leading-tight">
-                  {artistId ? (
-                    <button type="button" onClick={handleArtistClick} className="min-h-6 text-left hover:text-stub-amber transition-colors">
-                      {artistName}
-                    </button>
-                  ) : artistName}
-                </h3>
-                {supportActs && supportActs.length > 0 && (
-                  <p className="text-xs text-stub-muted mt-0.5 truncate">
-                    w/ {supportActs.slice(0, 3).join(', ')}
-                    {supportActs.length > 3 ? ` +${supportActs.length - 3} more` : ''}
-                  </p>
-                )}
-              </div>
-            </div>
-
+      <div className="min-w-0 flex-1 p-3">
+        <div className="flex gap-3">
+          <div className="min-w-0 flex-1">
+            {isTonight && <Badge variant="coral" className="mb-1">Tonight</Badge>}
+            <h3 className="font-display text-xl font-extrabold uppercase leading-tight text-stub-text">
+              {artistId ? (
+                <button type="button" onClick={handleArtistClick} className="min-h-6 text-left underline-offset-4 hover:underline">
+                  {artistName}
+                </button>
+              ) : artistName}
+            </h3>
+            {supportActs && supportActs.length > 0 && (
+              <p className="truncate text-sm text-stub-muted">
+                w/ {supportActs.slice(0, 3).join(', ')}
+                {supportActs.length > 3 ? ` +${supportActs.length - 3} more` : ''}
+              </p>
+            )}
             {venueId ? (
               <button
                 type="button"
                 onClick={handleVenueClick}
-                className="flex max-w-full min-h-6 items-center gap-1 mt-0.5 text-left text-stub-muted text-xs hover:text-stub-text transition-colors"
+                className="flex min-h-6 max-w-full items-center gap-1 text-left font-mono text-xs text-stub-muted underline-offset-4 hover:text-stub-text hover:underline"
               >
-                <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{venueName}{venueNeighborhood ? ` · ${venueNeighborhood}` : ''}</span>
               </button>
             ) : (
-              <div className="flex items-center gap-1 mt-1 text-stub-muted text-xs">
-                <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <p className="flex items-center gap-1 font-mono text-xs text-stub-muted">
+                <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{venueName}{venueNeighborhood ? ` · ${venueNeighborhood}` : ''}</span>
-              </div>
+              </p>
             )}
           </div>
+          {photo && (
+            <img
+              loading="lazy"
+              decoding="async"
+              src={photo}
+              alt=""
+              width={56}
+              height={56}
+              className="h-14 w-14 shrink-0 rounded-md border-2 border-stub-border-light object-cover"
+            />
+          )}
+        </div>
 
-          <div className="flex items-center justify-between mt-3">
-            <div className="flex items-center gap-3 text-xs text-stub-muted">
-              {/* The whole card opens the event for a pointer; the date is the way in by keyboard. */}
-              {eventId || onClick ? (
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); handleCardClick(); }}
-                  className="flex min-h-6 items-center gap-1 font-mono hover:text-stub-text underline-offset-4 hover:underline transition-colors"
-                >
-                  <Calendar className="w-3 h-3" aria-hidden="true" />
-                  {dateStr}
-                  <span className="sr-only">: details for {artistName}</span>
-                </button>
-              ) : (
-                <span className="flex items-center gap-1 font-mono">
-                  <Calendar className="w-3 h-3" aria-hidden="true" />
-                  {dateStr}
-                </span>
-              )}
-              {timeStr && (
-                <span className="flex items-center gap-1 font-mono">
-                  <Clock className="w-3 h-3" />
-                  {timeStr}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {attendeeCount !== undefined && attendeeCount > 0 && (
-                <span className="flex items-center gap-0.5 text-xs text-stub-muted">
-                  <Users className="w-3 h-3" />
-                  {attendeeCount}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Genres + Actions — single row on sm+, stacked on mobile */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-2">
-            {canonicalGenres.length > 0 ? (
-              <div className="flex items-center gap-1">
-                {canonicalGenres.map((g) => (
-                  <span key={g} className={`px-2 py-0.5 rounded-full text-xs font-medium ${accent.badge}`}>
-                    {g}
-                  </span>
-                ))}
-              </div>
-            ) : <div />}
-            <div className="flex flex-wrap items-center sm:justify-end gap-1.5 sm:gap-2 sm:shrink-0">
-              {hasTicketUrl && resolvedTicketUrl && (
-                <span onClick={(e) => e.stopPropagation()}>
-                  {/* xs on mobile, sm on desktop */}
-                  <Button variant="tinted" tintColor="amber" shape="pill" size="xs"
-                    href={resolvedTicketUrl} target="_blank" rel="noopener noreferrer"
-                    icon={<Ticket className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-                    className="sm:px-3 sm:py-1.5 sm:text-sm sm:gap-1.5"
-                  >
-                    Tickets
-                  </Button>
-                </span>
-              )}
-              <ShowbookButton show={prefillFromCard({ artistName, venueName, date, eventId, artistId, venueId, artistImage, genres, venue })} />
-            </div>
-          </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {hasTicketUrl && resolvedTicketUrl && (
+            <Button variant="tinted" tintColor="amber" size="xs"
+              href={resolvedTicketUrl} target="_blank" rel="noopener noreferrer"
+              icon={<Ticket className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Tickets
+            </Button>
+          )}
+          <ShowbookButton compact show={prefillFromCard({ artistName, venueName, date, eventId, artistId, venueId, artistImage, genres, venue })} />
+          {canonicalGenres.map((g) => <Badge key={g}>{g}</Badge>)}
+          {matchScore !== undefined && matchScore > 0 && <Badge variant="cyan">{matchScore}% match</Badge>}
+          {attendeeCount !== undefined && attendeeCount > 0 && (
+            <span className="flex items-center gap-0.5 text-xs text-stub-muted">
+              <Users className="h-3 w-3" aria-hidden="true" />
+              {attendeeCount}
+            </span>
+          )}
         </div>
       </div>
-    </motion.div>
+    </article>
   );
 }

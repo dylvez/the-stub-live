@@ -40,10 +40,10 @@ export function LoginPage(): React.JSX.Element {
           <img width={320} height={320}
             src="/images/login-hero.jpg"
             alt=""
-            className="w-full h-auto max-w-xs mx-auto rounded-2xl mb-4 opacity-90"
+            className="w-full h-auto max-w-xs mx-auto rounded-lg mb-4 opacity-90"
             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
           />
-          <img width={64} height={64} src="/images/logo-stub-v4.jpg" alt="The Stub Live" className="w-16 h-16 rounded-2xl mx-auto mb-4" />
+          <img width={64} height={64} src="/images/logo-stub-v4.jpg" alt="The Stub Live" className="w-16 h-16 rounded-lg mx-auto mb-4" />
           <h1 className="font-display font-bold text-stub-text text-2xl tracking-tight">THE STUB LIVE</h1>
           <p className="text-stub-muted text-sm mt-2">Your live music companion</p>
         </div>

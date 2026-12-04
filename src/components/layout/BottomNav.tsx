@@ -1,10 +1,11 @@
 import { Link, useLocation } from 'react-router-dom';
+import { Home, Search, Sparkles, Ticket, type LucideIcon } from 'lucide-react';
 
-const navItems = [
-  { to: '/', label: 'Home', emoji: '🏠' },
-  { to: '/search', label: 'Search', emoji: '🔍' },
-  { to: '/stubs', label: 'Showbook', emoji: '🎟️' },
-  { to: '/ask', label: 'The Roadie', emoji: '✨' },
+const navItems: { to: string; label: string; Icon: LucideIcon }[] = [
+  { to: '/', label: 'Home', Icon: Home },
+  { to: '/search', label: 'Search', Icon: Search },
+  { to: '/stubs', label: 'Showbook', Icon: Ticket },
+  { to: '/ask', label: 'The Roadie', Icon: Sparkles },
 ];
 
 /** Which nav item a page belongs to. Make and adding a show are part of Showbook. */
@@ -17,20 +18,22 @@ function isCurrent(to: string, pathname: string): boolean {
 export function BottomNav(): React.JSX.Element {
   const { pathname } = useLocation();
   return (
-    <nav aria-label="Main" className="fixed bottom-0 left-0 right-0 z-30 bg-stub-bg/95 backdrop-blur-md border-t border-stub-border">
-      <ul className="flex items-center justify-around max-w-lg mx-auto px-1 py-1">
-        {navItems.map(({ to, label, emoji }) => {
+    <nav aria-label="Main" className="fixed bottom-0 left-0 right-0 z-30 bg-stub-bg border-t border-stub-border-light pb-[env(safe-area-inset-bottom)]">
+      <ul className="flex items-stretch justify-around max-w-lg mx-auto px-1">
+        {navItems.map(({ to, label, Icon }) => {
           const current = isCurrent(to, pathname);
           return (
             <li key={to} className="min-w-0 flex-1">
               <Link
                 to={to}
                 aria-current={current ? 'page' : undefined}
-                className={`flex min-h-11 flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-lg transition-colors
-                  ${current ? 'text-stub-amber font-semibold' : 'text-stub-muted hover:text-stub-text'}`}
+                // The current tab: amber, bolder, and a bar along its top edge, so it never rests on
+                // colour alone.
+                className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 pt-2 pb-1.5 border-t-[3px] -mt-px transition-colors
+                  ${current ? 'border-stub-amber text-stub-amber font-semibold' : 'border-transparent text-stub-muted hover:text-stub-text'}`}
               >
-                <span aria-hidden="true" className={`text-xl ${current ? '' : 'opacity-60 grayscale'}`}>{emoji}</span>
-                <span className="text-xs">{label}</span>
+                <Icon aria-hidden="true" className="h-5 w-5" strokeWidth={current ? 2.5 : 2} />
+                <span className="font-mono text-xs uppercase tracking-wide whitespace-nowrap">{label}</span>
               </Link>
             </li>
           );

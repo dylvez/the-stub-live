@@ -36,7 +36,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps): React.J
       {isOpen && (
         <>
           <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-stub-border">
-            <h2 id={titleId} className="text-lg font-display font-bold text-stub-text">{title}</h2>
+            <h2 id={titleId} className="uppercase text-lg font-display font-extrabold text-stub-text">{title}</h2>
             <button
               type="button"
               onClick={onClose}

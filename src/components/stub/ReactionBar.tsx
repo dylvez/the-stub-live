@@ -101,7 +101,7 @@ export function ReactionBar({
             aria-pressed={isActive}
             aria-label={`${REACTION_NAMES[emoji] ?? 'React'}, ${count} so far`}
             className={`
-              flex items-center gap-1 min-h-11 min-w-11 justify-center px-3 rounded-full text-sm transition-all border
+              flex items-center gap-1 min-h-11 min-w-11 justify-center px-3 rounded-md text-sm transition-all border
               ${isActive
                 ? 'bg-stub-amber/15 border-stub-amber'
                 : 'bg-stub-surface border-stub-border-light hover:bg-stub-surface-hover'

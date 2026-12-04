@@ -156,7 +156,7 @@ export function ArtistPage(): React.JSX.Element {
           type="button"
           aria-label="Back"
           onClick={() => navigate(-1)}
-          className="absolute top-4 left-4 p-2 bg-stub-bg/60 backdrop-blur-sm rounded-full text-stub-text hover:bg-stub-bg/80 transition-colors"
+          className="absolute top-4 left-4 inline-flex h-11 w-11 items-center justify-center rounded-md border-2 border-stub-text bg-stub-bg text-stub-text hover:bg-stub-surface-hover"
         >
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
@@ -170,7 +170,7 @@ export function ArtistPage(): React.JSX.Element {
               <Badge key={t} variant="muted">{t}</Badge>
             ))}
           </div>
-          <h1 className="font-display font-bold text-stub-text text-3xl sm:text-4xl drop-shadow-lg">
+          <h1 className="sb-display sb-print text-5xl sm:text-6xl text-stub-text break-words">
             {artist.name}
           </h1>
         </div>
@@ -286,28 +286,24 @@ export function ArtistPage(): React.JSX.Element {
         <section className="mb-6">
           <div className="flex flex-wrap border-b border-stub-border mb-4">
             {([
-              { key: 'shows' as const, icon: Calendar, label: 'Upcoming Shows', count: upcomingEvents.length },
-              { key: 'recent' as const, icon: Clock, label: 'Recent Shows', count: setlists.length },
-              { key: 'youtube' as const, icon: Video, label: `YouTube: ${artist.name}`, count: 0 },
+              { key: 'shows' as const, icon: Calendar, label: 'Upcoming', count: upcomingEvents.length },
+              { key: 'recent' as const, icon: Clock, label: 'Past', count: setlists.length },
+              { key: 'youtube' as const, icon: Video, label: 'Videos', count: 0 },
             ]).map(({ key, icon: Icon, label, count }) => (
               <button
                 key={key}
                 type="button"
                 aria-pressed={activeTab === key}
                 onClick={() => setActiveTab(key)}
-                className={`flex items-center gap-1.5 px-3 py-2.5 text-sm transition-colors border-b-2
+                className={`flex min-h-11 items-center gap-1.5 px-2 font-mono text-xs uppercase tracking-wider transition-colors border-b-2 -mb-px
                   ${activeTab === key
-                    ? 'text-stub-amber border-stub-amber'
-                    : 'text-stub-muted border-transparent hover:text-stub-text'
-                  }`}
+                    ? 'text-stub-amber border-stub-amber font-semibold'
+                    : 'text-stub-muted border-transparent hover:text-stub-text'}`}
               >
                 <Icon className="w-4 h-4" aria-hidden="true" />
-                <span className="truncate max-w-[120px]">{label}</span>
+                <span>{label}</span>
                 {count > 0 && (
-                  <span className={`text-xs font-mono px-1.5 py-0.5 rounded-full
-                    ${activeTab === key ? 'bg-stub-amber/15 text-stub-amber' : 'bg-stub-border text-stub-muted'}`}>
-                    {count}
-                  </span>
+                  <span className="text-stub-muted">{count}</span>
                 )}
               </button>
             ))}

@@ -14,8 +14,8 @@ export function LocationChip({ city, state, isDetecting, onClick }: LocationChip
       type="button"
       onClick={onClick}
       aria-haspopup="dialog"
-      className="flex min-h-8 items-center gap-1.5 px-3 py-1.5 bg-stub-surface border border-stub-border-light rounded-full
-        text-xs text-stub-muted hover:text-stub-text hover:border-stub-amber/50 transition-colors"
+      className="flex min-h-9 min-w-0 items-center gap-1.5 px-2.5 border border-stub-border-light rounded-md
+        font-mono text-xs text-stub-text hover:border-stub-text transition-colors"
     >
       {isDetecting ? (
         <BrandedSpinner size={14} className="text-stub-amber" />
@@ -23,9 +23,10 @@ export function LocationChip({ city, state, isDetecting, onClick }: LocationChip
         <MapPin className="w-3.5 h-3.5 text-stub-amber" aria-hidden="true" />
       )}
       <span className="sr-only">Location: </span>
-      <span className="max-w-[120px] truncate">
-        {isDetecting ? 'Finding you…' : `${city}, ${state}`}
+      <span className="max-w-[9.5rem] truncate">
+        {isDetecting ? 'Finding you…' : city}
       </span>
+      {!isDetecting && state && <span className="sr-only">, {state}</span>}
       <span className="sr-only">, change</span>
       <ChevronDown className="w-3 h-3" aria-hidden="true" />
     </button>

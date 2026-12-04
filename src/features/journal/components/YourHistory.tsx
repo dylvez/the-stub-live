@@ -24,7 +24,7 @@ function Panel({ heading, seen, upcoming, detail }: PanelProps): React.JSX.Eleme
   const recent = seen.slice().reverse().slice(0, LISTED);
   return (
     <section aria-labelledby={`${id}-h`} className="mb-6 rounded-lg border border-stub-border bg-stub-surface p-4">
-      <h2 id={`${id}-h`} className="font-display text-xl font-bold text-stub-text">{heading}</h2>
+      <h2 id={`${id}-h`} className="uppercase font-display text-xl font-extrabold text-stub-text">{heading}</h2>
       {upcoming.length > 0 && (
         <p className="mt-2 text-sm text-stub-text">
           {"You're going: "}

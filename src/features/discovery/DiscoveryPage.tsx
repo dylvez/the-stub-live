@@ -25,7 +25,7 @@ import { tasteOf, tasteScore } from '@/features/journal/lib/taste';
 
 function EventSkeleton(): React.JSX.Element {
   return (
-    <div className="bg-stub-surface rounded-xl border border-stub-border overflow-hidden animate-pulse">
+    <div className="bg-stub-surface rounded-lg border border-stub-border overflow-hidden animate-pulse">
       <div className="flex">
         <div className="w-28 sm:w-36 h-28 bg-stub-border" />
         <div className="flex-1 p-3 space-y-2">
@@ -195,20 +195,20 @@ export function DiscoveryPage(): React.JSX.Element {
       {notice && <p role="status" className="mb-4 rounded-lg border border-stub-border-light bg-stub-surface p-3 text-sm text-stub-text">{notice}</p>}
       <Helmet><title>{`Shows near ${userLocation.city || 'you'} — The Stub Live`}</title></Helmet>
       {locationSource === 'default' && (
-        <section aria-label="Your location" className="mb-4 rounded-lg border border-stub-border-light bg-stub-surface p-3 text-sm text-stub-text">
+        <section aria-label="Your location" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-stub-border pb-3 text-sm text-stub-text">
           <p>
-            Showing shows near {userLocation.city}{userLocation.state ? `, ${userLocation.state}` : ''}, the starting
-            place. To see shows near you, use your location or pick a city with the place name at the top.
+            Near <strong className="font-semibold">{userLocation.city}{userLocation.state ? `, ${userLocation.state}` : ''}</strong>
+            <span className="text-stub-muted">, the starting place. Change it with the place name at the top.</span>
           </p>
           <button
             type="button"
             onClick={() => void detectLocation()}
             aria-disabled={isDetecting}
-            className="mt-2 inline-flex min-h-8 items-center rounded-full border border-stub-amber px-3 font-medium text-stub-amber hover:bg-stub-amber/10"
+            className="inline-flex min-h-9 items-center rounded-md border-2 border-stub-amber px-3 font-semibold text-stub-amber hover:bg-stub-amber/10"
           >
             {isDetecting ? 'Finding you…' : 'Use my location'}
           </button>
-          <p role="status" className="mt-2 text-stub-muted">{detectError ?? ''}</p>
+          <p role="status" className="basis-full text-stub-muted">{detectError ?? ''}</p>
         </section>
       )}
       {upcomingShow && (
@@ -253,19 +253,17 @@ export function DiscoveryPage(): React.JSX.Element {
       {(tonightEvents.length > 0 || popularVenues.length > 0) && (
         <section className="mb-6">
           {/* Tab strip */}
-          <div className="flex items-center gap-1 mb-3">
+          <div className="flex items-center gap-4 mb-3 border-b border-stub-border">
             {popularVenues.length > 0 && (
               <button
                 type="button"
                 aria-pressed={carouselTab === 'venues'}
                 onClick={() => setCarouselTab('venues')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  carouselTab === 'venues'
-                    ? 'bg-stub-cyan/15 text-stub-cyan border border-stub-cyan/30'
-                    : 'text-stub-muted border border-stub-border hover:text-stub-text hover:border-stub-amber/30'
+                className={`flex min-h-9 items-center gap-1.5 border-b-2 px-1 font-mono text-xs uppercase tracking-wider transition-colors ${
+                  carouselTab === 'venues' ? 'border-stub-amber text-stub-amber' : 'border-transparent text-stub-muted hover:text-stub-text'
                 }`}
               >
-                <MapPin className="w-3.5 h-3.5" />
+                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
                 Popular Venues
               </button>
             )}
@@ -274,15 +272,13 @@ export function DiscoveryPage(): React.JSX.Element {
                 type="button"
                 aria-pressed={carouselTab === 'tonight'}
                 onClick={() => setCarouselTab('tonight')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  carouselTab === 'tonight'
-                    ? 'bg-stub-coral/15 text-stub-coral border border-stub-coral/30'
-                    : 'text-stub-muted border border-stub-border hover:text-stub-text hover:border-stub-amber/30'
+                className={`flex min-h-9 items-center gap-1.5 border-b-2 px-1 font-mono text-xs uppercase tracking-wider transition-colors ${
+                  carouselTab === 'tonight' ? 'border-stub-amber text-stub-amber' : 'border-transparent text-stub-muted hover:text-stub-text'
                 }`}
               >
-                <Flame className="w-3.5 h-3.5" />
+                <Flame className="w-3.5 h-3.5" aria-hidden="true" />
                 Tonight
-                <span className="text-xs opacity-70">{tonightEvents.length}</span>
+                <span>{tonightEvents.length}</span>
               </button>
             )}
           </div>
@@ -298,7 +294,7 @@ export function DiscoveryPage(): React.JSX.Element {
                   <motion.div
                     key={event.id}
                     whileHover={{ y: -4 }}
-                    className="min-w-[220px] max-w-[220px] bg-stub-surface rounded-xl border border-stub-border
+                    className="min-w-[220px] max-w-[220px] bg-stub-surface rounded-lg border-2 border-stub-border-light hover:border-stub-text
                       overflow-hidden group"
                   >
                     <Link to={`/event/${event.id}`} state={{ event, artist, venue }} className="block">
@@ -321,7 +317,7 @@ export function DiscoveryPage(): React.JSX.Element {
                         </span>
                       </div>
                       <div className="absolute bottom-1.5 left-2.5 right-2.5">
-                        <h3 className="font-display font-bold text-stub-text text-xs drop-shadow-lg truncate">
+                        <h3 className="uppercase font-display font-extrabold text-stub-text text-xs drop-shadow-lg truncate">
                           {artist?.name ?? 'Unknown Artist'}
                         </h3>
                       </div>
@@ -356,7 +352,7 @@ export function DiscoveryPage(): React.JSX.Element {
                   <motion.div
                     key={v.id}
                     whileHover={{ y: -4 }}
-                    className="min-w-[200px] max-w-[200px] bg-stub-surface rounded-xl border border-stub-border
+                    className="min-w-[200px] max-w-[200px] bg-stub-surface rounded-lg border-2 border-stub-border-light hover:border-stub-text
                       overflow-hidden group"
                   >
                     <Link to={`/venue/${v.id}`} className="block">
@@ -374,7 +370,7 @@ export function DiscoveryPage(): React.JSX.Element {
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-stub-surface to-transparent" />
                       <div className="absolute bottom-1.5 left-2.5 right-2.5">
-                        <h3 className="font-display font-bold text-stub-text text-xs drop-shadow-lg truncate">
+                        <h3 className="uppercase font-display font-extrabold text-stub-text text-xs drop-shadow-lg truncate">
                           {v.name}
                         </h3>
                       </div>
@@ -432,16 +428,24 @@ export function DiscoveryPage(): React.JSX.Element {
         </section>
       )}
 
-      {/* Genre filter bar */}
+      {/* Upcoming shows list */}
+      <section>
+        <SectionHeader
+          title="Upcoming Shows"
+          trailing={upcomingEvents.length > 0 ? (
+            <span className="text-xs text-stub-muted font-mono uppercase">{upcomingEvents.length} shows</span>
+          ) : undefined}
+        />
+        {/* View and genre filters, next to the list they filter */}
       <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1 -mx-4 px-4">
         {isGoogleMapsConfigured && (<>
-          <div className="flex bg-stub-surface rounded-lg border border-stub-border overflow-hidden shrink-0">
+          <div className="flex rounded-md border-2 border-stub-border-light overflow-hidden shrink-0">
             <button
               type="button"
               aria-pressed={viewMode === 'list'}
               onClick={() => setViewMode('list')}
-              className={`flex items-center gap-1 px-2.5 py-1.5 text-xs transition-colors ${
-                viewMode === 'list' ? 'bg-stub-amber/10 text-stub-amber' : 'text-stub-muted hover:text-stub-text'
+              className={`flex min-h-8 items-center gap-1 px-2.5 text-xs font-semibold transition-colors ${
+                viewMode === 'list' ? 'bg-stub-amber text-stub-bg' : 'text-stub-text hover:bg-stub-surface-hover'
               }`}
             >
               <List className="w-3.5 h-3.5" aria-hidden="true" />
@@ -451,8 +455,8 @@ export function DiscoveryPage(): React.JSX.Element {
               type="button"
               aria-pressed={(viewMode as 'list' | 'map') === 'map'}
               onClick={() => setViewMode('map')}
-              className={`flex items-center gap-1 px-2.5 py-1.5 text-xs transition-colors ${
-                (viewMode as 'list' | 'map') === 'map' ? 'bg-stub-amber/10 text-stub-amber' : 'text-stub-muted hover:text-stub-text'
+              className={`flex min-h-8 items-center gap-1 px-2.5 text-xs font-semibold transition-colors ${
+                (viewMode as 'list' | 'map') === 'map' ? 'bg-stub-amber text-stub-bg' : 'text-stub-text hover:bg-stub-surface-hover'
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -471,14 +475,6 @@ export function DiscoveryPage(): React.JSX.Element {
         ))}
       </div>
 
-      {/* Upcoming shows list */}
-      <section>
-        <SectionHeader
-          title="Upcoming Shows"
-          trailing={upcomingEvents.length > 0 ? (
-            <span className="text-xs text-stub-muted font-mono">{upcomingEvents.length} events</span>
-          ) : undefined}
-        />
         <div className="space-y-3">
           {isLoading ? (
             <>
