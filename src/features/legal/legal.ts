@@ -5,10 +5,10 @@ export const OPERATOR = 'Dylan Fulmer';
 export const OPERATOR_PLACE = 'Richmond, Virginia';
 
 /**
- * Where people write about privacy and these terms. Empty until Dylan picks the address: the
- * pages then say a contact address is on its way and point to what the Profile page can do.
+ * Where people write about privacy and these terms: the address Dylan's site, Fulmerica, publishes.
+ * Left empty, the pages would say a contact address is on its way and point to the Profile page.
  */
-export const CONTACT_EMAIL = '';
+export const CONTACT_EMAIL = 'dylan@fulmerica.com';
 
 /** The date both pages last changed in substance, as shown on them. */
 export const LAST_UPDATED = '4 December 2026';

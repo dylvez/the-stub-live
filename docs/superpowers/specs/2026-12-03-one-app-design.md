@@ -961,9 +961,9 @@ Uncategorized.
 
 ## Terms and Privacy pages (2026-12-04)
 
-Dylan: "let's add a tos and privacy page". His choices: a separate contact address (not yet
-given; until it is set in `src/features/legal/legal.ts`, the pages say one is on its way and point
-to the Profile page's download and delete); run by Dylan Fulmer personally, in Richmond, Virginia;
+Dylan: "let's add a tos and privacy page". His choices: a separate contact address, then "have it
+go to the fulmerica email": dylan@fulmerica.com, the address his Fulmerica site publishes (set in
+`src/features/legal/legal.ts`); run by Dylan Fulmer personally, in Richmond, Virginia;
 13 and older (under 18 with a parent's or guardian's permission); Virginia law.
 
 - `/privacy` and `/terms`, public, in plain words, from facts checked in the code on 2026-12-04:
