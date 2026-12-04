@@ -61,8 +61,8 @@ export function PrivacyPage(): React.JSX.Element {
           <li><strong>Friends only:</strong> works like Private for now.</li>
         </ul>
         <p>
-          Shows you add with "I'm going" or "I was there", and shows you import, start as private. The
-          full stub form starts on Public; you choose before saving, and you can change it later.
+          Every show you add starts as private. You choose to make one public, and you can change it
+          later.
         </p>
       </LegalSection>
 

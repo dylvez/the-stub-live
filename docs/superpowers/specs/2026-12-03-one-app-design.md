@@ -973,6 +973,7 @@ go to the fulmerica email": dylan@fulmerica.com, the address his Fulmerica site 
   receives, no ads, analytics or tracking, what account deletion removes, and the archive download.
 - Linked from the sign-in page's sentence and the Profile page's "Your data" section.
 - Not legal advice; worth a lawyer's read before the site is promoted widely.
-- Noticed while writing: the full stub form starts new shows as Public, while "I'm going", "I was
-  there" and imports start as Private. The page says so; whether the form should start Private is
-  Dylan's call.
+- The full stub form started new shows as Public, while "I'm going", "I was there" and imports
+  started as Private. Dylan: "make the stub form start on private". Now every new show starts
+  Private (editing keeps a show's own setting), and the form's descriptions say what each choice
+  does: Public is "Anyone signed in can see this show"; Friends Only "Works like Private for now".

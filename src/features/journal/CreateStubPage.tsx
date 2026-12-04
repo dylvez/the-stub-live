@@ -99,7 +99,8 @@ export function CreateStubPage(): React.JSX.Element {
   const [rating, setRating] = useState(0);
   const [vibes, setVibes] = useState({ energy: 0, crowd: 0, sound: 0, intimacy: 0 });
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
-  const [visibility, setVisibility] = useState<'public' | 'friends' | 'private'>('public');
+  // New shows start private; the person chooses to share. Editing keeps the show's own setting.
+  const [visibility, setVisibility] = useState<'public' | 'friends' | 'private'>('private');
   const [isPublishing, setIsPublishing] = useState(false);
   const [selectedHighlights, setSelectedHighlights] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1445,8 +1446,8 @@ export function CreateStubPage(): React.JSX.Element {
                 </p>
                 <div className="space-y-2">
                   {([
-                    { value: 'public' as const, label: 'Public', desc: 'Anyone can see this Stub' },
-                    { value: 'friends' as const, label: 'Friends Only', desc: 'Only your followers' },
+                    { value: 'public' as const, label: 'Public', desc: 'Anyone signed in can see this show' },
+                    { value: 'friends' as const, label: 'Friends Only', desc: 'Works like Private for now' },
                     { value: 'private' as const, label: 'Private', desc: 'Just for you' },
                   ]).map(({ value, label, desc }) => (
                     <button
@@ -1481,7 +1482,7 @@ export function CreateStubPage(): React.JSX.Element {
               <div className="space-y-2 mb-6" role="group" aria-label="Who can see this show">
                 {([
                   { value: 'public' as const, label: 'Public', desc: 'Anyone signed in can see this show' },
-                  { value: 'friends' as const, label: 'Friends Only', desc: 'Only your followers' },
+                  { value: 'friends' as const, label: 'Friends Only', desc: 'Works like Private for now' },
                   { value: 'private' as const, label: 'Private', desc: 'Just for you' },
                 ]).map(({ value, label, desc }) => (
                   <button
