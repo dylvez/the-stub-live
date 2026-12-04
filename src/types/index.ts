@@ -1,6 +1,6 @@
 export type { UserData, UserLocation, MusicPreferences, UserStats, SocialLinks } from './user';
 export type { ArtistData, ArtistImages, ArtistExternalIds, AiBriefing } from './artist';
-export type { VenueData, VenueType, VenueAccessibility, VenueStats } from './venue';
+export type { VenueData, VenueType, VenueAccessibility, VenueStats, PlaceAccessFeatures } from './venue';
 export type { EventData, EventStatus, EventPriceRange, AiEventBriefing } from './event';
 export type {
   StubRecord, StubVisibility, StubStatus, ReactionType, VibeRating, SetlistSong, SetlistSet,

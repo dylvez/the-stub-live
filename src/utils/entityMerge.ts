@@ -92,9 +92,13 @@ export function mergeVenueData(existing: VenueData, incoming: VenueData): VenueD
     lat: existing.lat || incoming.lat,
     lng: existing.lng || incoming.lng,
     // Prefer existing accessibility if it has data
-    accessibility: existing.accessibility.wheelchairAccessible || existing.accessibility.assistiveListening
-      ? existing.accessibility
-      : incoming.accessibility,
+    accessibility: {
+      ...(existing.accessibility.wheelchairAccessible || existing.accessibility.assistiveListening
+        ? existing.accessibility
+        : incoming.accessibility),
+      wheelchairSeating: existing.accessibility.wheelchairSeating || incoming.accessibility.wheelchairSeating,
+      google: existing.accessibility.google ?? incoming.accessibility.google,
+    },
   };
 }
 

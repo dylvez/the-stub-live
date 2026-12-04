@@ -2,11 +2,25 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type VenueType = 'arena' | 'theater' | 'club' | 'bar' | 'outdoor' | 'festival' | 'house' | 'other';
 
+/**
+ * What Google Maps reports about a place's wheelchair access, from its visitors and owner.
+ * true and false are reports; a missing field means nobody has said.
+ */
+export interface PlaceAccessFeatures {
+  entrance?: boolean;
+  restroom?: boolean;
+  seating?: boolean;
+  parking?: boolean;
+}
+
 export interface VenueAccessibility {
   wheelchairAccessible: boolean;
+  /** Ticketmaster's accessible-seating note for the venue, when it has one. */
   wheelchairSeating?: string;
   assistiveListening: boolean;
   notes?: string;
+  /** From Google Maps; set (possibly empty) once Google has been asked. */
+  google?: PlaceAccessFeatures;
 }
 
 export interface VenueStats {

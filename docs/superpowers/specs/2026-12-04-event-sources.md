@@ -2,7 +2,7 @@
 
 Date: 2026-12-04. Status: S1 built, including a reader for Reveler's pages (see "S1 as built"
 below); not deployed. S2's "ask Reveler" route is set aside for now (Dylan: "we won't ask
-reveler anything directly yet"). S1 deployed 2026-12-04. S3 built (see "S3 as built"). S4 not started.
+reveler anything directly yet"). S1 deployed 2026-12-04. S3 live (see "S3 as built"). S4 built (see "S4 as built").
 
 Dylan: "it's been several months since we started this, and it might be a good idea to see if
 there are other more recent data enrichment opportunities for the site. for instance, one of my
@@ -160,6 +160,27 @@ the market is not the primary ticket provider and that resale prices may exceed 
 
 In the local feed afterwards, 2 of about 128 shows still went to resale (both labelled), against
 nearly all before. The Roadie never passes ticket links to the model, so it needed no change.
+
+## S4 as built
+
+**Checked 2026-12-04.** Google Places' `accessibilityOptions` has four fields: wheelchair-accessible
+entrance, restroom, seating and parking. Of 16 Richmond venues asked, 15 had at least one; none
+said "no". The National, Altria, the Dominion Energy Center, Allianz Amphitheater, VCU LIVE!, The
+Tin Pan and Fuzzy Cactus report all four; Reveler only its entrance. Brown's Island has none.
+Ticketmaster's `accessibleSeatingDetail` was filled for one venue (Allianz Amphitheater), and its
+`ada` block for none. OpenStreetMap had wheelchair access for one (The National).
+
+**Before**, the app asked Google for these but kept only the entrance, showed it as "Wheelchair
+Accessible: Yes" (more than Google said), showed Google's "no" as "Unknown", and had an "Assistive
+Listening" row with no source behind it.
+
+**Built**: the venue page lists all four, in the order of a visit (parking, entrance, seating,
+restroom), each as Yes, No or Not reported; says the answers come from Google Maps, as reported by
+visitors and the venue; and suggests checking with the venue. Ticketmaster's seating note shows
+when there is one. The assistive-listening row is gone until there is a source for it. Google's
+answers are cached for 7 days under a new key, so earlier, thinner answers are asked again.
+Google's data is crowd-reported, not verified; contributing to it, and to OpenStreetMap, would
+improve it for everyone.
 
 ## Sources
 

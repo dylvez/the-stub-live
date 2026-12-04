@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { cacheGet, cacheSet, memGet, CacheTTL } from '@/services/api/cache';
 import { isGoogleMapsConfigured } from '@/services/api/config';
-import { enrichVenueWithPlaces } from '@/services/api/places';
+import { enrichVenueWithPlaces, hasPlacesDetails } from '@/services/api/places';
 import type { VenueData } from '@/types';
 import { getVenueFromEvents } from '@/services/api/venueEvents';
 
@@ -89,7 +89,7 @@ export function useVenue(id: string | undefined): UseVenueReturn {
 
   // Places enrichment — runs after base venue loads
   useEffect(() => {
-    if (!venue || !isGoogleMapsConfigured || venue.placesEnriched) return;
+    if (!venue || !isGoogleMapsConfigured || hasPlacesDetails(venue)) return;
     let cancelled = false;
 
     enrichVenueWithPlaces(venue).then((enriched) => {
@@ -99,7 +99,7 @@ export function useVenue(id: string | undefined): UseVenueReturn {
     });
 
     return () => { cancelled = true; };
-  }, [venue?.id, venue?.placesEnriched]);
+  }, [venue?.id, venue?.placesEnriched, venue?.accessibility.google]);
 
   // With no id there is nothing to load.
   return { venue, isLoading: id ? isLoading : false, error };

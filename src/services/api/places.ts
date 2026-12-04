@@ -1,6 +1,6 @@
 import { apiKeys, isGoogleMapsConfigured } from './config';
 import { cacheGet, cacheSet, CacheTTL } from './cache';
-import type { VenueData } from '@/types';
+import type { PlaceAccessFeatures, VenueData } from '@/types';
 
 const PLACES_API_BASE = 'https://places.googleapis.com/v1';
 
@@ -28,6 +28,7 @@ interface PlacesDetailsResult {
     wheelchairAccessibleEntrance?: boolean;
     wheelchairAccessibleRestroom?: boolean;
     wheelchairAccessibleSeating?: boolean;
+    wheelchairAccessibleParking?: boolean;
   };
   formattedAddress?: string;
 }
@@ -41,7 +42,22 @@ export interface PlacesEnrichment {
   hours?: string[];
   editorialSummary?: string;
   photoUrls: string[];
-  wheelchairAccessible?: boolean;
+  access: PlaceAccessFeatures;
+}
+
+/** Google's accessibility options as the app keeps them: only what was reported. */
+export function accessFromPlaces(options: PlacesDetailsResult['accessibilityOptions']): PlaceAccessFeatures {
+  const out: PlaceAccessFeatures = {};
+  if (typeof options?.wheelchairAccessibleEntrance === 'boolean') out.entrance = options.wheelchairAccessibleEntrance;
+  if (typeof options?.wheelchairAccessibleRestroom === 'boolean') out.restroom = options.wheelchairAccessibleRestroom;
+  if (typeof options?.wheelchairAccessibleSeating === 'boolean') out.seating = options.wheelchairAccessibleSeating;
+  if (typeof options?.wheelchairAccessibleParking === 'boolean') out.parking = options.wheelchairAccessibleParking;
+  return out;
+}
+
+/** True once a venue has Google's details in the current form. */
+export function hasPlacesDetails(venue: VenueData): boolean {
+  return Boolean(venue.placesEnriched && venue.accessibility.google);
 }
 
 /** Search for a place by venue name and location */
@@ -94,10 +110,11 @@ export function getPlacePhotoUrl(photoName: string, maxWidth = 800): string {
 /** Enrich a venue with Google Places data. Returns enriched venue or original if Places fails. */
 export async function enrichVenueWithPlaces(venue: VenueData): Promise<VenueData> {
   if (!isGoogleMapsConfigured) return venue;
-  if (venue.placesEnriched) return venue;
+  if (hasPlacesDetails(venue)) return venue;
 
-  // Check cache first
-  const cached = cacheGet<PlacesEnrichment>(`places:${venue.id}`, true);
+  // Check cache first (v2: with all four accessibility fields)
+  const cacheKey = `places:v2:${venue.id}`;
+  const cached = cacheGet<PlacesEnrichment>(cacheKey, true);
   if (cached) return applyEnrichment(venue, cached);
 
   try {
@@ -119,11 +136,11 @@ export async function enrichVenueWithPlaces(venue: VenueData): Promise<VenueData
       hours: details.currentOpeningHours?.weekdayDescriptions,
       editorialSummary: details.editorialSummary?.text,
       photoUrls: (details.photos ?? []).slice(0, 6).map((p) => getPlacePhotoUrl(p.name)),
-      wheelchairAccessible: details.accessibilityOptions?.wheelchairAccessibleEntrance,
+      access: accessFromPlaces(details.accessibilityOptions),
     };
 
     // Cache for 7 days
-    cacheSet(`places:${venue.id}`, enrichment, CacheTTL.PLACES);
+    cacheSet(cacheKey, enrichment, CacheTTL.PLACES);
 
     return applyEnrichment(venue, enrichment);
   } catch {
@@ -149,7 +166,8 @@ function applyEnrichment(venue: VenueData, enrichment: PlacesEnrichment): VenueD
     },
     accessibility: {
       ...venue.accessibility,
-      wheelchairAccessible: enrichment.wheelchairAccessible ?? venue.accessibility.wheelchairAccessible,
+      wheelchairAccessible: enrichment.access.entrance ?? venue.accessibility.wheelchairAccessible,
+      google: enrichment.access,
     },
     placesEnriched: true,
   };

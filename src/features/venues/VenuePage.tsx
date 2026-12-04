@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { ticketButtonLabel } from '@/utils/ticketOutlets';
+import { accessRows, hasAnyReport } from './accessRows';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
@@ -333,20 +334,35 @@ export function VenuePage(): React.JSX.Element {
             title="Accessibility"
           />
           <Card>
-            <div className="space-y-2 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-stub-muted">Wheelchair Accessible</span>
-                <span className={venue.accessibility.wheelchairAccessible ? 'text-stub-green' : 'text-stub-muted'}>
-                  {venue.accessibility.wheelchairAccessible ? 'Yes' : 'Unknown'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-stub-muted">Assistive Listening</span>
-                <span className={venue.accessibility.assistiveListening ? 'text-stub-green' : 'text-stub-muted'}>
-                  {venue.accessibility.assistiveListening ? 'Yes' : 'Unknown'}
-                </span>
-              </div>
-            </div>
+            {hasAnyReport(venue.accessibility.google) ? (
+              <dl className="space-y-2 text-sm">
+                {accessRows(venue.accessibility.google).map((row) => (
+                  <div key={row.key} className="flex items-start justify-between gap-3">
+                    <dt className="text-stub-text">{row.label}</dt>
+                    <dd className={
+                      row.answer === 'yes' ? 'shrink-0 font-medium text-stub-green'
+                        : row.answer === 'no' ? 'shrink-0 font-medium text-stub-coral'
+                          : 'shrink-0 text-stub-muted'
+                    }>
+                      {row.answer === 'yes' ? 'Yes' : row.answer === 'no' ? 'No' : 'Not reported'}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-sm text-stub-text">
+                {venue.accessibility.google ? 'Google Maps has no accessibility details for this venue yet.' : 'No accessibility details yet.'}
+              </p>
+            )}
+            {venue.accessibility.wheelchairSeating && (
+              <p className="mt-3 text-sm text-stub-text">
+                <span className="text-stub-muted">Ticketmaster says: </span>{venue.accessibility.wheelchairSeating}
+              </p>
+            )}
+            <p className="mt-3 text-sm text-stub-muted">
+              {hasAnyReport(venue.accessibility.google) ? 'From Google Maps, as reported by visitors and the venue. ' : ''}
+              If it matters for your visit, check with the venue before you go.
+            </p>
           </Card>
         </section>
 
