@@ -5,11 +5,13 @@ import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
 import { searchCities } from '@/utils/geo';
 import type { CityEntry } from '@/utils/geo';
 import type { UserLocation } from '@/types';
+import { DEFAULT_RADIUS_MILES } from '@/services/api/config';
 
 interface LocationPickerProps {
   isOpen: boolean;
   onClose: () => void;
-  currentLocation: UserLocation;
+  /** null until the person has chosen a place. */
+  currentLocation: UserLocation | null;
   onSelect: (location: UserLocation) => void;
   onDetect: () => Promise<boolean>;
   isDetecting: boolean;
@@ -28,7 +30,7 @@ export function LocationPicker({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CityEntry[]>([]);
   const [searching, setSearching] = useState(false);
-  const [radius, setRadius] = useState(currentLocation.radiusMiles);
+  const [radius, setRadius] = useState(currentLocation?.radiusMiles ?? DEFAULT_RADIUS_MILES);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Debounced async city search
@@ -69,10 +71,8 @@ export function LocationPicker({
 
   function handleRadiusChange(newRadius: number): void {
     setRadius(newRadius);
-    onSelect({
-      ...currentLocation,
-      radiusMiles: newRadius,
-    });
+    // With no place yet, the radius waits and goes with the place they choose.
+    if (currentLocation) onSelect({ ...currentLocation, radiusMiles: newRadius });
   }
 
   async function handleDetect(): Promise<void> {
@@ -81,9 +81,14 @@ export function LocationPicker({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Set Your Location">
+    <Modal isOpen={isOpen} onClose={onClose} title={currentLocation ? 'Set Your Location' : 'Where are you?'}>
+      {!currentLocation && (
+        <p className="mb-4 text-sm text-stub-text">
+          Choose a city, or share your location, to see shows near you. It stays in this browser.
+        </p>
+      )}
       {/* Current location */}
-      <div className="flex items-center gap-2 mb-4 p-3 bg-stub-bg rounded-lg border border-stub-border">
+      {currentLocation && <div className="flex items-center gap-2 mb-4 p-3 bg-stub-bg rounded-lg border border-stub-border">
         <MapPin className="w-4 h-4 text-stub-amber shrink-0" aria-hidden="true" />
         <div className="flex-1 min-w-0">
           <div className="sr-only">Now showing shows near</div>
@@ -93,7 +98,7 @@ export function LocationPicker({
           <div className="text-xs text-stub-muted">{currentLocation.radiusMiles}mi radius</div>
         </div>
         <Check className="w-4 h-4 text-stub-amber shrink-0" aria-hidden="true" />
-      </div>
+      </div>}
 
       {/* Detect location button */}
       <Button
@@ -131,7 +136,7 @@ export function LocationPicker({
       {results.length > 0 && (
         <ul className="space-y-1 mb-4 max-h-48 overflow-y-auto" aria-label="Cities">
           {results.map((city) => {
-            const isSelected = city.city === currentLocation.city && city.state === currentLocation.state;
+            const isSelected = city.city === currentLocation?.city && city.state === currentLocation?.state;
             return (
               <li key={`${city.city}-${city.state}-${city.lat}`}>
               <button

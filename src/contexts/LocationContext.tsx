@@ -1,11 +1,16 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
-import { DEFAULT_LOCATION } from '@/services/api/config';
+import { DEFAULT_RADIUS_MILES } from '@/services/api/config';
 import type { UserLocation } from '@/types';
 
 interface LocationContextValue {
-  location: UserLocation;
+  /** Where the person is looking for shows, or null until they say (the app never guesses). */
+  location: UserLocation | null;
   isDetecting: boolean;
-  locationSource: 'auto' | 'manual' | 'default';
+  locationSource: 'auto' | 'manual' | 'none';
+  /** The place picker (drawn by the top bar), so any screen can open it. */
+  pickerOpen: boolean;
+  openPicker: () => void;
+  closePicker: () => void;
   /** Why the last "use my location" did not work, or null. */
   detectError: string | null;
   setLocation: (location: UserLocation) => void;
@@ -35,25 +40,20 @@ function saveLocation(location: UserLocation): void {
   } catch { /* ignore */ }
 }
 
-const defaultLocation: UserLocation = {
-  city: DEFAULT_LOCATION.city,
-  state: DEFAULT_LOCATION.state,
-  lat: DEFAULT_LOCATION.lat,
-  lng: DEFAULT_LOCATION.lng,
-  radiusMiles: DEFAULT_LOCATION.radiusMiles,
-};
-
-/** Non-hook accessor for stored location — safe to call outside React components */
-export function getStoredLocation(): UserLocation {
-  return loadSavedLocation() ?? defaultLocation;
+/** The place this browser has saved, or null. Safe to call outside React components. */
+export function getStoredLocation(): UserLocation | null {
+  return loadSavedLocation();
 }
 
 export function LocationProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  const [location, setLocationState] = useState<UserLocation>(() => loadSavedLocation() ?? defaultLocation);
+  const [location, setLocationState] = useState<UserLocation | null>(() => loadSavedLocation());
   const [isDetecting, setIsDetecting] = useState(false);
   const [detectError, setDetectError] = useState<string | null>(null);
-  const [locationSource, setLocationSource] = useState<'auto' | 'manual' | 'default'>(() => {
-    return loadSavedLocation() ? 'manual' : 'default';
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const openPicker = useCallback(() => setPickerOpen(true), []);
+  const closePicker = useCallback(() => setPickerOpen(false), []);
+  const [locationSource, setLocationSource] = useState<'auto' | 'manual' | 'none'>(() => {
+    return loadSavedLocation() ? 'manual' : 'none';
   });
 
   const setLocation = useCallback((loc: UserLocation) => {
@@ -89,7 +89,7 @@ export function LocationProvider({ children }: { children: ReactNode }): React.J
         state: nearest.state,
         lat: nearest.lat,
         lng: nearest.lng,
-        radiusMiles: location.radiusMiles, // preserve user's radius preference
+        radiusMiles: location?.radiusMiles ?? DEFAULT_RADIUS_MILES, // keep the person's radius
       };
 
       setLocationState(detectedLocation);
@@ -103,7 +103,7 @@ export function LocationProvider({ children }: { children: ReactNode }): React.J
     } finally {
       setIsDetecting(false);
     }
-  }, [location.radiusMiles]);
+  }, [location?.radiusMiles]);
 
   // With no saved location, find it silently only where the person has already allowed it.
   // Otherwise wait for them to ask: a permission prompt on arrival, before they have done
@@ -116,7 +116,7 @@ export function LocationProvider({ children }: { children: ReactNode }): React.J
   }, [detectLocation]);
 
   return (
-    <LocationContext.Provider value={{ location, isDetecting, locationSource, detectError, setLocation, detectLocation }}>
+    <LocationContext.Provider value={{ location, isDetecting, locationSource, detectError, setLocation, detectLocation, pickerOpen, openPicker, closePicker }}>
       {children}
     </LocationContext.Provider>
   );

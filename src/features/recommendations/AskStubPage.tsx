@@ -8,6 +8,7 @@ import { motion } from 'framer-motion';
 import { functions } from '@/services/firebase/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation as useAppLocation } from '@/contexts/LocationContext';
+import { ChooseLocationPrompt } from '@/components/location';
 import { useMyStubs } from '@/features/journal/useMyStubs';
 import { toIsoDay } from '@/features/journal/lib/dates';
 import { roadieHistory, type RoadieHistory } from '@/features/journal/lib/roadieHistory';
@@ -87,7 +88,7 @@ export function AskStubPage(): React.JSX.Element {
 
   async function handleSend(text?: string): Promise<void> {
     const message = text ?? input.trim();
-    if (!message || isLoading) return;
+    if (!message || isLoading || !location) return;
 
     const newMessages: ChatMessage[] = [...messages, { role: 'user', content: message }];
     setMessages(newMessages);
@@ -150,7 +151,8 @@ export function AskStubPage(): React.JSX.Element {
 
       {/* Messages */}
       <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with The Roadie" className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {messages.length === 0 && (
+        {!location && <ChooseLocationPrompt purpose="ask about shows near you" />}
+        {location && messages.length === 0 && (
           <div className="text-center py-12">
             <h2 className="uppercase font-display font-extrabold text-stub-text text-lg mb-2">What should I see?</h2>
             <p className="text-sm text-stub-muted mb-6 max-w-xs mx-auto">
@@ -199,8 +201,8 @@ export function AskStubPage(): React.JSX.Element {
         )}
       </div>
 
-      {/* Input */}
-      <div className="px-4 py-3 border-t border-stub-border bg-stub-bg">
+      {/* Input: only once there is a place to ask about */}
+      {location && <div className="px-4 py-3 border-t border-stub-border bg-stub-bg">
         <label className="mb-2 flex min-h-8 cursor-pointer items-start gap-2 text-sm text-stub-text">
           <input
             type="checkbox"
@@ -240,7 +242,7 @@ export function AskStubPage(): React.JSX.Element {
             <Send className="w-4 h-4" aria-hidden="true" />
           </button>
         </form>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui';
@@ -7,10 +6,9 @@ import { useLocation } from '@/contexts/LocationContext';
 import { useAuth } from '@/contexts/AuthContext';
 
 export function TopBar(): React.JSX.Element {
-  const { location, isDetecting, detectError, setLocation, detectLocation } = useLocation();
+  const { location, isDetecting, detectError, setLocation, detectLocation, pickerOpen, openPicker, closePicker } = useLocation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
     <>
@@ -35,10 +33,10 @@ export function TopBar(): React.JSX.Element {
           </button>
 
           <LocationChip
-            city={location.city}
-            state={location.state}
+            city={location?.city ?? ''}
+            state={location?.state ?? ''}
             isDetecting={isDetecting}
-            onClick={() => setPickerOpen(true)}
+            onClick={openPicker}
           />
 
           <div className="flex items-center gap-1">
@@ -83,7 +81,7 @@ export function TopBar(): React.JSX.Element {
 
       <LocationPicker
         isOpen={pickerOpen}
-        onClose={() => setPickerOpen(false)}
+        onClose={closePicker}
         currentLocation={location}
         onSelect={setLocation}
         onDetect={detectLocation}

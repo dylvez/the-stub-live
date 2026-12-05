@@ -108,9 +108,11 @@ export function ProfilePage(): React.JSX.Element {
             ) : (
               <p className="text-sm text-stub-muted">@{handle}</p>
             )}
-            <p className="text-xs text-stub-muted flex items-center gap-1 mt-0.5">
-              <MapPin className="w-3 h-3" /> {userLocation.city}, {userLocation.state}
-            </p>
+            {userLocation && (
+              <p className="text-xs text-stub-muted flex items-center gap-1 mt-0.5">
+                <MapPin className="w-3 h-3" aria-hidden="true" /> {userLocation.city}{userLocation.state ? `, ${userLocation.state}` : ''}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex gap-1">

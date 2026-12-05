@@ -12,6 +12,7 @@ import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured, clearLocalCache } from '@/services/firebase/config';
 import { ensureProfile, handleFor } from '@/services/firebase/profiles';
 import type { UserData } from '@/types';
+import { getStoredLocation } from '@/contexts/LocationContext';
 
 interface AuthContextValue {
   user: User | null;
@@ -40,13 +41,15 @@ async function ensureUserDoc(firebaseUser: User): Promise<UserData> {
 
   // Create new user doc from Google profile
   const now = Timestamp.now();
+  const homeAtSignUp = getStoredLocation();
   const newUser: UserData = {
     id: firebaseUser.uid,
     displayName: firebaseUser.displayName ?? 'Music Fan',
     handle: handleFor(firebaseUser.displayName),
     avatar: firebaseUser.photoURL ?? '',
     bio: '',
-    location: { city: 'Richmond', state: 'VA', lat: 37.5407, lng: -77.436, radiusMiles: 50 },
+    // Home is the place they chose in this browser, if any. No guessed city.
+    ...(homeAtSignUp ? { location: homeAtSignUp } : {}),
     musicPreferences: { genres: [], moods: [], freeformDescription: '' },
     spotifyConnected: false,
     appleMusicConnected: false,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { isTicketmasterConfigured, isSeatGeekConfigured, isEventbriteConfigured } from '@/services/api/config';
+import { isTicketmasterConfigured, isSeatGeekConfigured, isEventbriteConfigured, DEFAULT_RADIUS_MILES } from '@/services/api/config';
 import { useLocation } from '@/contexts/LocationContext';
 import { searchEvents, parseTmEvents } from '@/services/api/ticketmaster';
 import { searchSeatGeekEvents, parseSgEvents } from '@/services/api/seatgeek';
@@ -204,9 +204,17 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
 
   const fetchEvents = useCallback(async (page: number, append: boolean) => {
     const loc = locationRef.current;
-    const opts = optionsRef.current;
+    // With no place chosen (and no centre given), a named venue, artist or keyword is looked for
+    // everywhere, and the plain "near you" feed waits until the person says where they are.
+    const noPlace = !loc && (optionsRef.current.lat == null || optionsRef.current.lng == null);
+    const opts = noPlace ? { ...optionsRef.current, anywhere: true } : optionsRef.current;
+    if (noPlace && !optionsRef.current.anywhere && !opts.venueId && !opts.artistId && !opts.keyword) {
+      setEvents([]); setArtists(new Map()); setVenues(new Map());
+      setTotalPages(0); setTotalResults(0); setError(null); setIsLoading(false);
+      return;
+    }
 
-    const cacheKey = `${buildCacheKey(opts, loc.lat, loc.lng, loc.radiusMiles)}:page${page}`;
+    const cacheKey = `${buildCacheKey(opts, loc?.lat ?? 0, loc?.lng ?? 0, loc?.radiusMiles ?? 0)}:page${page}`;
 
     // Check cache
     const cached = cacheGet<{ events: EventData[]; artists: [string, ArtistData][]; venues: [string, VenueData][]; totalPages: number; totalElements: number }>(cacheKey);
@@ -224,9 +232,9 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
     setError(null);
 
     try {
-      const lat = opts.lat ?? loc.lat;
-      const lng = opts.lng ?? loc.lng;
-      const radius = opts.radius ?? loc.radiusMiles;
+      const lat = opts.lat ?? loc?.lat ?? 0;
+      const lng = opts.lng ?? loc?.lng ?? 0;
+      const radius = opts.radius ?? loc?.radiusMiles ?? DEFAULT_RADIUS_MILES;
 
       const now = new Date();
       const startDateTime = opts.startDate
@@ -434,9 +442,9 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
   const keyword = options.keyword;
   const artistId = options.artistId;
   const venueId = options.venueId;
-  const lat = userLocation.lat;
-  const lng = userLocation.lng;
-  const radiusMiles = userLocation.radiusMiles;
+  const lat = userLocation?.lat;
+  const lng = userLocation?.lng;
+  const radiusMiles = userLocation?.radiusMiles;
 
   useEffect(() => {
     fetchEvents(0, false);

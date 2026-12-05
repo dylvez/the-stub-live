@@ -22,7 +22,6 @@ export const CacheTTL = {
   YOUTUBE: 6 * 60 * 60 * 1000,  // 6 hours
   SETLISTFM: 24 * 60 * 60 * 1000, // 24 hours
   AI_BRIEFING: 7 * 24 * 60 * 60 * 1000, // 7 days
-  PLACES: 7 * 24 * 60 * 60 * 1000,     // 7 days
   DISCOGS: 24 * 60 * 60 * 1000,       // 24 hours
   GENIUS: 24 * 60 * 60 * 1000,        // 24 hours
   GENIUS_SONG: 7 * 24 * 60 * 60 * 1000, // 7 days
@@ -113,6 +112,20 @@ function evictIfNeeded(newBytes: number): void {
     }
   } catch {
     // Ignore eviction errors
+  }
+}
+
+/** Remove every saved (localStorage) entry whose key starts with the given prefix. */
+export function removeStoredByPrefix(prefix: string): void {
+  try {
+    const doomed: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(STORAGE_PREFIX + prefix)) doomed.push(key);
+    }
+    for (const key of doomed) localStorage.removeItem(key);
+  } catch {
+    // storage blocked: nothing saved to remove
   }
 }
 

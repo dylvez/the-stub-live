@@ -17,7 +17,8 @@ import { prefillFromEvent } from '@/utils/showPrefill';
 import { Card, Badge, Button, EmptyState, SectionHeader } from '@/components/ui';
 import { useVenue } from '@/hooks/useVenue';
 import { useEvents } from '@/hooks/useEvents';
-import { isSetlistFmConfigured } from '@/services/api/config';
+import { isSetlistFmConfigured, isGoogleMapsConfigured } from '@/services/api/config';
+import { fetchVenueContact, PHOTOS_AT_FIRST, type PlacesContact } from '@/services/api/places';
 import { memScanByPrefix } from '@/services/api/cache';
 import { searchSetlistsByVenue } from '@/services/api/setlistfm';
 import { searchLivePerformances, type YouTubeVideo } from '@/services/api/youtube';
@@ -25,6 +26,7 @@ import { convertSetlistsToEvents } from '@/utils/setlistToEvent';
 import { generateVenueBriefing, type VenueBriefing } from '@/services/ai/venueBriefing';
 import type { EventData, ArtistData } from '@/types';
 import { stripFootnotes } from '@/utils/stripFootnotes';
+import { venueFallbackImage } from '@/utils/artistImage';
 
 export function VenuePage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
@@ -91,6 +93,24 @@ export function VenuePage(): React.JSX.Element {
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [videosState, setVideosState] = useState<'loading' | 'done' | 'failed'>('loading');
   const videosAsked = useRef(false);
+
+  // Google's hours, phone, website and rating: the dearer Places request, made only on request.
+  // Kept per venue, so moving to another venue starts fresh without an effect.
+  const [contactFor, setContactFor] = useState<{ venueId: string; status: 'loading' | 'done' | 'none'; contact: PlacesContact | null } | null>(null);
+  const [photosOpenFor, setPhotosOpenFor] = useState<string | null>(null);
+  const current = contactFor && contactFor.venueId === venue?.id ? contactFor : null;
+  const contact = current?.contact ?? null;
+  const contactState: 'idle' | 'loading' | 'none' = current?.status === 'loading' ? 'loading' : current?.status === 'none' ? 'none' : 'idle';
+  const showAllPhotos = Boolean(venue && photosOpenFor === venue.id);
+  const askGoogleForContact = (): void => {
+    if (!venue || contactState === 'loading') return;
+    const venueId = venue.id;
+    setContactFor({ venueId, status: 'loading', contact: null });
+    void fetchVenueContact(venue).then((c) => {
+      const hasAny = Boolean(c && (c.phone || c.website || c.hours?.length || c.googleRating));
+      setContactFor({ venueId, status: hasAny ? 'done' : 'none', contact: hasAny ? c : null });
+    });
+  };
 
   // AI venue briefing
   const [venueBriefing, setVenueBriefing] = useState<VenueBriefing | null>(null);
@@ -186,13 +206,8 @@ export function VenuePage(): React.JSX.Element {
       </Helmet>
       {/* Hero */}
       <div className="relative h-56 overflow-hidden">
-        {venue.images.primary ? (
-          <img src={venue.images.primary} alt={venue.name} className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-stub-cyan/20 to-stub-amber/20 flex items-center justify-center">
-            <MapPin className="w-16 h-16 text-stub-cyan/30" />
-          </div>
-        )}
+        {/* The listing's own picture, else one of our screen prints (decorative: the heading names the venue). */}
+        <img src={venue.images.primary || venueFallbackImage(venue.name)} alt="" className="w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-stub-bg via-stub-bg/40 to-transparent" />
         <button
           type="button"
@@ -209,12 +224,13 @@ export function VenuePage(): React.JSX.Element {
             <MapPin className="w-3.5 h-3.5" />
             {venue.address}, {venue.city}, {venue.state}
           </p>
-          {venue.googleRating && (
+          {contact?.googleRating && (
             <p className="text-sm text-stub-text/80 mt-1 flex items-center gap-1.5">
               <Star className="w-3.5 h-3.5 text-stub-amber fill-stub-amber" />
-              <span className="font-semibold">{venue.googleRating}</span>
-              {venue.googleReviewCount && (
-                <span className="text-stub-muted">({venue.googleReviewCount.toLocaleString()} reviews)</span>
+              <span className="font-semibold">{contact.googleRating}</span>
+              <span className="sr-only">out of 5 on Google Maps</span>
+              {contact.googleReviewCount && (
+                <span className="text-stub-muted">({contact.googleReviewCount.toLocaleString()} reviews on Google Maps)</span>
               )}
             </p>
           )}
@@ -231,22 +247,36 @@ export function VenuePage(): React.JSX.Element {
           >
             Directions
           </Button>
-          {venue.phone && (
+          {(contact?.phone ?? venue.phone) && (
             <Button variant="tinted" tintColor="cyan" shape="pill" size="sm"
-              href={`tel:${venue.phone}`}
+              href={`tel:${contact?.phone ?? venue.phone}`}
               icon={<Phone className="w-4 h-4" />}
             >
               Call
             </Button>
           )}
-          {venue.website && (
+          {(contact?.website ?? venue.website) && (
             <Button variant="tinted" tintColor="amber" shape="pill" size="sm"
-              href={venue.website} target="_blank" rel="noopener noreferrer"
+              href={(contact?.website ?? venue.website)!} target="_blank" rel="noopener noreferrer"
               icon={<Globe className="w-4 h-4" />}
             >
               Website
             </Button>
           )}
+          {isGoogleMapsConfigured && !contact && contactState !== 'none' && (
+            <Button variant="tinted" tintColor="violet" shape="pill" size="sm"
+              onClick={askGoogleForContact}
+              loading={contactState === 'loading'}
+              icon={<Clock className="w-4 h-4" />}
+            >
+              Hours, phone and website
+            </Button>
+          )}
+          <p role="status" className="basis-full text-sm text-stub-muted">
+            {contactState === 'loading' ? 'Asking Google Maps…'
+              : contactState === 'none' ? 'Google Maps has no hours, phone or website for this venue right now.'
+              : contact ? 'Hours, phone and website from Google Maps.' : ''}
+          </p>
         </div>
 
         {/* Venue Briefing */}
@@ -305,27 +335,50 @@ export function VenuePage(): React.JSX.Element {
         )}
 
 
-        {/* Photo gallery */}
-        {venue.images.gallery.length > 0 && (
-          <section className="mb-6">
-            <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4" tabIndex={0} role="group" aria-label={`Photos of ${venue.name}, scrolls sideways`}>
-              {venue.images.gallery.map((url, i) => (
-                <img
-                  key={i}
-                  src={url}
-                  alt={`${venue.name} photo ${i + 1}`}
-                  className="h-32 w-auto rounded-lg object-cover shrink-0"
-                  loading="lazy"
-                />
-              ))}
-            </div>
-          </section>
-        )}
+        {/* Photo gallery: Google's photos, two at first (each one shown is billed), with Google's credits */}
+        {(() => {
+          const photos = venue.googlePhotos ?? venue.images.gallery.map((url) => ({ url, credit: '' }));
+          if (photos.length === 0) return null;
+          const shown = showAllPhotos ? photos : photos.slice(0, PHOTOS_AT_FIRST);
+          const fromGoogle = Boolean(venue.googlePhotos);
+          return (
+            <section className="mb-6" aria-label={`Photos of ${venue.name}`}>
+              <ul className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4" tabIndex={0} aria-label="Photos, scrolls sideways">
+                {shown.map((p, i) => (
+                  <li key={p.url} className="shrink-0">
+                    <figure>
+                      <img
+                        src={p.url}
+                        alt={`${venue.name}, photo ${i + 1}${fromGoogle ? ' from Google Maps' : ''}`}
+                        className="h-32 w-auto rounded-lg object-cover"
+                        loading="lazy"
+                      />
+                      {p.credit && <figcaption className="mt-1 max-w-48 truncate text-xs text-stub-muted">Photo: {p.credit}</figcaption>}
+                    </figure>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stub-muted">
+                {fromGoogle && <span>Photos from Google Maps</span>}
+                {!showAllPhotos && photos.length > shown.length && (
+                  <button
+                    type="button"
+                    onClick={() => setPhotosOpenFor(venue.id)}
+                    className="inline-flex min-h-9 items-center font-semibold text-stub-amber underline-offset-4 hover:underline"
+                  >
+                    Show {photos.length - shown.length} more {photos.length - shown.length === 1 ? 'photo' : 'photos'}
+                  </button>
+                )}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* Hours */}
-        {venue.hours && venue.hours.length > 0 && (
-          <VenueHours hours={venue.hours} />
-        )}
+        {(() => {
+          const hours = contact?.hours ?? venue.hours;
+          return hours && hours.length > 0 ? <VenueHours hours={hours} /> : null;
+        })()}
 
         {/* Accessibility */}
         <section className="mb-6">
@@ -602,8 +655,10 @@ function VenueHours({ hours }: { hours: string[] }): React.JSX.Element {
       />
       <Card>
         <button
+          type="button"
           onClick={() => setExpanded(!expanded)}
-          className="w-full flex items-center justify-between text-sm"
+          aria-expanded={expanded}
+          className="w-full min-h-9 flex items-center justify-between text-sm"
         >
           <span className="text-stub-text font-medium">
             {todayLine ?? hours[0]}

@@ -62,6 +62,8 @@ export interface VenueData {
   website?: string;
   hours?: string[];
   editorialSummary?: string;
+  /** Google Maps photos for this visit only (never saved), each with Google's credit for it. */
+  googlePhotos?: { url: string; credit: string }[];
   placesEnriched?: boolean;
   lastUpdated: Timestamp;
 }

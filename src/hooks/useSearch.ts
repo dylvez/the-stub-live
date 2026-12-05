@@ -62,7 +62,7 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
     setError(null);
 
     timerRef.current = setTimeout(async () => {
-      const cacheKey = `search:${query.toLowerCase()}:${userLocation.lat},${userLocation.lng}:${userLocation.radiusMiles}`;
+      const cacheKey = `search:${query.toLowerCase()}:${userLocation ? `${userLocation.lat},${userLocation.lng}:${userLocation.radiusMiles}` : 'anywhere'}`;
       const cached = cacheGet<CachedSearch>(cacheKey);
       if (cached) {
         setArtists(cached.artists);
@@ -95,12 +95,12 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
         const [tmAttractions, tmVenues, tmFutureResult, tmPastResult, sfmResults, bitResults, sgResult, ebResult] = await Promise.all([
           attempt(searchAttractions(query)).catch(failedWith([])),
           attempt(searchTmVenues(query)).catch(failedWith([])),
-          isTicketmasterConfigured ? attempt(searchEvents({ keyword: query, size: 20, sort: 'date,asc', latlong: `${userLocation.lat},${userLocation.lng}`, radius: String(userLocation.radiusMiles), unit: 'miles' })).catch(failedWith(emptyTmResult)) : Promise.resolve(emptyTmResult),
+          isTicketmasterConfigured ? attempt(searchEvents({ keyword: query, size: 20, sort: 'date,asc', ...(userLocation ? { latlong: `${userLocation.lat},${userLocation.lng}`, radius: String(userLocation.radiusMiles), unit: 'miles' } : {}) })).catch(failedWith(emptyTmResult)) : Promise.resolve(emptyTmResult),
           isTicketmasterConfigured ? attempt(searchEvents({ keyword: query, size: 20, startDateTime: pastStart, endDateTime: nowStr, sort: 'date,desc' })).catch(failedWith(emptyTmResult)) : Promise.resolve(emptyTmResult),
           isSetlistFmConfigured ? attempt(searchSetlists(query, 15)).catch(failedWith([])) : Promise.resolve([]),
           isBandsintownConfigured ? attempt(getBitEvents(query)).catch(failedWith(emptyResult)) : Promise.resolve(emptyResult),
-          isSeatGeekConfigured ? attempt(searchSeatGeekEvents({ q: query, per_page: 20, lat: userLocation.lat, lon: userLocation.lng, range: `${userLocation.radiusMiles}mi`, type: 'concert' })).catch(failedWith(emptySgResult)) : Promise.resolve(emptySgResult),
-          isEventbriteConfigured ? attempt(searchEventbriteEvents({ q: query, latitude: userLocation.lat, longitude: userLocation.lng, within: `${userLocation.radiusMiles}mi` })).catch(failedWith(emptyEbResult)) : Promise.resolve(emptyEbResult),
+          isSeatGeekConfigured ? attempt(searchSeatGeekEvents({ q: query, per_page: 20, type: 'concert', ...(userLocation ? { lat: userLocation.lat, lon: userLocation.lng, range: `${userLocation.radiusMiles}mi` } : {}) })).catch(failedWith(emptySgResult)) : Promise.resolve(emptySgResult),
+          isEventbriteConfigured && userLocation ? attempt(searchEventbriteEvents({ q: query, latitude: userLocation.lat, longitude: userLocation.lng, within: `${userLocation.radiusMiles}mi` })).catch(failedWith(emptyEbResult)) : Promise.resolve(emptyEbResult),
         ]);
         // Shows from local venues' own websites whose act, title or venue matches.
         const venueSiteDocs = filterVenueEvents(await loadVenueEvents(), {
@@ -257,7 +257,7 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [query, debounceMs, userLocation.lat, userLocation.lng, userLocation.radiusMiles]);
+  }, [query, debounceMs, userLocation]);
 
   return { artists, venues, events, eventArtists, eventVenues, isSearching, error };
 }

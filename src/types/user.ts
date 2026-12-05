@@ -37,7 +37,8 @@ export interface UserData {
   handle: string;
   avatar: string;
   bio: string;
-  location: UserLocation;
+  /** Home, for Showbook's distances. Absent until the person has chosen a place. */
+  location?: UserLocation;
   musicPreferences: MusicPreferences;
   spotifyConnected: boolean;
   spotifyRefreshToken?: string;

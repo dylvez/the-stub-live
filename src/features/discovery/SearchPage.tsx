@@ -7,6 +7,7 @@ import { SearchResults } from '@/components/search';
 import { useSearch } from '@/hooks/useSearch';
 import { useEvents } from '@/hooks/useEvents';
 import { useLocation } from '@/contexts/LocationContext';
+import { ChooseLocationPrompt } from '@/components/location';
 import { isGoogleMapsConfigured } from '@/services/api/config';
 import type { ArtistData, EventData } from '@/types';
 
@@ -214,7 +215,10 @@ export function SearchPage(): React.JSX.Element {
       </div>
 
       {query.length < 2 ? (
-        <>
+        !userLocation ? (
+          // Browsing is by place; with none chosen, ask. Searching by name still works everywhere.
+          <ChooseLocationPrompt purpose="see what is coming up near you" />
+        ) : <>
           {/* Browse sections */}
           <section className="mb-6">
             <SectionHeader

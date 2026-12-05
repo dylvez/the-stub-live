@@ -22,12 +22,12 @@ export function LocationChip({ city, state, isDetecting, onClick }: LocationChip
       ) : (
         <MapPin className="w-3.5 h-3.5 text-stub-amber" aria-hidden="true" />
       )}
-      <span className="sr-only">Location: </span>
+      {city && <span className="sr-only">Location: </span>}
       <span className="max-w-[9.5rem] truncate">
-        {isDetecting ? 'Finding you…' : city}
+        {isDetecting ? 'Finding you…' : city || 'Choose a place'}
       </span>
-      {!isDetecting && state && <span className="sr-only">, {state}</span>}
-      <span className="sr-only">, change</span>
+      {!isDetecting && city && state && <span className="sr-only">, {state}</span>}
+      {city && <span className="sr-only">, change</span>}
       <ChevronDown className="w-3 h-3" aria-hidden="true" />
     </button>
   );

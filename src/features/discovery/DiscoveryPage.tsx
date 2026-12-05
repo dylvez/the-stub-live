@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import { DELETED_NOTICE_KEY } from '@/features/social/DeleteAccountPanel';
 import { Helmet } from 'react-helmet-async';
 import { formatPriceRange } from '@/utils/formatPrice';
@@ -11,8 +11,9 @@ import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
 import { useEvents } from '@/hooks/useEvents';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation as useAppLocation } from '@/contexts/LocationContext';
+import { ChooseLocationPrompt } from '@/components/location';
 import { isGoogleMapsConfigured } from '@/services/api/config';
-import { enrichVenueWithPlaces } from '@/services/api/places';
+import { venueFallbackImage } from '@/utils/artistImage';
 import type { VenueData } from '@/types';
 
 const EventMap = lazy(() => import('@/components/map/EventMap').then((m) => ({ default: m.EventMap })));
@@ -49,7 +50,7 @@ export function DiscoveryPage(): React.JSX.Element {
     searchParams.get('view') === 'map' ? 'map' : 'list'
   );
   const [carouselTab, setCarouselTab] = useState<'tonight' | 'venues'>('venues');
-  const { location: userLocation, locationSource, detectLocation, isDetecting, detectError } = useAppLocation();
+  const { location: userLocation } = useAppLocation();
   // A one-time note left before a reload, such as "your account has been deleted".
   const [notice] = useState(() => {
     try { return sessionStorage.getItem(DELETED_NOTICE_KEY); } catch { return null; }
@@ -134,34 +135,6 @@ export function DiscoveryPage(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events.length, venues.size]);
 
-  // Enrich popular venues with Google Places photos
-  // Keyed by normalized venue name so all ID variants (TM, Jambase, etc.) resolve to the same enriched data
-  const [enrichedVenues, setEnrichedVenues] = useState<Map<string, VenueData>>(new Map());
-  const normalizeVenueName = useCallback((name: string): string =>
-    name.toLowerCase().replace(/^the\s+/, '').replace(/['']/g, "'").trim(), []);
-
-  const enrichPopularVenues = useCallback(async (venueList: { venue: VenueData; showCount: number }[]) => {
-    if (!isGoogleMapsConfigured) return;
-    const toEnrich = venueList.filter((v) => !v.venue.placesEnriched && !enrichedVenues.has(normalizeVenueName(v.venue.name)));
-    if (toEnrich.length === 0) return;
-
-    // Enrich sequentially to avoid hammering the API
-    for (const { venue: v } of toEnrich) {
-      try {
-        const enriched = await enrichVenueWithPlaces(v);
-        if (enriched !== v) {
-          setEnrichedVenues((prev) => new Map(prev).set(normalizeVenueName(v.name), enriched));
-        }
-      } catch { /* best effort */ }
-    }
-  }, [enrichedVenues, normalizeVenueName]);
-
-  useEffect(() => {
-    if (popularVenues.length > 0) {
-      enrichPopularVenues(popularVenues);
-    }
-  }, [popularVenues.length]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // Your Showbook: what you like, and the next show you are going to
   const { stubs: myStubs } = useMyStubs();
   const taste = useMemo(() => tasteOf(myStubs), [myStubs]);
@@ -191,37 +164,34 @@ export function DiscoveryPage(): React.JSX.Element {
       }), 6);
   }, [events, artists, taste, alreadyMine, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const nextShowCard = upcomingShow && (
+    <section aria-labelledby="next-show-h" className="mb-4 rounded-lg border-2 border-stub-amber bg-stub-surface p-4">
+      <h2 id="next-show-h" className="font-mono text-xs uppercase tracking-wider text-stub-muted">Your next show</h2>
+      <Link to={`/stub/${upcomingShow.id}`} className="mt-1 block font-display text-2xl font-bold text-stub-text underline-offset-4 hover:underline">
+        {upcomingShow.artistName}
+      </Link>
+      <p className="text-sm text-stub-text">{formatDay(stubShowDate(upcomingShow), 'card')} · {upcomingShow.venueName}</p>
+    </section>
+  );
+
+  // No place yet: ask, rather than guess a city for them.
+  if (!userLocation) {
+    return (
+      <div className="px-4 py-4">
+        <Helmet><title>Find shows near you — The Stub Live</title></Helmet>
+        {notice && <p role="status" className="mb-4 rounded-lg border border-stub-border-light bg-stub-surface p-3 text-sm text-stub-text">{notice}</p>}
+        <ChooseLocationPrompt headingLevel="h1" />
+        {nextShowCard}
+      </div>
+    );
+  }
+
   return (
     <div className="px-4 py-4">
       <h1 className="sr-only">Shows near {userLocation.city || 'you'}</h1>
       {notice && <p role="status" className="mb-4 rounded-lg border border-stub-border-light bg-stub-surface p-3 text-sm text-stub-text">{notice}</p>}
       <Helmet><title>{`Shows near ${userLocation.city || 'you'} — The Stub Live`}</title></Helmet>
-      {locationSource === 'default' && (
-        <section aria-label="Your location" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-stub-border pb-3 text-sm text-stub-text">
-          <p>
-            Near <strong className="font-semibold">{userLocation.city}{userLocation.state ? `, ${userLocation.state}` : ''}</strong>
-            <span className="text-stub-muted">, the starting place. Change it with the place name at the top.</span>
-          </p>
-          <button
-            type="button"
-            onClick={() => void detectLocation()}
-            aria-disabled={isDetecting}
-            className="inline-flex min-h-9 items-center rounded-md border-2 border-stub-amber px-3 font-semibold text-stub-amber hover:bg-stub-amber/10"
-          >
-            {isDetecting ? 'Finding you…' : 'Use my location'}
-          </button>
-          <p role="status" className="basis-full text-stub-muted">{detectError ?? ''}</p>
-        </section>
-      )}
-      {upcomingShow && (
-        <section aria-labelledby="next-show-h" className="mb-4 rounded-lg border-2 border-stub-amber bg-stub-surface p-4">
-          <h2 id="next-show-h" className="font-mono text-xs uppercase tracking-wider text-stub-muted">Your next show</h2>
-          <Link to={`/stub/${upcomingShow.id}`} className="mt-1 block font-display text-2xl font-bold text-stub-text underline-offset-4 hover:underline">
-            {upcomingShow.artistName}
-          </Link>
-          <p className="text-sm text-stub-text">{formatDay(stubShowDate(upcomingShow), 'card')} · {upcomingShow.venueName}</p>
-        </section>
-      )}
+      {nextShowCard}
       {/* Shows content */}
       {<>
 
@@ -349,7 +319,7 @@ export function DiscoveryPage(): React.JSX.Element {
           {carouselTab === 'venues' && popularVenues.length > 0 && (
             <HorizontalScroll>
               {popularVenues.map(({ venue: baseVenue, showCount }) => {
-                const v = enrichedVenues.get(normalizeVenueName(baseVenue.name)) ?? baseVenue;
+                const v = baseVenue;
                 return (
                   <motion.div
                     key={v.id}
@@ -359,17 +329,12 @@ export function DiscoveryPage(): React.JSX.Element {
                   >
                     <Link to={`/venue/${v.id}`} className="block">
                     <div className="h-24 relative">
-                      {v.images.primary ? (
-                        <img loading="lazy" decoding="async"
-                          src={v.images.primary}
-                          alt={v.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-stub-cyan/15 to-stub-violet/15 flex items-center justify-center">
-                          <MapPin className="w-6 h-6 text-stub-cyan/40" />
-                        </div>
-                      )}
+                      {/* The venue's own picture from the listing, else one of our screen prints. No Google lookups here. */}
+                      <img loading="lazy" decoding="async"
+                        src={v.images.primary || venueFallbackImage(v.name)}
+                        alt=""
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
                       <div className="absolute inset-0 bg-gradient-to-t from-stub-surface to-transparent" />
                       <div className="absolute bottom-1.5 left-2.5 right-2.5">
                         <h3 className="uppercase font-display font-extrabold text-stub-text text-xs drop-shadow-lg truncate">
@@ -487,7 +452,7 @@ export function DiscoveryPage(): React.JSX.Element {
               {upcomingEvents.map((event) => {
                 const artist = artists.get(event.artistIds[0]);
                 const baseVenue = venues.get(event.venueId);
-                const venue = (baseVenue && enrichedVenues.get(normalizeVenueName(baseVenue.name))) ?? baseVenue;
+                const venue = baseVenue;
                 const supportActs = event.artistIds.slice(1).map((id) => artists.get(id)?.name).filter(Boolean) as string[];
                 return (
                   <EventCard

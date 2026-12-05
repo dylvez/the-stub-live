@@ -124,7 +124,7 @@ export function ArtistPage(): React.JSX.Element {
     .sort((a, b) => a.date.toDate().getTime() - b.date.toDate().getTime());
   /** Miles from where you are, or null when the venue has no place. */
   const milesAway = (v: VenueData | undefined): number | null =>
-    v && (v.lat !== 0 || v.lng !== 0) ? Math.round(haversineDistance(here.lat, here.lng, v.lat, v.lng)) : null;
+    here && v && (v.lat !== 0 || v.lng !== 0) ? Math.round(haversineDistance(here.lat, here.lng, v.lat, v.lng)) : null;
   // Past events available for future use
   // const pastEvents = allEvents.filter((e) => e.date.toDate() <= now);
 
@@ -342,7 +342,7 @@ export function ArtistPage(): React.JSX.Element {
                           </div>
                           {(() => {
                             const miles = milesAway(venue);
-                            if (miles === null) return null;
+                            if (miles === null || !here) return null;
                             return miles <= here.radiusMiles
                               ? <Badge variant="amber" className="mt-1">Near you</Badge>
                               : <p className="mt-1 font-mono text-xs text-stub-muted">{miles} mi from {here.city}</p>;

@@ -142,11 +142,6 @@ export async function apiFetch<T>(url: string, options: ApiFetchOptions = {}): P
   throw lastError ?? new Error('apiFetch failed');
 }
 
-// Default location: Richmond, VA
-export const DEFAULT_LOCATION = {
-  lat: 37.5407,
-  lng: -77.4360,
-  city: 'Richmond',
-  state: 'VA',
-  radiusMiles: 50,
-} as const;
+// There is no default place: until someone says where they are, the app asks rather than guessing.
+// This is only the starting search radius once they have.
+export const DEFAULT_RADIUS_MILES = 50;

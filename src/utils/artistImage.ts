@@ -221,3 +221,11 @@ export function getArtistDisplayImage(
   }
   return { url: getGenreFallbackImage(genres, artistName), isFallback: true, fallbackType: 'genre' };
 }
+
+/**
+ * One of our screen prints for a venue card with no picture of its own. The same venue always
+ * gets the same print. Decorative: the card's name says which venue it is.
+ */
+export function venueFallbackImage(venueName: string): string {
+  return `/images/print/${GENERAL_FALLBACKS[simpleHash(venueName) % GENERAL_FALLBACKS.length]}`;
+}
