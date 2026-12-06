@@ -190,7 +190,9 @@ export function EventCard({
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          {hasTicketUrl && resolvedTicketUrl && (
+          {/* A sold-out show gets a label, not a Tickets button. */}
+          {event?.soldOut && <Badge variant="amber">Sold out</Badge>}
+          {!event?.soldOut && hasTicketUrl && resolvedTicketUrl && (
             <Button variant="tinted" tintColor="amber" size="xs"
               href={resolvedTicketUrl} target="_blank" rel="noopener noreferrer"
               icon={<Ticket className="h-3.5 w-3.5" aria-hidden="true" />}

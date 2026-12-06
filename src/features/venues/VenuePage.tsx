@@ -622,7 +622,9 @@ function EventRow({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-          {!isPast && event.ticketUrl && (
+          {/* A sold-out show gets a label, not a Tickets button. */}
+          {!isPast && event.soldOut && <Badge variant="amber">Sold out</Badge>}
+          {!isPast && !event.soldOut && event.ticketUrl && (
             <span onClick={(e) => e.stopPropagation()}>
               <Button variant="tinted" tintColor="amber" shape="pill" size="sm"
                 href={event.ticketUrl} target="_blank" rel="noopener noreferrer"

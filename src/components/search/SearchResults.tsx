@@ -161,7 +161,8 @@ export function SearchResults({
                     {isPast && <Badge variant="muted" className="text-xs">Past</Badge>}
                     {event.source === 'setlistfm' && <img width={12} height={12} src="/images/platform-setlistfm.svg" alt="setlist.fm" className="h-3" />}
                     {event.source === 'bandsintown' && <img width={12} height={12} src="/images/platform-bandsintown.svg" alt="Bandsintown" className="h-3" />}
-                    {event.ticketUrl && !isPast && (
+                    {event.soldOut && !isPast && <Badge variant="amber" className="text-xs">Sold out</Badge>}
+                    {event.ticketUrl && !isPast && !event.soldOut && (
                       <a
                         href={event.ticketUrl}
                         target="_blank"

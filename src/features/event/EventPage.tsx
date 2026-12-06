@@ -215,16 +215,23 @@ export function EventPage(): React.JSX.Element {
           </div>
         )}
         <div className="mb-2 flex flex-wrap items-center gap-2">
+          {/* Sold out: the venue's page stays reachable, but no longer as the main "Tickets" button. */}
           {hasTicketUrl && resolvedTicketUrl && (
-            <Button variant="primary" size="md"
+            <Button variant={event.soldOut ? 'secondary' : 'primary'} size="md"
               href={resolvedTicketUrl} target="_blank" rel="noopener noreferrer"
               icon={<Ticket className="w-4 h-4" aria-hidden="true" />}
             >
-              {ticketButtonLabel(event)}
+              {event.soldOut ? "Venue's ticket page" : ticketButtonLabel(event)}
             </Button>
           )}
           <ShowbookButton show={prefillFromEvent(event, artist, venue)} />
         </div>
+        {event.soldOut && !isCancelled && (
+          <p className="mb-2 text-sm text-stub-muted">
+            The venue lists this show as sold out.
+            {hasTicketUrl && resolvedTicketUrl ? ' Its ticket page is linked in case that changes.' : ''}
+          </p>
+        )}
         {hasTicketUrl && event.ticketIsResale && (
           <p className="mb-2 text-sm text-stub-muted">
             These are resale tickets on Ticketmaster, which can cost more than face value. The venue
