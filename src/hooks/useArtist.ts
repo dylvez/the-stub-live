@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { isTicketmasterConfigured, isDiscogsConfigured, isGeniusConfigured } from '@/services/api/config';
-import { cacheGet, cacheSet, memGet, CacheTTL } from '@/services/api/cache';
+import { cacheGet, memGet } from '@/services/api/cache';
 import { searchArtist as searchMbArtist, type MusicBrainzArtist } from '@/services/api/musicbrainz';
 import { searchDiscogsArtist } from '@/services/api/discogs';
-import { searchGeniusArtist, getGeniusArtistTopSongs } from '@/services/api/genius';
+import { searchGeniusArtist } from '@/services/api/genius';
 import type { ArtistData } from '@/types';
 import type { DiscogsArtistInfo } from '@/types/discogs';
 import type { GeniusArtistInfo } from '@/types/genius';
@@ -35,20 +35,6 @@ export function useArtist(id: string | undefined): UseArtistReturn {
     const artistId = id; // capture narrowed value
 
     async function loadArtist(): Promise<void> {
-      // Check enriched cache first
-      const cached = cacheGet<ArtistData>(`artist:enriched:${artistId}`, true);
-      if (cached) {
-        setArtist(cached);
-        const cachedMb = cacheGet<MusicBrainzArtist>(`artist:mb:${artistId}`, true);
-        if (cachedMb) setMbArtist(cachedMb);
-        const cachedDiscogs = cacheGet<DiscogsArtistInfo>(`artist:discogs:${artistId}`, true);
-        if (cachedDiscogs) setDiscogsInfo(cachedDiscogs);
-        const cachedGenius = cacheGet<GeniusArtistInfo>(`artist:genius:${artistId}`, true);
-        if (cachedGenius) setGeniusInfo(cachedGenius);
-        setIsLoading(false);
-        return;
-      }
-
       let baseArtist: ArtistData | null = null;
 
       // 1. Check direct artist cache (memory + localStorage, written by useEvents)
@@ -122,9 +108,6 @@ export function useArtist(id: string | undefined): UseArtistReturn {
 
       // Enrich in parallel (non-blocking — UI shows base data immediately)
       const enrichmentPromises: Promise<void>[] = [];
-      let discogsData = null as DiscogsArtistInfo | null; // captured for AI briefing
-      let geniusData = null as GeniusArtistInfo | null; // captured for AI briefing
-      let geniusSongDescs: string[] = []; // captured for AI briefing
 
       // MusicBrainz (always available, no key needed)
       enrichmentPromises.push(
@@ -133,7 +116,6 @@ export function useArtist(id: string | undefined): UseArtistReturn {
             const mb = await searchMbArtist(baseArtist!.name);
             if (cancelled || !mb) return;
             setMbArtist(mb);
-            cacheSet(`artist:mb:${artistId}`, mb, CacheTTL.MUSICBRAINZ, true);
           } catch { /* MusicBrainz enrichment is best-effort */ }
         })()
       );
@@ -145,9 +127,7 @@ export function useArtist(id: string | undefined): UseArtistReturn {
             try {
               const info = await searchDiscogsArtist(baseArtist!.name);
               if (cancelled || !info) return;
-              discogsData = info;
               setDiscogsInfo(info);
-              cacheSet(`artist:discogs:${artistId}`, info, CacheTTL.DISCOGS, true);
 
               // Merge styles into tags
               if (info.styles.length > 0) {
@@ -172,17 +152,7 @@ export function useArtist(id: string | undefined): UseArtistReturn {
             try {
               const info = await searchGeniusArtist(baseArtist!.name);
               if (cancelled || !info) return;
-              geniusData = info;
               setGeniusInfo(info);
-              cacheSet(`artist:genius:${artistId}`, info, CacheTTL.GENIUS, true);
-
-              // Fetch top songs for briefing context
-              const songs = await getGeniusArtistTopSongs(info.geniusId, 5);
-              if (songs.length > 0) {
-                geniusSongDescs = songs
-                  .filter((s) => s.description)
-                  .map((s) => `"${s.title}" — ${s.description!.slice(0, 150)}`);
-              }
 
               // Store geniusId on artist
               setArtist((prev) => {
@@ -197,44 +167,8 @@ export function useArtist(id: string | undefined): UseArtistReturn {
         );
       }
 
+      // The briefing is not asked for here: the artist page asks once, as soon as it has a name.
       await Promise.allSettled(enrichmentPromises);
-
-      // AI Briefing — generate after other enrichment provides context
-      if (cancelled) return;
-      try {
-        const { generateArtistBriefing, isClaudeConfigured: claudeOk } = await import('@/services/ai/briefings');
-        if (claudeOk) {
-          // Get latest artist state for best context
-          let currentArtist = baseArtist!;
-          setArtist((prev) => { if (prev) currentArtist = prev; return prev; });
-
-          if (!currentArtist.aiBriefing) {
-            const briefing = await generateArtistBriefing(artistId, {
-              name: currentArtist.name,
-              genres: currentArtist.genres,
-              tags: currentArtist.tags,
-              // Discogs context
-              discogsBio: discogsData?.profile,
-              discogsStyles: discogsData?.styles,
-              discographyHighlights: discogsData?.discography
-                ?.filter((r) => r.role === 'Main' && r.year)
-                .slice(0, 8)
-                .map((r) => `${r.title} (${r.year}${r.label ? ', ' + r.label : ''})`),
-              // Genius context
-              geniusBio: geniusData?.description,
-              geniusSongDescriptions: geniusSongDescs.length > 0 ? geniusSongDescs : undefined,
-            });
-
-            if (cancelled || !briefing) return;
-            setArtist((prev) => {
-              if (!prev) return prev;
-              const enriched = { ...prev, aiBriefing: briefing };
-              cacheSet(`artist:enriched:${artistId}`, enriched, CacheTTL.ARTIST, true);
-              return enriched;
-            });
-          }
-        }
-      } catch { /* AI briefing is best-effort */ }
     }
 
     loadArtist();

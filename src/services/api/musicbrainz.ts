@@ -28,6 +28,10 @@ export async function searchArtist(name: string): Promise<MusicBrainzArtist | nu
   const cacheKey = `mb:${name.toLowerCase()}`;
   const cached = cacheGet<MusicBrainzArtist>(cacheKey, true);
   if (cached) return cached;
+  // "No such artist" is an answer too. Without this, an act MusicBrainz does not list (many
+  // local ones) was looked up again on every visit.
+  const missKey = `mb:none:${name.toLowerCase()}`;
+  if (cacheGet<boolean>(missKey, true)) return null;
 
   const params = new URLSearchParams({
     query: `artist:${name}`,
@@ -40,7 +44,10 @@ export async function searchArtist(name: string): Promise<MusicBrainzArtist | nu
     rateLimitDomain: 'musicbrainz.org',
   });
 
-  if (!data?.artists?.[0]) return null;
+  if (!data?.artists?.[0]) {
+    cacheSet(missKey, true, CacheTTL.MUSICBRAINZ, true);
+    return null;
+  }
 
   const mb = data.artists[0];
   const result: MusicBrainzArtist = {

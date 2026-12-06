@@ -9,13 +9,6 @@ export interface BriefingParams {
   name: string;
   genres: string[];
   tags: string[];
-  // Discogs enrichment
-  discogsBio?: string;
-  discogsStyles?: string[];
-  discographyHighlights?: string[];
-  // Genius enrichment
-  geniusBio?: string;
-  geniusSongDescriptions?: string[];
 }
 
 interface BriefingResponse {
@@ -146,4 +139,3 @@ export async function searchArtistImage(
   }
 }
 
-export const isClaudeConfigured = true;

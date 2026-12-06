@@ -139,6 +139,9 @@ export function ArtistPage(): React.JSX.Element {
   const genreSet = new Set(artist.genres.map((g) => g.toLowerCase()));
   const uniqueTags = artist.tags.filter((t) => !genreSet.has(t.toLowerCase()));
 
+  // The event page uses the artist's briefing when it writes its own, so it travels with the artist.
+  const artistForEvent = briefing ? { ...artist, aiBriefing: briefing } : artist;
+
   // Similar artists, from the briefing
   const similarArtists = briefing?.forFansOf ?? [];
 
@@ -333,7 +336,7 @@ export function ArtistPage(): React.JSX.Element {
                       key={event.id}
                       hover
                       className="cursor-pointer"
-                      onClick={() => navigate(`/event/${event.id}`, { state: { event, artist, venue } })}
+                      onClick={() => navigate(`/event/${event.id}`, { state: { event, artist: artistForEvent, venue } })}
                     >
                       {/* Wraps: on a narrow screen the buttons drop below the venue and date. */}
                       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -349,7 +352,7 @@ export function ArtistPage(): React.JSX.Element {
                             {/* The row opens the event for a pointer; the date is the way in by keyboard. */}
                             <button
                               type="button"
-                              onClick={(e) => { e.stopPropagation(); navigate(`/event/${event.id}`, { state: { event, artist, venue } }); }}
+                              onClick={(e) => { e.stopPropagation(); navigate(`/event/${event.id}`, { state: { event, artist: artistForEvent, venue } }); }}
                               className="min-h-6 text-left text-xs font-mono text-stub-muted underline-offset-4 hover:underline hover:text-stub-text"
                             >
                               {event.date.toDate().toLocaleDateString('en-US', {
