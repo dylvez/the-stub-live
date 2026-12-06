@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore';
 import { ALICE, BOB, startEnvironment, stub } from './helpers';
 
 let env: RulesTestEnvironment;
@@ -290,5 +290,70 @@ describe('shows read from venues\' own websites', () => {
     await seed('actMatches/blackjanis', { name: 'Black Janis', tmId: null });
     await assertFails(getDoc(doc(alice, 'actMatches/blackjanis')));
     await assertFails(setDoc(doc(alice, 'actMatches/x'), { tmId: 'tm-1' }));
+  });
+});
+
+describe('a group of linked people', () => {
+  const group = { artistName: 'Cory Wong', venueName: 'The National', showDate: '2025-03-08', members: [ALICE, BOB], stubOf: { [ALICE]: 's1', [BOB]: 's2' }, createdBy: ALICE };
+
+  it('can be read by its members and by no one else', async () => {
+    await seed('showGroups/g1', group);
+    await assertSucceeds(getDoc(doc(alice, 'showGroups/g1')));
+    await assertSucceeds(getDoc(doc(bob, 'showGroups/g1')));
+    await assertFails(getDoc(doc(env.authenticatedContext('carol').firestore() as unknown as Firestore, 'showGroups/g1')));
+    await assertFails(getDoc(doc(nobody, 'showGroups/g1')));
+  });
+
+  it('can be found by a member asking for their own groups, and not listed otherwise', async () => {
+    await seed('showGroups/g1', group);
+    await assertSucceeds(getDocs(query(collection(alice, 'showGroups'), where('members', 'array-contains', ALICE))));
+    await assertFails(getDocs(collection(alice, 'showGroups')));
+    await assertFails(getDocs(query(collection(alice, 'showGroups'), where('members', 'array-contains', BOB))));
+  });
+
+  it('cannot be made, changed or removed by anyone, its members included', async () => {
+    await seed('showGroups/g1', group);
+    await assertFails(setDoc(doc(alice, 'showGroups/g2'), { ...group, members: [ALICE] }));
+    await assertFails(updateDoc(doc(alice, 'showGroups/g1'), { members: [ALICE, BOB, 'carol'] }));
+    await assertFails(deleteDoc(doc(bob, 'showGroups/g1')));
+  });
+
+  it('does not let one member read another member\'s show', async () => {
+    await seed('showGroups/g1', group);
+    await seed('stubs/s1', stub(ALICE, { groupId: 'g1', companionLinks: [{ name: 'Bob', uid: BOB }] }));
+    await assertFails(getDoc(doc(bob, 'stubs/s1')));
+    await assertSucceeds(getDoc(doc(alice, 'stubs/s1')));
+  });
+});
+
+describe('an invitation', () => {
+  const invitation = { fromUid: ALICE, fromName: 'Alice', stubIds: ['s1'], shows: [{ artistName: 'Cory Wong', venueName: 'The National', showDate: '2025-03-08', going: false }] };
+
+  it('can be read by anyone who holds its id, signed in or not', async () => {
+    await seed('invitations/a-long-random-id', invitation);
+    await assertSucceeds(getDoc(doc(nobody, 'invitations/a-long-random-id')));
+    await assertSucceeds(getDoc(doc(bob, 'invitations/a-long-random-id')));
+  });
+
+  it('cannot be listed or searched, even by its sender', async () => {
+    await seed('invitations/a-long-random-id', invitation);
+    await assertFails(getDocs(collection(nobody, 'invitations')));
+    await assertFails(getDocs(collection(bob, 'invitations')));
+    await assertFails(getDocs(query(collection(alice, 'invitations'), where('fromUid', '==', ALICE))));
+  });
+
+  it('cannot be written by anyone: the functions make, cancel and accept them', async () => {
+    await seed('invitations/a-long-random-id', invitation);
+    await assertFails(setDoc(doc(alice, 'invitations/mine'), invitation));
+    await assertFails(updateDoc(doc(alice, 'invitations/a-long-random-id'), { cancelled: true }));
+    await assertFails(updateDoc(doc(bob, 'invitations/a-long-random-id'), { acceptedBy: BOB }));
+    await assertFails(deleteDoc(doc(alice, 'invitations/a-long-random-id')));
+  });
+});
+
+describe('the invitation fields on a show', () => {
+  it('an owner may still save a show that carries them', async () => {
+    await seed('stubs/s1', stub(ALICE, { groupId: 'g1', companionLinks: [{ name: 'Bob', uid: BOB }], companions: ['Bob'] }));
+    await assertSucceeds(updateDoc(doc(alice, 'stubs/s1'), { companions: ['Bob', 'Carol'], rating: 4 }));
   });
 });

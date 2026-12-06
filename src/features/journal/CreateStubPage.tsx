@@ -16,7 +16,7 @@ import { useSearch } from '@/hooks/useSearch';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firebase/config';
 import { uploadStubPhotos, deleteStubPhoto, MAX_PHOTOS, MAX_FILE_SIZE, ALLOWED_TYPES } from '@/services/firebase/storage';
-import type { StubPhoto } from '@/types';
+import type { CompanionLink, StubPhoto } from '@/types';
 import { searchSetlists } from '@/services/api/setlistfm';
 import { enrichSetlistWithGenius } from '@/services/api/enrichSetlist';
 import { isEventInFuture } from '@/utils/formatDate';
@@ -25,6 +25,7 @@ import type { SetlistSong } from '@/types';
 import { GENRE_LIST } from '@/utils/constants';
 import { isIsoDay, noonUtc, toIsoDay } from './lib/dates';
 import { formatLinks, parseLinks } from './lib/links';
+import { linkedNamesMissing } from './lib/people';
 import { featurePhoto, photosMissingAlt } from './lib/photos';
 import { flatSongs, setsFromFlat } from './lib/setlist';
 
@@ -119,6 +120,8 @@ export function CreateStubPage(): React.JSX.Element {
 
   // Companions
   const [companionsText, setCompanionsText] = useState('');
+  // Names already linked to real people. A save keeps them even if the text no longer does.
+  const [companionLinks, setCompanionLinks] = useState<CompanionLink[]>([]);
 
   // Edit mode
   const [editId, setEditId] = useState<string | null>(null);
@@ -281,6 +284,7 @@ export function CreateStubPage(): React.JSX.Element {
       if (data.vibeRating) setVibes(data.vibeRating);
       if (data.highlights) setSelectedHighlights(new Set(data.highlights));
       if (data.companions) setCompanionsText(data.companions.join(', '));
+      if (Array.isArray(data.companionLinks)) setCompanionLinks(data.companionLinks);
       if (data.narrative?.body) setNarrative(data.narrative.body);
       if (data.visibility) setVisibility(data.visibility);
       if (data.photos?.length > 0) setExistingPhotos(data.photos);
@@ -465,7 +469,8 @@ export function CreateStubPage(): React.JSX.Element {
         : undefined;
 
       const { links } = parseLinks(linksText);
-      const companions = companionsText.split(',').map((c) => c.trim()).filter(Boolean);
+      const typedCompanions = companionsText.split(',').map((c) => c.trim()).filter(Boolean);
+      const companions = [...typedCompanions, ...linkedNamesMissing(typedCompanions, companionLinks)];
 
       // 4. The fields this form can change. When editing, a field that was emptied is removed
       // from the stub; on a new stub it is simply left out.
@@ -1188,7 +1193,9 @@ export function CreateStubPage(): React.JSX.Element {
                   value={companionsText}
                   onChange={(e) => setCompanionsText(e.target.value)}
                 />
-                <p className="text-xs text-stub-muted mt-1">e.g. Sarah, @mikejones, my brother</p>
+                <p className="text-xs text-stub-muted mt-1">
+                  e.g. Sarah, @mikejones, my brother. After saving, you can invite each person from the show’s page.
+                </p>
               </div>
 
               <fieldset className="mt-6 border-t border-stub-border pt-4">
@@ -1434,10 +1441,13 @@ export function CreateStubPage(): React.JSX.Element {
                 </p>
                 <Input
                   placeholder="Names or handles, separated by commas..."
+                  aria-label="Who are you going with? Names separated by commas"
                   value={companionsText}
                   onChange={(e) => setCompanionsText(e.target.value)}
                 />
-                <p className="text-xs text-stub-muted mt-1">e.g. Sarah, @mikejones, my brother</p>
+                <p className="text-xs text-stub-muted mt-1">
+                  e.g. Sarah, @mikejones, my brother. After saving, you can invite each person from the show’s page.
+                </p>
               </div>
 
               <div>

@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { useAuth } from '@/contexts/AuthContext';
 import type { StubRecord } from '@/types';
+import { AcceptedNote } from './components/AcceptedNote';
 import { SectionTabs } from './components/SectionTabs';
 import { ShowFilters } from './components/ShowFilters';
 import { countArtists } from './lib/artists';
@@ -36,6 +38,7 @@ const primaryLink = 'inline-flex min-h-11 items-center justify-center rounded-lg
 
 /** The archive: every show the signed-in user has recorded, as a grid, a table or a calendar. */
 export function ShowsPage(): React.JSX.Element {
+  const { user } = useAuth();
   const { stubs, loading, error } = useMyStubs();
   const [filters, setFilters] = useState(NO_FILTERS);
   const [view, setView] = useState<ViewName>(savedView);
@@ -93,6 +96,8 @@ export function ShowsPage(): React.JSX.Element {
       </header>
 
       <SectionTabs />
+
+      {!loading && user && <AcceptedNote stubs={stubs} uid={user.uid} />}
 
       {loading && <p role="status" className="py-16 text-center text-stub-muted">Loading your shows…</p>}
 

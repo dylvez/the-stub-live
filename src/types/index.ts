@@ -5,8 +5,9 @@ export type { EventData, EventStatus, EventPriceRange, AiEventBriefing } from '.
 export type {
   StubRecord, StubVisibility, StubStatus, ReactionType, VibeRating, SetlistSong, SetlistSet,
   StubSetlist, StubNarrative, StubPhoto, StubPoster, StubVideo, StubLink, StubImport, StubImportSource,
-  StubImportConfidence, StubReaction, StubComment, SetlistSource,
+  StubImportConfidence, StubReaction, StubComment, SetlistSource, CompanionLink,
 } from './stub';
+export type { Invitation, InvitedShow, ShowGroup } from './invitation';
 export type { FeedItemData, FeedItemType, FeedItemPreview } from './feed';
 export type { DiscogsArtistInfo, DiscogsImage, DiscogsMember, DiscogsRelease } from './discogs';
 export type { GeniusArtistInfo, GeniusSongInfo, GeniusSocialLinks } from './genius';

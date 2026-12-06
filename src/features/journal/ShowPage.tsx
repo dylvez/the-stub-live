@@ -15,6 +15,7 @@ import { PhotoGallery } from './components/PhotoGallery';
 import { SetlistView } from './components/SetlistView';
 import { ShowArt } from './components/ShowCard';
 import { VideoList } from './components/VideoList';
+import { WhoCame } from './components/WhoCame';
 import { stubShowDate } from './lib/dates';
 import { festivalOf } from './lib/festival';
 import { cityLine, formatShowDate, plural, whereLine } from './lib/format';
@@ -90,6 +91,8 @@ export function ShowPage(): React.JSX.Element {
   const { stubs: myStubs } = useMyStubs();
 
   const [justPublished, setJustPublished] = useState(() => !!(location.state as { justPublished?: boolean } | null)?.justPublished);
+  // Set when this show has just been added or linked from an invitation: who invited them.
+  const [justLinked, setJustLinked] = useState(() => (location.state as { justLinked?: string } | null)?.justLinked ?? '');
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -124,6 +127,11 @@ export function ShowPage(): React.JSX.Element {
     return () => clearTimeout(timer);
   }, [justPublished]);
 
+  // The same for "linked with …", which stays until dismissed: it carries a next step.
+  useEffect(() => {
+    if (justLinked) window.history.replaceState({}, '');
+  }, [justLinked]);
+
   const relations = useMemo(
     () => (stub && isOwner ? relationsFor(stub, myStubs) : null),
     [stub, isOwner, myStubs],
@@ -156,7 +164,6 @@ export function ShowPage(): React.JSX.Element {
   // Visitors only see photos that have a description; the owner sees them all.
   const photos = (stub.photos ?? []).filter((p) => isOwner || !!p.alt?.trim());
   const links = isOwner ? stub.links ?? [] : [];
-  const companions = stub.companions ?? [];
   const hero = leadPhoto({ photos });
   // Somebody else's pictures of the show: its poster, and photos from reviews. Shown with credit.
   const poster = stub.poster?.url ? stub.poster : null;
@@ -200,8 +207,6 @@ export function ShowPage(): React.JSX.Element {
   }
 
   const facts: { term: string; value: React.ReactNode }[] = [];
-  // Other people's names are the owner's to see. A visitor to a public show is not shown them.
-  if (isOwner && companions.length > 0) facts.push({ term: 'Who came', value: companions.join(', ') });
   if (stub.genre) facts.push({ term: 'Genre', value: stub.genre });
   if (relations?.timesSeen) {
     facts.push({ term: 'Times seen', value: `Your ${ordinal(relations.timesSeen.nth)} time seeing ${relations.timesSeen.artist}, of ${relations.timesSeen.total}` });
@@ -234,6 +239,18 @@ export function ShowPage(): React.JSX.Element {
           <p className="mb-3 rounded-lg border border-stub-amber bg-stub-surface p-3 text-center font-semibold text-stub-amber">
             Saved. This show is in your Showbook.
           </p>
+        )}
+        {justLinked && isOwner && (
+          <div className="mb-3 rounded-lg border border-stub-amber bg-stub-surface p-3">
+            <p className="font-semibold text-stub-amber">This show is in your Showbook, linked with {justLinked}.</p>
+            <p className="mt-1 text-sm text-stub-text">
+              It has the facts only. Your rating, photos and write-up are yours to add, and only you see them.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Link to={editLink} className={quietButton}>Add yours</Link>
+              <button type="button" onClick={() => setJustLinked('')} className={quietButton}>Dismiss</button>
+            </div>
+          </div>
         )}
       </div>
 
@@ -319,6 +336,9 @@ export function ShowPage(): React.JSX.Element {
           ))}
         </dl>
       )}
+
+      {/* Other people's names are the owner's to see. A visitor to a public show is not shown them. */}
+      {isOwner && <WhoCame stub={stub} editLink={editLink} />}
 
       {highlights.length > 0 && (
         <section className="mt-5" aria-labelledby="highlights-heading">

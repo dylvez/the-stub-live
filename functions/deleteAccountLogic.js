@@ -8,8 +8,12 @@
 //   - profiles/{uid}, and their name in anyone else's followers or following list
 //   - usage/{uid}, appleUsage/{uid}, their venue notes
 //   - their reactions and comments on other people's public shows
+//   - their place in any group of linked people, the invitations they sent or used, and their
+//     id on other people's shows (the name the other person typed for them stays)
 //   - the sign-in account
 // Shared caches (briefings, ticket links, Apple song matches) hold nothing personal and stay.
+
+const { forgetPerson } = require("./invitationsLogic");
 
 const BATCH = 400;
 
@@ -28,7 +32,12 @@ async function deleteDocs(db, refs) {
 async function deleteAccountData(tools, uid) {
   const { db, bucket, auth, FieldValue } = tools;
   if (typeof uid !== "string" || uid.length === 0) throw new Error("No account to delete.");
-  const done = { shows: 0, photoFolders: 0, venueNotes: 0, followLinks: 0, othersShowsCleaned: 0, signIn: false };
+  const done = { shows: 0, photoFolders: 0, venueNotes: 0, followLinks: 0, othersShowsCleaned: 0, groups: 0, invitations: 0, signIn: false };
+
+  // Linked people first, while the groups still say which of other people's shows name them.
+  const forgotten = await forgetPerson({ db, FieldValue }, uid);
+  done.groups = forgotten.groups;
+  done.invitations = forgotten.invitations;
 
   // Shows, and the photo folders that belong to them.
   const shows = await db.collection("stubs").where("userId", "==", uid).get();

@@ -127,6 +127,21 @@ export interface StubImport {
   linkedOnly?: boolean;
 }
 
+/**
+ * A name in `companions` that has been invited or linked to a real person. Matched to the typed
+ * name by `name`. Written by the invitation functions, never by the form.
+ * See docs/superpowers/specs/2026-12-06-linked-companions-design.md, section 4.
+ */
+export interface CompanionLink {
+  /** Exactly as it appears in `companions`. */
+  name: string;
+  /** The person, once they have accepted. */
+  uid?: string;
+  /** The invitation this stub's owner sent for this name. Kept after it is accepted. */
+  inviteId?: string;
+  linkedAt?: Timestamp;
+}
+
 export interface StubReaction {
   userId: string;
   type: ReactionType;
@@ -173,6 +188,10 @@ export interface StubRecord {
   standoutSong?: string;
   /** Free-text names of who came along. Never includes the owner. */
   companions?: string[];
+  /** Which of those names are invited or linked. Only the invitation functions write this. */
+  companionLinks?: CompanionLink[];
+  /** The group of linked people this show belongs to, once anyone has accepted. */
+  groupId?: string;
 
   setlist?: StubSetlist;
   narrative?: StubNarrative;

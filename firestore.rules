@@ -123,6 +123,22 @@ service cloud.firestore {
       }
     }
 
+    // The people linked on one show. Made and changed only by the invitation functions.
+    // Members never read each other's shows through this: it holds ids and the show's facts.
+    match /showGroups/{groupId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow write: if false;
+    }
+
+    // An invitation to add a show. Its id is a long random string sent as a link, so whoever
+    // holds the id may read that one invitation, signed in or not. No one can list them, and
+    // only the invitation functions write them.
+    match /invitations/{inviteId} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if false;
+    }
+
     // Caches and counters kept by Cloud Functions. No client reads or writes them.
     match /usage/{userId} {
       allow read, write: if false;

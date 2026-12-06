@@ -35,6 +35,7 @@ const VenuePage = lazyPage(() => import('@/features/venues/VenuePage').then((m) 
 const ProfilePage = lazyPage(() => import('@/features/social/ProfilePage').then((m) => m.ProfilePage));
 const LoginPage = lazyPage(() => import('@/features/auth/LoginPage').then((m) => m.LoginPage));
 const ShowPage = lazyPage(() => import('@/features/journal/ShowPage').then((m) => m.ShowPage));
+const InvitePage = lazyPage(() => import('@/features/journal/InvitePage').then((m) => m.InvitePage));
 const UserProfilePage = lazyPage(() => import('@/features/social/UserProfilePage').then((m) => m.UserProfilePage));
 const ImportPage = lazyPage(() => import('@/features/journal/ImportPage').then((m) => m.ImportPage));
 const MakePage = lazyPage(() => import('@/features/make/MakePage').then((m) => m.MakePage));
@@ -95,6 +96,8 @@ export default function App(): React.JSX.Element {
               <Route path="/venue/:id" element={<FreshFor page={VenuePage} />} />
               <Route path="/stub/:id" element={<ShowPage />} />
               <Route path="/user/:id" element={<UserProfilePage />} />
+              {/* An invitation link. Open to signed-out visitors: it is how a friend arrives. */}
+              <Route path="/invite/:id" element={<InvitePage />} />
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
 
