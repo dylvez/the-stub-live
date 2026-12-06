@@ -344,26 +344,31 @@ export function ArtistPage(): React.JSX.Element {
                             {/* The dot is tied to the city, so it never sits on a line of its own. */}
                             {venue?.city && <span className="text-stub-muted">{' '}·{'\u00A0'}{venue.city}{venue.state ? `, ${venue.state}` : ''}</span>}
                           </p>
-                          {(() => {
-                            const miles = milesAway(venue);
-                            if (miles === null || !here) return null;
-                            return miles <= here.radiusMiles
-                              ? <Badge variant="amber" className="mt-1">Near you</Badge>
-                              : <p className="mt-1 font-mono text-xs text-stub-muted">{miles} mi from {here.city}</p>;
-                          })()}
-                          {/* The row opens the event for a pointer; the date is the way in by keyboard. */}
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); navigate(`/event/${event.id}`, { state: { event, artist, venue } }); }}
-                            className="min-h-6 text-left text-xs font-mono text-stub-muted mt-1 underline-offset-4 hover:underline hover:text-stub-text"
-                          >
-                            {event.date.toDate().toLocaleDateString('en-US', {
-                              weekday: 'long',
-                              month: 'long',
-                              day: 'numeric',
-                            })}
-                            <span className="sr-only">: details for {artist.name} at {venue?.name ?? 'this venue'}</span>
-                          </button>
+                          {/* The date first, then how far away it is; they share a line when there is room. */}
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {/* The row opens the event for a pointer; the date is the way in by keyboard. */}
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); navigate(`/event/${event.id}`, { state: { event, artist, venue } }); }}
+                              className="min-h-6 text-left text-xs font-mono text-stub-muted underline-offset-4 hover:underline hover:text-stub-text"
+                            >
+                              {event.date.toDate().toLocaleDateString('en-US', {
+                                weekday: 'long',
+                                month: 'long',
+                                day: 'numeric',
+                                // A tour can run into next year; say so when it does.
+                                year: event.date.toDate().getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+                              })}
+                              <span className="sr-only">: details for {artist.name} at {venue?.name ?? 'this venue'}</span>
+                            </button>
+                            {(() => {
+                              const miles = milesAway(venue);
+                              if (miles === null || !here) return null;
+                              return miles <= here.radiusMiles
+                                ? <Badge variant="amber">Near you</Badge>
+                                : <p className="font-mono text-xs text-stub-muted">{miles} mi from {here.city}</p>;
+                            })()}
+                          </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           {event.ticketUrl && (
