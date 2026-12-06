@@ -18,7 +18,7 @@ export const CacheTTL = {
   VENUE: 60 * 60 * 1000,         // 1 hour
   SEARCH: 5 * 60 * 1000,         // 5 minutes
   SPOTIFY_TOKEN: 0,              // set dynamically from expires_in
-  LASTFM: 24 * 60 * 60 * 1000,  // 24 hours
+  MUSICBRAINZ: 24 * 60 * 60 * 1000, // 24 hours
   YOUTUBE: 6 * 60 * 60 * 1000,  // 6 hours
   SETLISTFM: 24 * 60 * 60 * 1000, // 24 hours
   AI_BRIEFING: 7 * 24 * 60 * 60 * 1000, // 7 days

@@ -83,7 +83,7 @@ export function PrivacyPage(): React.JSX.Element {
             words you search for, to list upcoming shows.
           </li>
           <li>
-            <strong>Last.fm and MusicBrainz</strong> receive artist names, for details about artists.
+            <strong>MusicBrainz</strong> receives artist names, for details about artists.
           </li>
           <li>
             <strong>setlist.fm</strong> receives artist and venue names, through the app's server, for

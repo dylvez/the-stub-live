@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
-import { isTicketmasterConfigured, isLastFmConfigured, isDiscogsConfigured, isGeniusConfigured } from '@/services/api/config';
+import { isTicketmasterConfigured, isDiscogsConfigured, isGeniusConfigured } from '@/services/api/config';
 import { cacheGet, cacheSet, memGet, CacheTTL } from '@/services/api/cache';
-import { getArtistInfo, type LastFmArtistInfo } from '@/services/api/lastfm';
 import { searchArtist as searchMbArtist, type MusicBrainzArtist } from '@/services/api/musicbrainz';
 import { searchDiscogsArtist } from '@/services/api/discogs';
 import { searchGeniusArtist, getGeniusArtistTopSongs } from '@/services/api/genius';
@@ -11,7 +10,6 @@ import type { GeniusArtistInfo } from '@/types/genius';
 
 export interface UseArtistReturn {
   artist: ArtistData | null;
-  lastfmInfo: LastFmArtistInfo | null;
   mbArtist: MusicBrainzArtist | null;
   discogsInfo: DiscogsArtistInfo | null;
   geniusInfo: GeniusArtistInfo | null;
@@ -21,7 +19,6 @@ export interface UseArtistReturn {
 
 export function useArtist(id: string | undefined): UseArtistReturn {
   const [artist, setArtist] = useState<ArtistData | null>(null);
-  const [lastfmInfo, setLastfmInfo] = useState<LastFmArtistInfo | null>(null);
   const [mbArtist, setMbArtist] = useState<MusicBrainzArtist | null>(null);
   const [discogsInfo, setDiscogsInfo] = useState<DiscogsArtistInfo | null>(null);
   const [geniusInfo, setGeniusInfo] = useState<GeniusArtistInfo | null>(null);
@@ -42,8 +39,6 @@ export function useArtist(id: string | undefined): UseArtistReturn {
       const cached = cacheGet<ArtistData>(`artist:enriched:${artistId}`, true);
       if (cached) {
         setArtist(cached);
-        const cachedLfm = cacheGet<LastFmArtistInfo>(`artist:lastfm:${artistId}`, true);
-        if (cachedLfm) setLastfmInfo(cachedLfm);
         const cachedMb = cacheGet<MusicBrainzArtist>(`artist:mb:${artistId}`, true);
         if (cachedMb) setMbArtist(cachedMb);
         const cachedDiscogs = cacheGet<DiscogsArtistInfo>(`artist:discogs:${artistId}`, true);
@@ -127,37 +122,9 @@ export function useArtist(id: string | undefined): UseArtistReturn {
 
       // Enrich in parallel (non-blocking — UI shows base data immediately)
       const enrichmentPromises: Promise<void>[] = [];
-      let lfmInfo = null as { bio?: string; listeners?: number } | null; // captured for AI briefing
       let discogsData = null as DiscogsArtistInfo | null; // captured for AI briefing
       let geniusData = null as GeniusArtistInfo | null; // captured for AI briefing
       let geniusSongDescs: string[] = []; // captured for AI briefing
-
-      // Last.fm enrichment
-      if (isLastFmConfigured) {
-        enrichmentPromises.push(
-          (async () => {
-            try {
-              const info = await getArtistInfo(baseArtist!.name);
-              if (cancelled || !info) return;
-              lfmInfo = info;
-              setLastfmInfo(info);
-              cacheSet(`artist:lastfm:${artistId}`, info, CacheTTL.LASTFM, true);
-
-              // Merge tags into artist if they have more detail
-              if (info.tags.length > 0) {
-                setArtist((prev) => {
-                  if (!prev) return prev;
-                  const merged = {
-                    ...prev,
-                    tags: [...new Set([...info.tags, ...prev.tags])].slice(0, 10),
-                  };
-                  return merged;
-                });
-              }
-            } catch { /* Last.fm enrichment is best-effort */ }
-          })()
-        );
-      }
 
       // MusicBrainz (always available, no key needed)
       enrichmentPromises.push(
@@ -166,7 +133,7 @@ export function useArtist(id: string | undefined): UseArtistReturn {
             const mb = await searchMbArtist(baseArtist!.name);
             if (cancelled || !mb) return;
             setMbArtist(mb);
-            cacheSet(`artist:mb:${artistId}`, mb, CacheTTL.LASTFM, true);
+            cacheSet(`artist:mb:${artistId}`, mb, CacheTTL.MUSICBRAINZ, true);
           } catch { /* MusicBrainz enrichment is best-effort */ }
         })()
       );
@@ -246,8 +213,6 @@ export function useArtist(id: string | undefined): UseArtistReturn {
               name: currentArtist.name,
               genres: currentArtist.genres,
               tags: currentArtist.tags,
-              lastfmBio: lfmInfo?.bio,
-              listenerCount: lfmInfo?.listeners,
               // Discogs context
               discogsBio: discogsData?.profile,
               discogsStyles: discogsData?.styles,
@@ -276,5 +241,5 @@ export function useArtist(id: string | undefined): UseArtistReturn {
     return () => { cancelled = true; };
   }, [id]);
 
-  return { artist, lastfmInfo, mbArtist, discogsInfo, geniusInfo, isLoading, error };
+  return { artist, mbArtist, discogsInfo, geniusInfo, isLoading, error };
 }

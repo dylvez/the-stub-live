@@ -9,8 +9,6 @@ export interface BriefingParams {
   name: string;
   genres: string[];
   tags: string[];
-  lastfmBio?: string;
-  listenerCount?: number;
   // Discogs enrichment
   discogsBio?: string;
   discogsStyles?: string[];
@@ -31,30 +29,56 @@ interface BriefingResponse {
   };
   cached?: boolean;
   status?: string;
+  signInToGenerate?: boolean;
 }
 
+/**
+ * What came back when a briefing was asked for:
+ *   ready    a briefing, saved earlier or just written
+ *   sign-in  none is saved, and only a signed-in person can have one written
+ *   writing  another request is writing it now
+ *   none     it failed, or there is nothing to show
+ */
+export type BriefingOutcome =
+  | { kind: 'ready'; briefing: AiBriefing }
+  | { kind: 'sign-in' }
+  | { kind: 'writing' }
+  | { kind: 'none' };
+
+export async function requestArtistBriefing(
+  artistId: string,
+  params: BriefingParams,
+): Promise<BriefingOutcome> {
+  try {
+    const result = await generateBriefingFn({ artistId, ...params });
+    const data = result.data as BriefingResponse;
+    if (data.status === 'generating') return { kind: 'writing' };
+    if (!data.briefing) return { kind: data.signInToGenerate ? 'sign-in' : 'none' };
+    return {
+      kind: 'ready',
+      briefing: {
+        summary: data.briefing.summary ?? '',
+        soundDescription: data.briefing.soundDescription ?? '',
+        liveReputation: data.briefing.liveReputation ?? '',
+        forFansOf: Array.isArray(data.briefing.forFansOf) ? data.briefing.forFansOf : [],
+        websiteUrl: data.briefing.websiteUrl ?? null,
+        imageUrl: data.briefing.imageUrl ?? null,
+        modelVersion: 'sonar-pro',
+      },
+    };
+  } catch (err) {
+    console.warn('AI briefing generation failed:', err);
+    return { kind: 'none' };
+  }
+}
+
+/** The briefing alone, or null whatever the reason there is none. */
 export async function generateArtistBriefing(
   artistId: string,
   params: BriefingParams,
 ): Promise<AiBriefing | null> {
-  try {
-    const result = await generateBriefingFn({ artistId, ...params });
-    const data = result.data as BriefingResponse;
-    if (data.status === 'generating') return null;
-    if (!data.briefing) return null;
-    return {
-      summary: data.briefing.summary ?? '',
-      soundDescription: data.briefing.soundDescription ?? '',
-      liveReputation: data.briefing.liveReputation ?? '',
-      forFansOf: Array.isArray(data.briefing.forFansOf) ? data.briefing.forFansOf : [],
-      websiteUrl: data.briefing.websiteUrl ?? null,
-      imageUrl: data.briefing.imageUrl ?? null,
-      modelVersion: 'sonar-pro',
-    };
-  } catch (err) {
-    console.warn('AI briefing generation failed:', err);
-    return null;
-  }
+  const outcome = await requestArtistBriefing(artistId, params);
+  return outcome.kind === 'ready' ? outcome.briefing : null;
 }
 
 export interface EventBriefingParams {

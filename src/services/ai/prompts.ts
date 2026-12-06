@@ -13,9 +13,7 @@ export function buildBriefingUserPrompt(params: {
   genres: string[];
   tags: string[];
   spotifyPopularity?: number;
-  lastfmBio?: string;
   topTrackNames?: string[];
-  listenerCount?: number;
   discogsBio?: string;
   discogsStyles?: string[];
   discographyHighlights?: string[];
@@ -33,16 +31,8 @@ export function buildBriefingUserPrompt(params: {
   if (params.spotifyPopularity != null) {
     parts.push(`Spotify popularity: ${params.spotifyPopularity}/100`);
   }
-  if (params.listenerCount) {
-    parts.push(`Last.fm listeners: ${params.listenerCount.toLocaleString()}`);
-  }
   if (params.topTrackNames && params.topTrackNames.length > 0) {
     parts.push(`Top tracks: ${params.topTrackNames.slice(0, 5).join(', ')}`);
-  }
-  if (params.lastfmBio) {
-    // Truncate bio to avoid using too many tokens
-    const truncated = params.lastfmBio.slice(0, 500);
-    parts.push(`Bio excerpt: ${truncated}`);
   }
   if (params.discogsStyles && params.discogsStyles.length > 0) {
     parts.push(`Discogs styles: ${params.discogsStyles.join(', ')}`);

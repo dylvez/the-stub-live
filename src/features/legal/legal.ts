@@ -11,7 +11,7 @@ export const OPERATOR_PLACE = 'Richmond, Virginia';
 export const CONTACT_EMAIL = 'dylan@fulmerica.com';
 
 /** The date both pages last changed in substance, as shown on them. */
-export const LAST_UPDATED = '4 December 2026';
+export const LAST_UPDATED = '6 December 2026';
 
 /** The youngest age the Terms allow. */
 export const MINIMUM_AGE = 13;

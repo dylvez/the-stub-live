@@ -4,7 +4,7 @@ import type { VenueData } from '@/types';
 import { haversineDistance } from '@/utils/geo';
 import { useLocation as useAppLocation } from '@/contexts/LocationContext';
 import { shareLink, shareMessage } from '@/utils/share';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams, useLocation as useRouteLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import {
@@ -17,8 +17,9 @@ import { ShowbookButton } from '@/features/journal/components/ShowbookButton';
 import { ArtistHistory } from '@/features/journal/components/YourHistory';
 import { prefillFromEvent, prefillFromSetlist } from '@/utils/showPrefill';
 import { useArtist } from '@/hooks/useArtist';
+import { useAuth } from '@/contexts/AuthContext';
 import { useEvents } from '@/hooks/useEvents';
-import { generateArtistBriefing, searchArtistImage } from '@/services/ai/briefings';
+import { requestArtistBriefing, searchArtistImage } from '@/services/ai/briefings';
 import type { AiBriefing } from '@/types';
 import { formatSetlistDate } from '@/utils/setlistToEvent';
 import { stripFootnotes } from '@/utils/stripFootnotes';
@@ -32,7 +33,9 @@ export function ArtistPage(): React.JSX.Element {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialTab = (searchParams.get('tab') as ArtistTab) || 'shows';
-  const { artist, lastfmInfo, mbArtist, isLoading: artistLoading } = useArtist(id);
+  const { artist, mbArtist, isLoading: artistLoading } = useArtist(id);
+  const { user } = useAuth();
+  const route = useRouteLocation();
   // The artist's whole tour, wherever it is; dates near you are marked below.
   const { events: allEvents, venues } = useEvents({ artistId: id, anywhere: true });
   const { location: here } = useAppLocation();
@@ -47,6 +50,8 @@ export function ArtistPage(): React.JSX.Element {
   const asked = useRef({ videos: false, setlists: false });
   const [shareStatus, setShareStatus] = useState('');
   const [briefing, setBriefing] = useState<AiBriefing | null>(artist?.aiBriefing ?? null);
+  // Until a briefing arrives: still asking, or why there is none (see requestArtistBriefing).
+  const [briefingState, setBriefingState] = useState<'loading' | 'sign-in' | 'writing' | 'none'>('loading');
   const [searchedImageUrl, setSearchedImageUrl] = useState<string | null>(null);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
@@ -70,18 +75,22 @@ export function ArtistPage(): React.JSX.Element {
     }
   }, [activeTab, mbArtist]);
 
-  // Trigger AI briefing generation via Cloud Function if not already available
+  // Ask for the briefing if there is none yet. A guest gets one that is already saved; only a
+  // signed-in person can have a new one written, so it is asked for again after signing in.
   useEffect(() => {
-    if (artist && !briefing && id) {
-      generateArtistBriefing(id, {
-        name: artist.name,
-        genres: artist.genres,
-        tags: artist.tags,
-      }).then((result) => {
-        if (result) setBriefing(result);
-      }).catch(() => {});
-    }
-  }, [artist?.name, id]);
+    if (!artist || briefing || !id) return;
+    let cancelled = false;
+    void requestArtistBriefing(id, {
+      name: artist.name,
+      genres: artist.genres,
+      tags: artist.tags,
+    }).then((outcome) => {
+      if (cancelled) return;
+      if (outcome.kind === 'ready') setBriefing(outcome.briefing);
+      else setBriefingState(outcome.kind);
+    });
+    return () => { cancelled = true; };
+  }, [artist?.name, id, user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Search for artist image via Perplexity if no image available from APIs or briefing
   useEffect(() => {
@@ -115,8 +124,6 @@ export function ArtistPage(): React.JSX.Element {
     );
   }
 
-  // AI briefing loading state — shows skeleton while Claude generates
-  const briefingLoading = !briefing && !lastfmInfo?.bio;
 
   const now = new Date();
   const upcomingEvents = allEvents
@@ -132,8 +139,8 @@ export function ArtistPage(): React.JSX.Element {
   const genreSet = new Set(artist.genres.map((g) => g.toLowerCase()));
   const uniqueTags = artist.tags.filter((t) => !genreSet.has(t.toLowerCase()));
 
-  // Similar artists from Last.fm or AI briefing
-  const similarArtists = lastfmInfo?.similarArtists ?? briefing?.forFansOf ?? [];
+  // Similar artists, from the briefing
+  const similarArtists = briefing?.forFansOf ?? [];
 
   return (
     <div className="pb-8">
@@ -211,8 +218,8 @@ export function ArtistPage(): React.JSX.Element {
           )}
         </div>
 
-        {/* Last.fm bio or Artist Briefing */}
-        {(lastfmInfo?.bio || briefing || briefingLoading) && (
+        {/* The artist briefing, or why there is none yet */}
+        {(briefing || briefingState !== 'none') && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <Card glow="amber" className="mb-6">
               <div className="flex items-center gap-2 mb-3">
@@ -220,7 +227,7 @@ export function ArtistPage(): React.JSX.Element {
                   <span className="text-xs">✦</span>
                 </div>
                 <span className="text-xs font-mono text-stub-amber uppercase tracking-wider">
-                  {briefing ? 'Artist Briefing' : 'About'}
+                  Artist Briefing
                 </span>
               </div>
 
@@ -238,19 +245,32 @@ export function ArtistPage(): React.JSX.Element {
                     </div>
                   </div>
                 </>
-              ) : lastfmInfo?.bio ? (
-                <p className="text-stub-text text-sm leading-relaxed line-clamp-4">{lastfmInfo.bio}</p>
-              ) : briefingLoading ? (
-                <div className="space-y-2 animate-pulse">
-                  <div className="flex items-center gap-2 text-xs text-stub-amber">
+              ) : briefingState === 'sign-in' ? (
+                <p className="text-sm leading-relaxed text-stub-text">
+                  To get an artist briefing,{' '}
+                  <Link to="/login" state={{ from: route.pathname }} className="font-semibold text-stub-amber underline underline-offset-4">
+                    sign in to The Stub Live
+                  </Link>
+                  .
+                </p>
+              ) : briefingState === 'writing' ? (
+                <p role="status" className="text-sm leading-relaxed text-stub-text">
+                  A briefing for {artist.name} is being written. Open this page again in a minute to read it.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {/* Only the bars fade in and out; the words stay at full strength. */}
+                  <p role="status" className="flex items-center gap-2 text-xs text-stub-amber">
                     <BrandedSpinner size={14} />
-                    Generating Artist Briefing...
+                    Loading the artist briefing…
+                  </p>
+                  <div className="space-y-2 animate-pulse" aria-hidden="true">
+                    <div className="h-3 bg-stub-border rounded w-full" />
+                    <div className="h-3 bg-stub-border rounded w-4/5" />
+                    <div className="h-3 bg-stub-border rounded w-3/5" />
                   </div>
-                  <div className="h-3 bg-stub-border rounded w-full" />
-                  <div className="h-3 bg-stub-border rounded w-4/5" />
-                  <div className="h-3 bg-stub-border rounded w-3/5" />
                 </div>
-              ) : null}
+              )}
 
               {/* Similar artists */}
               {similarArtists.length > 0 && (
@@ -266,24 +286,6 @@ export function ArtistPage(): React.JSX.Element {
                         <Badge variant="cyan">{name}</Badge>
                       </button>
                     ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Last.fm stats */}
-              {lastfmInfo && (
-                <div className="flex gap-4 mt-3 pt-3 border-t border-stub-border">
-                  <div>
-                    <div className="text-sm font-display font-bold text-stub-text">
-                      {lastfmInfo.listeners.toLocaleString()}
-                    </div>
-                    <div className="text-xs text-stub-muted">Listeners</div>
-                  </div>
-                  <div>
-                    <div className="text-sm font-display font-bold text-stub-text">
-                      {lastfmInfo.playcount.toLocaleString()}
-                    </div>
-                    <div className="text-xs text-stub-muted">Plays</div>
                   </div>
                 </div>
               )}

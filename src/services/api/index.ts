@@ -1,8 +1,7 @@
-export { apiFetch, apiKeys, isTicketmasterConfigured, isBandsintownConfigured, isSetlistFmConfigured, isLastFmConfigured, isYoutubeConfigured, isEventbriteConfigured, isSeatGeekConfigured, DEFAULT_RADIUS_MILES } from './config';
+export { apiFetch, apiKeys, isTicketmasterConfigured, isBandsintownConfigured, isSetlistFmConfigured, isYoutubeConfigured, isEventbriteConfigured, isSeatGeekConfigured, DEFAULT_RADIUS_MILES } from './config';
 export { cacheGet, cacheSet, memGet, memSet, CacheTTL } from './cache';
 export { searchEvents, parseTmEvents, mapTmEventToEventData, mapTmAttractionToArtistData, mapTmVenueToVenueData } from './ticketmaster';
 export { getArtistEvents } from './bandsintown';
-export { getArtistInfo } from './lastfm';
 export { searchLivePerformances } from './youtube';
 export { searchArtist } from './musicbrainz';
 export { getArtistSetlists, searchSetlists, searchSetlistsByVenue } from './setlistfm';

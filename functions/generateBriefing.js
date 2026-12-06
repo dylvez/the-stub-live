@@ -24,11 +24,10 @@ Given information about an artist, produce a JSON object (no markdown, no code f
 Respond with raw JSON only. No explanation, no markdown fences.`;
 
 /** The prompt, from short checked fields only. Free text from the caller is never used. */
-function buildUserPrompt({ name, genres, tags, listenerCount }) {
+function buildUserPrompt({ name, genres, tags }) {
   const lines = [`Artist: ${name}`];
   if (genres.length > 0) lines.push(`Genres: ${genres.join(", ")}`);
   if (tags.length > 0) lines.push(`Tags: ${tags.join(", ")}`);
-  if (listenerCount !== null) lines.push(`Last.fm monthly listeners: ${listenerCount.toLocaleString("en-US")}`);
   lines.push("\nWrite a concert-goer briefing as described in the system prompt.");
   return lines.join("\n");
 }
@@ -42,8 +41,6 @@ exports.generateArtistBriefing = onCall(
     if (!name || !normalize(name)) throw new HttpsError("invalid-argument", "An artist name is required.");
     const genres = cleanLabels(data.genres, 5, 30);
     const tags = cleanLabels(data.tags, 8, 30);
-    const listeners = Number(data.listenerCount);
-    const listenerCount = Number.isFinite(listeners) && listeners >= 0 ? Math.round(listeners) : null;
     const oldId = legacyId(data.artistId);
 
     try {
@@ -63,7 +60,7 @@ exports.generateArtistBriefing = onCall(
             max_tokens: 512,
             messages: [
               { role: "system", content: SYSTEM_PROMPT },
-              { role: "user", content: buildUserPrompt({ name, genres, tags, listenerCount }) },
+              { role: "user", content: buildUserPrompt({ name, genres, tags }) },
             ],
           }, "generateArtistBriefing");
           const parsed = parseJsonReply(reply.choices?.[0]?.message?.content);

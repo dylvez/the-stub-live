@@ -51,6 +51,6 @@ export async function searchArtist(name: string): Promise<MusicBrainzArtist | nu
     tags: mb.tags?.sort((a, b) => b.count - a.count).map((t) => t.name).slice(0, 10) ?? [],
   };
 
-  cacheSet(cacheKey, result, CacheTTL.LASTFM, true); // same long TTL
+  cacheSet(cacheKey, result, CacheTTL.MUSICBRAINZ, true);
   return result;
 }

@@ -18,8 +18,10 @@ const MISS_MS = 7 * DAY_MS;
  * Pick the best image from Perplexity's images array.
  * Prefers larger images and known reliable CDNs.
  */
-function pickBestImage(images) {
-  if (!Array.isArray(images) || images.length === 0) return null;
+function pickBestImage(all) {
+  // Pictures hosted by Last.fm are left out: the app no longer uses Last.fm for anything.
+  const images = Array.isArray(all) ? all.filter((img) => !/last\.?fm|audioscrobbler/i.test((img && img.image_url) || "")) : [];
+  if (images.length === 0) return null;
 
   // Score each image
   const scored = images.map((img) => {
@@ -33,7 +35,6 @@ function pickBestImage(images) {
 
     // Prefer known reliable CDNs
     if (url.includes("upload.wikimedia.org")) score += 50;
-    if (url.includes("lastfm")) score += 40;
     if (url.includes("bcbits.com")) score += 30; // Bandcamp
     if (url.includes("discogs")) score += 30;
 

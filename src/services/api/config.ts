@@ -4,7 +4,6 @@ export const apiKeys = {
   ticketmaster: import.meta.env.VITE_TICKETMASTER_API_KEY as string | undefined,
   bandsintown: import.meta.env.VITE_BANDSINTOWN_API_KEY as string | undefined,
   seatgeek: import.meta.env.VITE_SEATGEEK_CLIENT_ID as string | undefined,
-  lastfm: import.meta.env.VITE_LASTFM_API_KEY as string | undefined,
   youtube: import.meta.env.VITE_YOUTUBE_API_KEY as string | undefined,
   eventbrite: import.meta.env.VITE_EVENTBRITE_TOKEN as string | undefined,
   googleMaps: import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined,
@@ -17,7 +16,6 @@ export const isTicketmasterConfigured = !!apiKeys.ticketmaster;
 export const isBandsintownConfigured = true;
 // setlist.fm is reached through this app's own function, which holds the key.
 export const isSetlistFmConfigured = true;
-export const isLastFmConfigured = !!apiKeys.lastfm;
 export const isYoutubeConfigured = !!apiKeys.youtube;
 export const isSeatGeekConfigured = !!apiKeys.seatgeek;
 export const isEventbriteConfigured = !!apiKeys.eventbrite;
@@ -79,7 +77,6 @@ async function waitForRateLimit(domain: string, maxPerSec: number): Promise<void
 const RATE_LIMITS: Record<string, number> = {
   'app.ticketmaster.com': 5,
   'rest.bandsintown.com': 5,
-  'ws.audioscrobbler.com': 5,
   'musicbrainz.org': 1,
   'api.seatgeek.com': 5,
   'www.eventbriteapi.com': 5,
