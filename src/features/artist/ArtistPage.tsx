@@ -333,13 +333,15 @@ export function ArtistPage(): React.JSX.Element {
                       className="cursor-pointer"
                       onClick={() => navigate(`/event/${event.id}`, { state: { event, artist, venue } })}
                     >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="flex items-center gap-1.5 text-sm text-stub-text">
-                            <MapPin className="w-3.5 h-3.5 text-stub-muted" aria-hidden="true" />
+                      {/* Wraps: on a narrow screen the buttons drop below the venue and date. */}
+                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                        <div className="min-w-40 flex-1">
+                          <p className="break-words text-sm text-stub-text">
+                            <MapPin className="mr-1.5 inline-block h-3.5 w-3.5 align-[-2px] text-stub-muted" aria-hidden="true" />
                             {venue?.name ?? 'Unknown Venue'}
-                            {venue?.city && <span className="text-stub-muted">· {venue.city}{venue.state ? `, ${venue.state}` : ''}</span>}
-                          </div>
+                            {/* The dot is tied to the city, so it never sits on a line of its own. */}
+                            {venue?.city && <span className="text-stub-muted">{' '}·{'\u00A0'}{venue.city}{venue.state ? `, ${venue.state}` : ''}</span>}
+                          </p>
                           {(() => {
                             const miles = milesAway(venue);
                             if (miles === null || !here) return null;
@@ -361,7 +363,7 @@ export function ArtistPage(): React.JSX.Element {
                             <span className="sr-only">: details for {artist.name} at {venue?.name ?? 'this venue'}</span>
                           </button>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           {event.ticketUrl && (
                             <span onClick={(e) => e.stopPropagation()}>
                               <Button variant="tinted" tintColor="amber" shape="pill" size="sm"
@@ -426,20 +428,21 @@ export function ArtistPage(): React.JSX.Element {
               {setlists.length > 0 ? (
                 setlists.map((setlist) => (
                   <Card key={setlist.id}>
-                    <div className="flex items-center justify-between mb-2">
-                      <div>
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-2">
+                      <div className="min-w-40 flex-1">
                         <div className="text-xs font-mono text-stub-muted">
                           {formatSetlistDate(setlist.date)}
                         </div>
                         <button
+                          type="button"
                           onClick={() => navigate(`/search?q=${encodeURIComponent(setlist.venueName)}`)}
-                          className="text-sm text-stub-cyan hover:text-stub-cyan/80 flex items-center gap-1 transition-colors"
+                          className="min-h-6 text-left text-sm text-stub-cyan hover:text-stub-cyan/80 flex items-center gap-1 transition-colors"
                         >
-                          <MapPin className="w-3 h-3" />
+                          <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
                           {setlist.venueName}, {setlist.venueCity}
                         </button>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {setlist.songs.length > 0 && (
                           <Badge variant="muted">{setlist.songs.length} songs</Badge>
                         )}
