@@ -33,7 +33,8 @@ export function ArtistPage(): React.JSX.Element {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialTab = (searchParams.get('tab') as ArtistTab) || 'shows';
-  const { artist, mbArtist, isLoading: artistLoading } = useArtist(id);
+  const { artist, mbArtist, mbState, retryMb, isLoading: artistLoading } = useArtist(id);
+  const pastStatus = useRef<HTMLParagraphElement>(null);
   const { user } = useAuth();
   const route = useRouteLocation();
   // The artist's whole tour, wherever it is; dates near you are marked below.
@@ -491,11 +492,19 @@ export function ArtistPage(): React.JSX.Element {
               ) : (
                 <div className="flex flex-col items-center text-center py-6 text-stub-muted text-sm">
                   <img width={128} height={128} src="/images/print/empty-no-setlists.jpg" alt="" className="w-32 h-32 mb-4 opacity-80" />
-                  <p role="status">
-                    {!mbArtist ? 'No setlist data available'
+                  {/* Focus comes here when "Try again" is pressed, since that button then goes away. */}
+                  <p role="status" ref={pastStatus} tabIndex={-1}>
+                    {mbState === 'loading' ? 'Looking up past shows…'
+                      : mbState === 'failed' ? `Could not look up past shows for ${artist.name}. The service that identifies artists is busy.`
+                      : !mbArtist ? `No past shows found for ${artist.name}.`
                       : setlistsState === 'failed' ? 'Could not load setlists from setlist.fm. Check your connection, then open this tab again.'
                       : setlistsState === 'done' ? `No recent setlists for ${artist.name}.` : 'Loading setlists…'}
                   </p>
+                  {mbState === 'failed' && (
+                    <Button variant="secondary" size="sm" className="mt-3" onClick={() => { retryMb(); pastStatus.current?.focus(); }}>
+                      Try again
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

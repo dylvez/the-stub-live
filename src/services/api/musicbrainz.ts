@@ -42,6 +42,9 @@ export async function searchArtist(name: string): Promise<MusicBrainzArtist | nu
   const data = await apiFetch<{ artists: MbArtist[] }>(`${MB_BASE}/artist/?${params}`, {
     headers: { 'User-Agent': USER_AGENT },
     rateLimitDomain: 'musicbrainz.org',
+    // MusicBrainz turns away a large share of requests when it is busy (HTTP 503), whoever asks.
+    // Five tries, one to four seconds apart, stay inside its one-a-second rule.
+    retries: 4,
   });
 
   if (!data?.artists?.[0]) {
