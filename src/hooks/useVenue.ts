@@ -4,18 +4,25 @@ import { isGoogleMapsConfigured } from '@/services/api/config';
 import { enrichVenueWithPlaces, hasPlacesDetails } from '@/services/api/places';
 import type { VenueData } from '@/types';
 import { getRoomPicture, getVenueFromEvents } from '@/services/api/venueEvents';
+import { isTicketmasterConfigured } from '@/services/api/config';
+import { getTmVenue } from '@/services/api/ticketmaster';
+import { lookUpVenue } from '@/services/api/venueLookup';
 
 export interface UseVenueReturn {
   venue: VenueData | null;
   isLoading: boolean;
+  /** Set when the venue was not found because nothing could be asked (offline, say). */
   error: string | null;
+  /** Look again, after `error`. */
+  retry: () => void;
 }
 
 export function useVenue(id: string | undefined): UseVenueReturn {
   const [venue, setVenue] = useState<VenueData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  // Nothing here can fail loudly any more: a venue is found in the caches or not at all.
-  const error: string | null = null;
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const error: string | null = failed ? 'The venue could not be loaded.' : null;
 
   useEffect(() => {
     if (!id) return;
@@ -73,19 +80,24 @@ export function useVenue(id: string | undefined): UseVenueReturn {
         return;
       }
 
-      // 4. A venue known only from its own website (Reveler, Gallery5).
-      const fromSite = await getVenueFromEvents(venueId);
+      // 4. Not seen in this browser yet (a link, a bookmark, a reload): ask Ticketmaster and the
+      // shows read from venues' own websites.
+      const { venue: found, failed: couldNotAsk } = await lookUpVenue(venueId, {
+        ticketmaster: isTicketmasterConfigured ? getTmVenue : undefined,
+        stored: getVenueFromEvents,
+      });
       if (cancelled) return;
-      if (fromSite) {
-        setVenue(fromSite);
-        cacheSet(`venue:${venueId}`, fromSite, CacheTTL.VENUE, true);
+      if (found) {
+        setVenue(found);
+        cacheSet(`venue:${venueId}`, found, CacheTTL.VENUE, true);
       }
+      setFailed(couldNotAsk);
       setIsLoading(false);
     }
 
     loadVenue();
     return () => { cancelled = true; };
-  }, [id]);
+  }, [id, attempt]);
 
   // The venue's own picture, set in the admin, for a venue that Ticketmaster also lists. (A
   // venue known only from its website already carries it.) It replaces the listing's picture.
@@ -115,6 +127,12 @@ export function useVenue(id: string | undefined): UseVenueReturn {
     return () => { cancelled = true; };
   }, [venue?.id, venue?.placesEnriched, venue?.accessibility.google]);
 
+  const retry = (): void => {
+    setFailed(false);
+    setIsLoading(true);
+    setAttempt((n) => n + 1);
+  };
+
   // With no id there is nothing to load.
-  return { venue, isLoading: id ? isLoading : false, error };
+  return { venue, isLoading: id ? isLoading : false, error, retry };
 }

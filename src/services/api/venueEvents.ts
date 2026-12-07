@@ -271,16 +271,19 @@ export async function getVenueEvent(appId: string): Promise<VenueEventEntities |
   }
 }
 
-/** A venue known only from its own website (vv-venue-…), from any one of its shows. */
+/**
+ * A venue from any one of its shows read from a venue's own website: one known only from its
+ * website (vv-venue-…), or one Ticketmaster also lists (tm-…) when it is one of the rooms the
+ * reader reads. Null when there is no such show. Throws when the database cannot be reached.
+ */
 export async function getVenueFromEvents(venueId: string): Promise<VenueData | null> {
-  if (!venueId.startsWith('vv-venue-')) return null;
-  try {
-    const snap = await getDocs(query(collection(db, 'venueEvents'), where('venueKey', '==', venueId.slice(9)), limit(1)));
-    const first = snap.docs[0];
-    return first ? venueFromDoc({ ...(first.data() as Omit<VenueEventDoc, 'id'>), id: first.id }) : null;
-  } catch {
-    return null;
-  }
+  const where_ = venueId.startsWith('vv-venue-') ? where('venueKey', '==', venueId.slice(9))
+    : venueId.startsWith('tm-') ? where('tmVenueId', '==', venueId)
+      : null;
+  if (!where_) return null;
+  const snap = await getDocs(query(collection(db, 'venueEvents'), where_, limit(1)));
+  const first = snap.docs[0];
+  return first ? venueFromDoc({ ...(first.data() as Omit<VenueEventDoc, 'id'>), id: first.id }) : null;
 }
 
 /**

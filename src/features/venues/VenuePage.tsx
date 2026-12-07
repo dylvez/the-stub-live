@@ -31,7 +31,7 @@ import { venueFallbackImage } from '@/utils/artistImage';
 export function VenuePage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { venue, isLoading } = useVenue(id);
+  const { venue, isLoading, error: venueError, retry } = useVenue(id);
 
   // Upcoming events from APIs (may miss cross-source events)
   const { events: apiEvents, artists: apiArtists } = useEvents({ venueId: id });
@@ -165,12 +165,32 @@ export function VenuePage(): React.JSX.Element {
   }
 
   if (!venue) {
+    // Not found, and nothing could be asked: say so, and offer to look again.
+    if (venueError) {
+      return (
+        <div role="alert">
+          <Helmet><title>Venue could not be loaded — The Stub Live</title></Helmet>
+          <EmptyState
+            pageHeading
+            image="/images/print/empty-venue-notfound.jpg"
+            title="This venue could not be loaded."
+            description="Check your connection, then try again."
+            action={{ label: 'Try again', onClick: retry }}
+          />
+        </div>
+      );
+    }
     return (
-      <EmptyState
-        image="/images/print/empty-venue-notfound.jpg"
-        title="Venue not found."
-        action={{ label: 'Back to Discovery', to: '/' }}
-      />
+      <>
+        <Helmet><title>Venue not found — The Stub Live</title></Helmet>
+        <EmptyState
+          pageHeading
+          image="/images/print/empty-venue-notfound.jpg"
+          title="Venue not found."
+          description="The link may be old, or the venue may no longer be listed."
+          action={{ label: 'Back to Discovery', to: '/' }}
+        />
+      </>
     );
   }
 

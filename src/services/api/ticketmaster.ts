@@ -184,6 +184,18 @@ export async function searchVenues(keyword: string): Promise<TmVenue[]> {
   return data?._embedded?.venues ?? [];
 }
 
+/**
+ * One venue by its Ticketmaster id (without the app's "tm-"), or null when Ticketmaster does not
+ * know it. Throws when Ticketmaster cannot be reached, so the page can say so.
+ */
+export async function getTmVenue(tmId: string): Promise<VenueData | null> {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(tmId)) return null;
+  const searchParams = new URLSearchParams({ apikey: apiKeys.ticketmaster! });
+  const url = `${TM_BASE}/venues/${encodeURIComponent(tmId)}.json?${searchParams.toString()}`;
+  const venue = await apiFetch<TmVenue | null>(url, { rateLimitDomain: 'app.ticketmaster.com', retries: 1 });
+  return venue && typeof venue.id === 'string' && venue.name ? mapTmVenueToVenueData(venue) : null;
+}
+
 // --- Mappers ---
 
 function getBestImage(images?: TmImage[]): string {
@@ -285,11 +297,16 @@ export function mapTmAttractionToArtistData(tm: TmAttraction): ArtistData {
   };
 }
 
+/** "1332  West Burnside St," as "1332 West Burnside St": spaces made single, trailing commas dropped. */
+export function tidyAddress(line: string | undefined): string {
+  return (line ?? '').replace(/\s+/g, ' ').replace(/[\s,;]+$/, '').trim();
+}
+
 export function mapTmVenueToVenueData(tm: TmVenue): VenueData {
   return {
     id: `tm-${tm.id}`,
     name: tm.name,
-    address: tm.address?.line1 ?? '',
+    address: tidyAddress(tm.address?.line1),
     city: tm.city?.name ?? '',
     state: tm.state?.stateCode ?? '',
     lat: tm.location ? parseFloat(tm.location.latitude) : 0,
