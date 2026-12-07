@@ -22,6 +22,24 @@ export async function cancelInvitation(inviteId: string): Promise<void> {
   await call({ inviteId });
 }
 
+/** Make one invitation for a name across many of my shows. Returns its id and how many shows it covers. */
+export async function createInvitationFor(stubIds: string[], name: string, share = true): Promise<{ inviteId: string; shows: number }> {
+  const call = httpsCallable<{ stubIds: string[]; name: string; share: boolean }, { inviteId: string; shows: number }>(functions, 'createInvitation');
+  return (await call({ stubIds, name, share })).data;
+}
+
+export interface AcceptedShows {
+  stubId: string;
+  added: { stubId: string; created: boolean; from: string | null }[];
+  skipped: { stubId: string; why: string }[];
+}
+
+/** Accept the chosen shows of an invitation that covers many: the inviter's show ids, each with a show of mine to link, if any. */
+export async function acceptInvitationShows(inviteId: string, choices: { stubId: string; existingStubId?: string }[]): Promise<AcceptedShows> {
+  const call = httpsCallable<{ inviteId: string; choices: { stubId: string; existingStubId?: string }[] }, AcceptedShows>(functions, 'acceptInvitation');
+  return (await call({ inviteId, choices })).data;
+}
+
 /** Accept an invitation: a new show of my own, or a link to `existingStubId`. */
 export async function acceptInvitation(inviteId: string, existingStubId?: string): Promise<{ stubId: string; created: boolean }> {
   const call = httpsCallable<{ inviteId: string; existingStubId?: string }, { stubId: string; created: boolean }>(functions, 'acceptInvitation');

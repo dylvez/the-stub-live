@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useAuth } from '@/contexts/AuthContext';
 import type { StubRecord } from '@/types';
@@ -40,7 +40,12 @@ const primaryLink = 'inline-flex min-h-11 items-center justify-center rounded-lg
 export function ShowsPage(): React.JSX.Element {
   const { user } = useAuth();
   const { stubs, loading, error } = useMyStubs();
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const location = useLocation();
+  // "See their shows" on the People page opens the Showbook narrowed to one person.
+  const [filters, setFilters] = useState(() => {
+    const person = (location.state as { person?: string } | null)?.person;
+    return typeof person === 'string' && person ? { ...NO_FILTERS, person } : NO_FILTERS;
+  });
   const [view, setView] = useState<ViewName>(savedView);
 
   const today = useMemo(() => new Date(), []);

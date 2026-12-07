@@ -122,7 +122,7 @@ describe('making an invitation', () => {
   it('gives the same link when asked again, without using up the daily allowance', async () => {
     const first = await invite();
     const again = await createInvitation(tools, ANN, { stubId: 'a1', name: 'Benny' });
-    expect(again).toEqual({ inviteId: first, reused: true });
+    expect(again).toMatchObject({ inviteId: first, reused: true });
     expect((await data(`usage/${ANN}`))!.counts.invitations).toBe(1);
   });
 
@@ -230,7 +230,7 @@ describe('accepting, for someone who already has the show', () => {
     await db.doc('stubs/b1').set(bensShow);
     const id = await invite();
     const result = await acceptInvitation(tools, BEN, { inviteId: id, existingStubId: 'b1' });
-    expect(result).toEqual({ stubId: 'b1', created: false });
+    expect(result).toMatchObject({ stubId: 'b1', created: false });
     const mine = await data('stubs/b1');
     expect(mine).toMatchObject({ ...bensShow, companions: ['Annie', 'Ann Example'] });
     expect(mine!.companionLinks).toEqual([{ name: 'Ann Example', uid: ANN, linkedAt: expect.anything() }]);
@@ -343,5 +343,74 @@ describe('when a linked person deletes their account', () => {
     const theirs = await data('stubs/a1');
     expect(theirs!.groupId).toBe(groupId);
     expect(theirs!.companionLinks.map((l: { uid: string }) => l.uid)).toEqual([CAT]);
+  });
+});
+
+describe('one invitation for many shows', () => {
+  const clean = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+  beforeEach(async () => {
+    await db.doc('stubs/a2').set(clean({ ...annsShow, artistName: 'Second Band', showDate: '2025-04-01', date: '2025-04-01', poster: undefined, companions: ['Benny'] }));
+    await db.doc('stubs/a3').set(clean({ ...annsShow, artistName: 'Third Band', showDate: '2025-05-01', date: '2025-05-01', poster: undefined, companions: ['Benny', 'My brother'] }));
+  });
+
+  it('covers every show the name is on, holding only the facts of each', async () => {
+    const { inviteId, shows } = await createInvitation(tools, ANN, { stubIds: ['a1', 'a2', 'a3'], name: 'Benny' });
+    expect(shows).toBe(3);
+    const invite = await data(`invitations/${inviteId}`);
+    expect(invite!.stubIds).toEqual(['a1', 'a2', 'a3']);
+    expect(invite!.shows.map((s: { artistName: string }) => s.artistName)).toEqual(['A Band', 'Second Band', 'Third Band']);
+    expect(JSON.stringify(invite)).not.toMatch(/private notes|write-up|My brother/);
+    for (const id of ['a1', 'a2', 'a3']) expect((await data(`stubs/${id}`))!.companionLinks).toEqual([{ name: 'Benny', inviteId }]);
+    // One invitation against the daily allowance, however many shows.
+    expect((await data(`usage/${ANN}`))!.counts.invitations).toBe(1);
+  });
+
+  it('leaves out shows where the name is already linked or invited', async () => {
+    const single = await invite('Benny'); // a1 only
+    const { inviteId, shows } = await createInvitation(tools, ANN, { stubIds: ['a1', 'a2', 'a3'], name: 'Benny' });
+    expect(shows).toBe(2);
+    expect((await data(`invitations/${inviteId}`))!.stubIds).toEqual(['a2', 'a3']);
+    expect((await data('stubs/a1'))!.companionLinks).toEqual([{ name: 'Benny', inviteId: single }]);
+    await acceptInvitation(tools, BEN, { inviteId: single });
+    await expect(createInvitation(tools, ANN, { stubIds: ['a1'], name: 'Benny' })).rejects.toMatchObject({ code: 'already-exists' });
+  });
+
+  it('is refused for more than 100 shows, someone else\'s show, or a show without the name', async () => {
+    const many = Array.from({ length: 101 }, (_, i) => `x${i}`);
+    await expect(createInvitation(tools, ANN, { stubIds: many, name: 'Benny' })).rejects.toThrow(/at most 100/);
+    await db.doc('stubs/b9').set({ ...annsShow, userId: BEN, poster: null });
+    await expect(createInvitation(tools, ANN, { stubIds: ['a1', 'b9'], name: 'Benny' })).rejects.toMatchObject({ code: 'not-found' });
+    await expect(createInvitation(tools, ANN, { stubIds: ['a1', 'a2'], name: 'My brother' })).rejects.toMatchObject({ code: 'failed-precondition' });
+  });
+
+  it('lets the person take the shows they choose, linking one they already have', async () => {
+    const { inviteId } = await createInvitation(tools, ANN, { stubIds: ['a1', 'a2', 'a3'], name: 'Benny' });
+    await db.doc('stubs/b2').set({ userId: BEN, artistName: 'Second Band', venueName: 'A Hall', showDate: '2025-04-01', date: '2025-04-01', visibility: 'private', rating: 4, companions: [], photos: [] });
+    const result = await acceptInvitation(tools, BEN, { inviteId, choices: [{ stubId: 'a2', existingStubId: 'b2' }, { stubId: 'a3' }] });
+    expect(result.added.map((a: { from: string; created: boolean }) => [a.from, a.created])).toEqual([['a2', false], ['a3', true]]);
+    expect(result.skipped).toEqual([]);
+    expect((await data('stubs/b2'))!.rating).toBe(4);
+    expect((await data('stubs/a1'))!.companionLinks).toEqual([{ name: 'Benny', inviteId }]); // not chosen: still invited
+    expect((await data('stubs/a3'))!.companionLinks[0]).toMatchObject({ name: 'Benny', uid: BEN });
+    expect((await data(`invitations/${inviteId}`))!.taken).toEqual(['a2', 'a3']);
+
+    // The one left can be taken later by the same person, and by nobody else.
+    await expect(acceptInvitation(tools, CAT, { inviteId, choices: [{ stubId: 'a1' }] })).rejects.toThrow(/already been used/);
+    const later = await acceptInvitation(tools, BEN, { inviteId, choices: [{ stubId: 'a1' }] });
+    expect(later.added).toHaveLength(1);
+    // Taking the same shows again gives the same shows back.
+    const again = await acceptInvitation(tools, BEN, { inviteId, choices: [{ stubId: 'a2', existingStubId: 'b2' }, { stubId: 'a3' }] });
+    expect(again.added.map((a: { stubId: string; created: boolean }) => a.created)).toEqual([false, false]);
+    expect(again.added[0].stubId).toBe('b2');
+  });
+
+  it('refuses a show that is not in the invitation, and takes the rest when one cannot be', async () => {
+    const { inviteId } = await createInvitation(tools, ANN, { stubIds: ['a2', 'a3'], name: 'Benny' });
+    await expect(acceptInvitation(tools, BEN, { inviteId, choices: [{ stubId: 'a1' }] })).rejects.toThrow(/not part of this invitation/);
+    await db.doc('stubs/a3').delete();
+    const result = await acceptInvitation(tools, BEN, { inviteId, choices: [{ stubId: 'a2' }, { stubId: 'a3' }] });
+    expect(result.added.map((a: { from: string }) => a.from)).toEqual(['a2']);
+    expect(result.skipped).toMatchObject([{ stubId: 'a3' }]);
   });
 });

@@ -184,7 +184,7 @@ This is the single most important visual element in the app. It should feel like
 - The app against local emulators with no real data: `npm run emulators`, then `npm run dev:emu` (http://localhost:5199)
 - Cloud Functions locally: `npm run fake:services` first (stand-ins for Apple Music, Perplexity, setlist.fm, Jambase and Ticketmaster on port 8787, with throwaway keys), then the two commands above. The emulators also run the Cloud Functions (port 5001)
 - The admin screens (`/admin`) by hand: with `npm run fake:services` and the emulators running, `node scripts/seed-region-admin.cjs` fills them with made-up regions, reads and three test accounts. `node scripts/read-venues-emu.cjs` runs the venue reader once against the stand-in venue site (http://127.0.0.1:8787/venue-list/ and /venue-pages/), which is the only site it can reach
-- Inviting, accepting and sharing by hand: with the emulators running, `node scripts/seed-linked-companions.cjs` adds three made-up people and one show (sign in as ann@example.test and open /stub/seed-anns-show)
+- Inviting, accepting and sharing by hand: with the emulators running, `node scripts/seed-linked-companions.cjs` adds three made-up people and four shows (sign in as ann@example.test and open /stub/seed-anns-show, or /stubs/people)
 - `npm run build` must pass before a phase is called done
 - **React Testing Library** for component tests
 - **Firebase Emulator Suite** for Firestore rules and Cloud Functions

@@ -73,6 +73,22 @@ async function main() {
     updatedAt: now,
   });
 
+  // Three more of Ann's shows, for the People page: "Benny" and "Ben" as two spellings of one
+  // person, and "Cat" on several shows, to merge and to invite to all at once.
+  const more = [
+    ["seed-anns-show-2", "Placeholder Parade", "2026-08-02", ["Benny"]],
+    ["seed-anns-show-3", "Sample Rate", "2026-05-15", ["Ben", "Cat"]],
+    ["seed-anns-show-4", "The Test Tones", "2025-11-01", ["Benny", "Cat"]],
+  ];
+  for (const [id, artistName, showDate, companions] of more) {
+    await db.doc(`stubs/${id}`).set({
+      id, userId: "seed-ann", artistName, venueName: "The Stand-In Hall", showDate,
+      date: Timestamp.fromDate(new Date(`${showDate}T16:00:00Z`)), city: "Richmond", state: "VA",
+      status: "attended", visibility: "private", companions, photos: [], photoCount: 0,
+      reactions: [], comments: [], shares: 0, createdAt: now, updatedAt: now,
+    });
+  }
+
   console.log("Seeded the emulators. Sign in on the emulator build with one of:");
   for (const account of ACCOUNTS) console.log(`  ${account.email}`);
   console.log("The password is in this script. Ann's show is at /stub/seed-anns-show");

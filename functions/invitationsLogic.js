@@ -26,6 +26,8 @@ const LIMITS = {
   groupSize: 20,
   /** Days before an unused invitation lapses. */
   daysOpen: 30,
+  /** Shows one invitation may cover (an invitation for everything one person was at). */
+  showsPerInvitation: 100,
   nameLength: 80,
 };
 
@@ -89,26 +91,48 @@ async function displayNameOf(read, db, uid, fallback) {
 }
 
 /**
- * Make an invitation link for one typed name on one of the caller's shows. Asking again for a
- * name whose invitation is still open gives the same link back and does not count against the
- * daily limit. `tools` is { db, Timestamp, now? }.
+ * Make an invitation link for one typed name: on one of the caller's shows, or on many at once
+ * (`stubIds`), so a person on fourteen shows gets one link and picks which to add. Asking again
+ * for one show whose invitation is still open gives the same link back and does not count
+ * against the daily limit. An invitation for many shows covers those where the name is neither
+ * linked nor already invited. `tools` is { db, Timestamp, now? }.
  */
 async function createInvitation(tools, uid, input, callerName) {
   const { db, Timestamp } = tools;
   const now = tools.now ? tools.now() : Date.now();
-  const stubId = cleanId(input && input.stubId);
   const name = typeof (input && input.name) === "string" ? input.name.trim() : "";
-  if (!stubId || !name || name.length > LIMITS.nameLength) throw fail("invalid-argument", "Say which show and which name.");
+  const asked = Array.isArray(input && input.stubIds) ? input.stubIds : [input && input.stubId];
+  const ids = [...new Set(asked.map(cleanId).filter(Boolean))];
+  if (ids.length === 0 || !name || name.length > LIMITS.nameLength) throw fail("invalid-argument", "Say which show and which name.");
+  if (ids.length > LIMITS.showsPerInvitation) throw fail("invalid-argument", `One invitation can cover at most ${LIMITS.showsPerInvitation} shows.`);
 
-  const stubRef = db.doc(`stubs/${stubId}`);
-  const first = await stubRef.get();
-  if (!first.exists || first.data().userId !== uid) throw fail("not-found", "That show is not yours to invite people to.");
-  if (!namesOf(first.data()).includes(name)) throw fail("failed-precondition", "Add this name to the show first, then invite them.");
-  const known = linksOf(first.data()).find((l) => l.name === name);
-  if (known && known.uid) throw fail("already-exists", `${name} is already linked to this show.`);
-  if (known && known.inviteId) {
-    const old = await db.doc(`invitations/${known.inviteId}`).get();
-    if (old.exists && isOpen(old.data(), now)) return { inviteId: known.inviteId, reused: true };
+  const firsts = await Promise.all(ids.map((id) => db.doc(`stubs/${id}`).get()));
+  for (const snap of firsts) {
+    if (!snap.exists || snap.data().userId !== uid) throw fail("not-found", "That show is not yours to invite people to.");
+    if (!namesOf(snap.data()).includes(name)) throw fail("failed-precondition", "Add this name to the show first, then invite them.");
+  }
+
+  let chosen = ids;
+  if (ids.length === 1) {
+    const known = linksOf(firsts[0].data()).find((l) => l.name === name);
+    if (known && known.uid) throw fail("already-exists", `${name} is already linked to this show.`);
+    if (known && known.inviteId) {
+      const old = await db.doc(`invitations/${known.inviteId}`).get();
+      if (old.exists && isOpen(old.data(), now)) return { inviteId: known.inviteId, reused: true, shows: 1 };
+    }
+  } else {
+    // Many shows: leave out those where the name is linked, or has an invitation still open.
+    const openIds = new Set();
+    const invited = [...new Set(firsts.map((snap) => (linksOf(snap.data()).find((l) => l.name === name) || {}).inviteId).filter(Boolean))];
+    for (const inviteId of invited) {
+      const old = await db.doc(`invitations/${inviteId}`).get();
+      if (old.exists && isOpen(old.data(), now)) openIds.add(inviteId);
+    }
+    chosen = firsts.filter((snap) => {
+      const link = linksOf(snap.data()).find((l) => l.name === name);
+      return !(link && (link.uid || (link.inviteId && openIds.has(link.inviteId))));
+    }).map((snap) => snap.id);
+    if (chosen.length === 0) throw fail("failed-precondition", `${name} is already linked or invited on every one of these shows.`);
   }
 
   await spend(db, uid, "invitations", LIMITS.perDay);
@@ -116,24 +140,28 @@ async function createInvitation(tools, uid, input, callerName) {
   const inviteId = crypto.randomBytes(18).toString("base64url");
 
   await db.runTransaction(async (tx) => {
-    const snap = await tx.get(stubRef);
-    if (!snap.exists || snap.data().userId !== uid) throw fail("not-found", "That show is not yours to invite people to.");
-    const stub = snap.data();
-    const links = linksOf(stub).filter((l) => l.name !== name);
+    const snaps = [];
+    for (const id of chosen) snaps.push(await tx.get(db.doc(`stubs/${id}`)));
+    for (const snap of snaps) {
+      if (!snap.exists || snap.data().userId !== uid) throw fail("not-found", "That show is not yours to invite people to.");
+    }
     tx.set(db.doc(`invitations/${inviteId}`), {
       fromUid: uid,
       fromName,
-      stubIds: [stubId],
-      shows: [invitedShow(stub)],
+      stubIds: chosen,
+      shows: snaps.map((snap) => invitedShow(snap.data())),
       createdAt: Timestamp.fromMillis(now),
       expiresAt: Timestamp.fromMillis(now + LIMITS.daysOpen * DAY_MS),
     });
-    // D2: the person inviting shares their night with the people on the show, as the dialog
-    // says, unless they chose not to there or have already chosen on the show itself.
-    const share = typeof stub.shareWithGroup === "boolean" ? {} : { shareWithGroup: !(input && input.share === false) };
-    tx.update(stubRef, { companionLinks: [...links, { name, inviteId }], ...share });
+    for (const snap of snaps) {
+      const stub = snap.data();
+      // D2: the person inviting shares their night with the people on the show, as the dialog
+      // says, unless they chose not to there or have already chosen on the show itself.
+      const share = typeof stub.shareWithGroup === "boolean" ? {} : { shareWithGroup: !(input && input.share === false) };
+      tx.update(snap.ref, { companionLinks: [...linksOf(stub).filter((l) => l.name !== name), { name, inviteId }], ...share });
+    }
   });
-  return { inviteId, reused: false };
+  return { inviteId, reused: false, shows: chosen.length };
 }
 
 /** Withdraw an invitation nobody has used. Only its sender may. `tools` is { db }. */
@@ -196,32 +224,30 @@ async function copyPoster(tools, poster, from, to) {
 }
 
 /**
- * Accept an invitation as `uid`. Gives them a show of their own with the facts filled in, or,
- * when `existingStubId` names a show they already have, links that one and changes nothing else
- * in it. Safe to call twice: the second call returns the same show.
- * `tools` is { db, bucket, Timestamp, now? }.
+ * Accept one show of an invitation, in one transaction, so a link used twice cannot make two
+ * shows. `theirStubId` is null for "the invitation's only show". Returns
+ * { stubId, created, poster, from }.
  */
-async function acceptInvitation(tools, uid, input, callerName) {
+async function acceptOne(tools, uid, { inviteId, theirStubId: askedStubId, existingStubId, callerName, now }) {
   const { db, Timestamp } = tools;
-  const now = tools.now ? tools.now() : Date.now();
-  const inviteId = cleanId(input && input.inviteId);
-  const existingStubId = cleanId(input && input.existingStubId);
-  if (!inviteId) throw fail("invalid-argument", "Say which invitation.");
   const inviteRef = db.doc(`invitations/${inviteId}`);
   const stamp = Timestamp.fromMillis(now);
 
-  const outcome = await db.runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     // Every read comes first; a transaction cannot read after it has written.
     const inviteSnap = await tx.get(inviteRef);
     if (!inviteSnap.exists) throw fail("not-found", "This invitation does not exist. Check the link.");
     const invite = inviteSnap.data();
     if (invite.fromUid === uid) throw fail("failed-precondition", "This is your own invitation. Send the link to the person you went with.");
     if (invite.cancelled) throw fail("failed-precondition", "This invitation was cancelled.");
+    if (invite.acceptedBy && invite.acceptedBy !== uid) throw fail("failed-precondition", "This invitation has already been used.");
 
-    const theirStubId = Array.isArray(invite.stubIds) ? cleanId(invite.stubIds[0]) : "";
-    const theirRef = theirStubId ? db.doc(`stubs/${theirStubId}`) : null;
-    const theirSnap = theirRef ? await tx.get(theirRef) : null;
-    if (!theirSnap || !theirSnap.exists || theirSnap.data().userId !== invite.fromUid) {
+    const stubIds = Array.isArray(invite.stubIds) ? invite.stubIds.map(cleanId).filter(Boolean) : [];
+    const theirStubId = askedStubId || stubIds[0] || "";
+    if (!stubIds.includes(theirStubId)) throw fail("invalid-argument", "That show is not part of this invitation.");
+    const theirRef = db.doc(`stubs/${theirStubId}`);
+    const theirSnap = await tx.get(theirRef);
+    if (!theirSnap.exists || theirSnap.data().userId !== invite.fromUid) {
       throw fail("not-found", "The show this invitation was for is no longer there.");
     }
     const theirs = theirSnap.data();
@@ -232,11 +258,16 @@ async function acceptInvitation(tools, uid, input, callerName) {
     const members = group && Array.isArray(group.members) ? group.members : [invite.fromUid];
     const stubOf = group && group.stubOf && typeof group.stubOf === "object" ? group.stubOf : { [invite.fromUid]: theirStubId };
 
-    if (invite.acceptedBy) {
-      if (invite.acceptedBy === uid && stubOf[uid]) return { stubId: stubOf[uid], created: false, poster: null };
+    // Each show of an invitation can be taken once. Taken again by the same person while they
+    // are still on it: the same show back, nothing new. Taken and since left, or removed: the
+    // link is used up, so a removed person cannot come back with it. (An invitation accepted
+    // before `taken` was kept has had all its shows taken.)
+    const taken = Array.isArray(invite.taken) ? invite.taken : invite.acceptedBy ? stubIds : [];
+    if (taken.includes(theirStubId)) {
+      if (invite.acceptedBy === uid && stubOf[uid]) return { stubId: stubOf[uid], created: false, poster: null, from: null };
       throw fail("failed-precondition", "This invitation has already been used.");
     }
-    if (millisOf(invite.expiresAt) <= now) throw fail("deadline-exceeded", "This invitation has lapsed. Ask for a new one.");
+    if (!invite.acceptedBy && millisOf(invite.expiresAt) <= now) throw fail("deadline-exceeded", "This invitation has lapsed. Ask for a new one.");
     if (!members.includes(uid) && members.length >= LIMITS.groupSize) {
       throw fail("resource-exhausted", `This show already has ${LIMITS.groupSize} people linked.`);
     }
@@ -316,7 +347,7 @@ async function acceptInvitation(tools, uid, input, callerName) {
       });
     }
 
-    tx.update(inviteRef, { acceptedBy: uid, acceptedAt: stamp });
+    tx.update(inviteRef, { ...(invite.acceptedBy ? {} : { acceptedBy: uid, acceptedAt: stamp }), taken: [...taken, theirStubId] });
     return {
       stubId: myRef.id,
       created: !mine,
@@ -324,10 +355,59 @@ async function acceptInvitation(tools, uid, input, callerName) {
       from: { uid: invite.fromUid, stubId: theirStubId },
     };
   });
+}
+
+/**
+ * Accept an invitation as `uid`. For each show accepted, gives them a show of their own with
+ * the facts filled in, or, when they name a show they already have, links that one and changes
+ * nothing else in it. Safe to call twice: a show already taken gives the same show back.
+ *
+ *   One show:   { inviteId, existingStubId? }
+ *   Many shows: { inviteId, choices: [{ stubId, existingStubId? }] }, the inviter's show ids
+ *               the person chose, each with the person's own show to link, if any.
+ *
+ * Returns { stubId, created } for the first show, `added` for every show taken, and `skipped`
+ * for the shows that could not be (a group already full, say).
+ * `tools` is { db, bucket, Timestamp, FieldValue?, now? }.
+ */
+async function acceptInvitation(tools, uid, input, callerName) {
+  const { db } = tools;
+  const now = tools.now ? tools.now() : Date.now();
+  const inviteId = cleanId(input && input.inviteId);
+  if (!inviteId) throw fail("invalid-argument", "Say which invitation.");
+
+  let choices;
+  if (Array.isArray(input && input.choices)) {
+    const seen = new Set();
+    choices = input.choices
+      .map((c) => ({ stubId: cleanId(c && c.stubId), existingStubId: cleanId(c && c.existingStubId) }))
+      .filter((c) => c.stubId && !seen.has(c.stubId) && seen.add(c.stubId));
+    if (choices.length === 0) throw fail("invalid-argument", "Choose at least one show to add.");
+    if (choices.length > LIMITS.showsPerInvitation) throw fail("invalid-argument", "That is more shows than one invitation covers.");
+  } else {
+    choices = [{ stubId: "", existingStubId: cleanId(input && input.existingStubId) }];
+  }
+
+  // With one show the person is told why it failed. With many, the others still go ahead, and
+  // only when none could be taken is the first reason given.
+  const results = [];
+  const skipped = [];
+  let firstError = null;
+  for (const choice of choices) {
+    try {
+      results.push(await acceptOne(tools, uid, { inviteId, theirStubId: choice.stubId, existingStubId: choice.existingStubId, callerName, now }));
+    } catch (err) {
+      if (choices.length === 1) throw err;
+      firstError = firstError || err;
+      skipped.push({ stubId: choice.stubId, why: err instanceof HttpsError ? err.message : "That did not work." });
+    }
+  }
+  if (results.length === 0) throw firstError || fail("internal", "That did not work.");
 
   // The poster is a file, so it is copied after the records are safely written. If the copy
   // fails the new show simply has no poster; its owner can add one.
-  if (outcome.created && outcome.poster) {
+  for (const outcome of results) {
+    if (!outcome.created || !outcome.poster) continue;
     try {
       const poster = await copyPoster(tools, outcome.poster, outcome.from, { uid, stubId: outcome.stubId });
       if (poster) await db.doc(`stubs/${outcome.stubId}`).update({ poster });
@@ -338,7 +418,8 @@ async function acceptInvitation(tools, uid, input, callerName) {
   // What the inviter shares is copied now, before this returns, so it is there when the
   // accepting person first opens their show. (The function that follows every write to a show
   // would copy it a moment later; a moment later is too late for a first look.)
-  if (outcome.from) {
+  for (const outcome of results) {
+    if (!outcome.from) continue;
     try {
       const theirs = await db.doc(`stubs/${outcome.from.stubId}`).get();
       if (theirs.exists) await mirrorPage(tools, outcome.from.stubId, undefined, theirs.data());
@@ -346,7 +427,12 @@ async function acceptInvitation(tools, uid, input, callerName) {
       console.warn("acceptInvitation: the inviter's shared page was not copied yet", err && err.message);
     }
   }
-  return { stubId: outcome.stubId, created: outcome.created };
+  return {
+    stubId: results[0].stubId,
+    created: results[0].created,
+    added: results.map((r) => ({ stubId: r.stubId, created: r.created, from: r.from ? r.from.stubId : null })),
+    skipped,
+  };
 }
 
 /**

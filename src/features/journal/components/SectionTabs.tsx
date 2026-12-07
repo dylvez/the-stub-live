@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 const TABS = [
   { to: '/stubs', label: 'Shows', end: true },
   { to: '/stubs/stats', label: 'Stats', end: false },
+  { to: '/stubs/people', label: 'People', end: false },
   { to: '/make', label: 'Make', end: false },
   { to: '/stubs/import', label: 'Import', end: false },
 ];

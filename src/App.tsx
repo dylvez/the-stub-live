@@ -42,6 +42,7 @@ const MakePage = lazyPage(() => import('@/features/make/MakePage').then((m) => m
 const WrappedPage = lazyPage(() => import('@/features/make/WrappedPage').then((m) => m.WrappedPage));
 const PlaylistsPage = lazyPage(() => import('@/features/make/PlaylistsPage').then((m) => m.PlaylistsPage));
 const StatsPage = lazyPage(() => import('@/features/journal/StatsPage').then((m) => m.StatsPage));
+const PeoplePage = lazyPage(() => import('@/features/journal/PeoplePage').then((m) => m.PeoplePage));
 const AskStubPage = lazyPage(() => import('@/features/recommendations/AskStubPage').then((m) => m.AskStubPage));
 const EventPage = lazyPage(() => import('@/features/event/EventPage').then((m) => m.EventPage));
 const TermsPage = lazyPage(() => import('@/features/legal/TermsPage').then((m) => m.TermsPage));
@@ -107,6 +108,7 @@ export default function App(): React.JSX.Element {
               <Route path="/create" element={<RequireAuth><CreateStubPage /></RequireAuth>} />
               <Route path="/stubs" element={<RequireAuth><ShowsPage /></RequireAuth>} />
               <Route path="/stubs/stats" element={<RequireAuth><StatsPage /></RequireAuth>} />
+              <Route path="/stubs/people" element={<RequireAuth><PeoplePage /></RequireAuth>} />
               <Route path="/stubs/import" element={<RequireAuth><ImportPage /></RequireAuth>} />
               <Route path="/make" element={<RequireAuth><MakePage /></RequireAuth>} />
               <Route path="/make/wrapped" element={<RequireAuth><WrappedPage /></RequireAuth>} />

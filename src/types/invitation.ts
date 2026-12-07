@@ -25,6 +25,8 @@ export interface Invitation {
   expiresAt: Timestamp;
   acceptedBy?: string;
   acceptedAt?: Timestamp;
+  /** The inviter's shows the accepting person has taken, for an invitation that covers many. */
+  taken?: string[];
   cancelled?: boolean;
 }
 

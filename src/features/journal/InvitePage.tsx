@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useAuth } from '@/contexts/AuthContext';
-import { acceptInvitation, getInvitation, invitationError } from '@/services/firebase/invitations';
-import type { Invitation } from '@/types';
+import { acceptInvitation, acceptInvitationShows, getInvitation, invitationError, type AcceptedShows } from '@/services/firebase/invitations';
+import type { Invitation, StubRecord } from '@/types';
 import { parseIsoDay, isIsoDay } from './lib/dates';
 import { invitationProblem, myShowFor, type InvitationProblem } from './lib/people';
 import { useMyStubs } from './useMyStubs';
+import { plural } from './lib/format';
 
 const quietButton = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-stub-border-light px-4 text-sm font-medium text-stub-text hover:bg-stub-surface-hover disabled:opacity-60';
 const primaryButton = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-stub-amber px-4 text-sm font-semibold text-stub-bg hover:bg-stub-amber-dim disabled:opacity-60';
@@ -117,6 +118,23 @@ export function InvitePage(): React.JSX.Element {
     return frame('Invitation', <p className="py-16 text-center text-stub-text">This invitation is empty. Ask {from} for a new link.</p>);
   }
 
+  // An invitation for many shows: the person chooses which to add.
+  if (invitation.shows.length > 1) {
+    return frame(`${from} invited you`, (
+      <ManyShows
+        invitation={invitation}
+        from={from}
+        stopped={stopped}
+        signedIn={!!user}
+        uid={user?.uid ?? null}
+        stubs={stubs}
+        stubsLoading={stubsLoading}
+        onSignIn={signIn}
+        signInProblem={problem}
+      />
+    ));
+  }
+
   return frame(`${from} invited you`, (
     <>
       <h1 className="font-display text-3xl font-extrabold uppercase text-stub-text">{from} invited you</h1>
@@ -219,3 +237,151 @@ export function InvitePage(): React.JSX.Element {
     </>
   ));
 }
+
+interface ManyShowsProps {
+  invitation: Invitation;
+  from: string;
+  stopped: InvitationProblem | null;
+  signedIn: boolean;
+  uid: string | null;
+  stubs: StubRecord[];
+  stubsLoading: boolean;
+  onSignIn: () => Promise<void>;
+  signInProblem: string;
+}
+
+/** An invitation that covers many shows: each listed, the person picks which to add. */
+function ManyShows({ invitation, from, stopped, signedIn, uid, stubs, stubsLoading, onSignIn, signInProblem }: ManyShowsProps): React.JSX.Element {
+  const taken = useMemo(() => new Set(invitation.acceptedBy === uid ? invitation.taken ?? [] : []), [invitation, uid]);
+  const rows = useMemo(() => invitation.shows.map((show, i) => {
+    const stubId = invitation.stubIds[i] ?? '';
+    return { stubId, show, mine: signedIn ? myShowFor(show, stubs) : null, done: taken.has(stubId) };
+  }), [invitation, signedIn, stubs, taken]);
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(rows.filter((r) => !r.done).map((r) => r.stubId)));
+  const [working, setWorking] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [result, setResult] = useState<AcceptedShows | null>(null);
+  const resultRef = useRef<HTMLHeadingElement>(null);
+  const open = rows.filter((r) => !r.done);
+  const going = invitation.shows.every((s) => s.going);
+
+  useEffect(() => { if (result) resultRef.current?.focus(); }, [result]);
+
+  function toggle(stubId: string, on: boolean): void {
+    setChosen((now) => {
+      const next = new Set(now);
+      if (on) next.add(stubId); else next.delete(stubId);
+      return next;
+    });
+  }
+
+  async function accept(): Promise<void> {
+    const choices = open.filter((r) => chosen.has(r.stubId)).map((r) => ({ stubId: r.stubId, ...(r.mine ? { existingStubId: r.mine.id } : {}) }));
+    if (choices.length === 0) { setProblem('Choose at least one show to add.'); return; }
+    setWorking(true);
+    setProblem('');
+    try {
+      setResult(await acceptInvitationShows(invitation.id, choices));
+    } catch (err) {
+      setProblem(invitationError(err, 'That did not work. Check your connection and try again.'));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  const list = (
+    <ul className="mt-3 divide-y divide-stub-border rounded-lg border-2 border-stub-border-light bg-stub-surface">
+      {rows.map((r) => {
+        const day = longDay(r.show.showDate);
+        const label = (
+          <>
+            <span className="block break-words font-semibold text-stub-text">{r.show.artistName}</span>
+            <span className="block text-sm text-stub-text">{r.show.venueName}</span>
+            <span className="block font-mono text-sm text-stub-muted">{day ? <time dateTime={r.show.showDate}>{day}</time> : 'Date unknown'}</span>
+            {r.done && <span className="block text-sm font-semibold text-stub-amber">Added to your shows</span>}
+            {!r.done && r.mine && <span className="block text-sm text-stub-amber">You have this show: it will be linked, and nothing in it changes</span>}
+          </>
+        );
+        return (
+          <li key={r.stubId} className="p-3">
+            {signedIn && !stopped && !result && !r.done ? (
+              <label className="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" className="mt-1 h-6 w-6 shrink-0" checked={chosen.has(r.stubId)} onChange={(e) => toggle(r.stubId, e.target.checked)} />
+                <span>{label}</span>
+              </label>
+            ) : <span className="block">{label}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  return (
+    <>
+      <h1 className="font-display text-3xl font-extrabold uppercase text-stub-text">{from} invited you</h1>
+      <p className="mt-3 text-stub-text">
+        {going ? `${from} is going to these shows and asks if you are in.` : `${from} says you were at these ${invitation.shows.length} shows together.`}
+      </p>
+
+      {stopped === 'own' && <p className="mt-4 text-stub-text">This is your own invitation. Send this page’s link to the person you went with.</p>}
+      {stopped && stopped !== 'own' && <p className="mt-4 rounded-lg border border-stub-coral p-3 text-stub-text">{PROBLEMS[stopped](from)}</p>}
+
+      {result ? (
+        <div className="mt-4">
+          <h2 ref={resultRef} tabIndex={-1} className="font-display text-xl font-extrabold text-stub-text">
+            {plural(result.added.length, 'show')} {result.added.length === 1 ? 'is' : 'are'} in your Showbook
+          </h2>
+          <p className="mt-1 text-stub-text">
+            {result.added.filter((a) => a.created).length > 0 && `${plural(result.added.filter((a) => a.created).length, 'new show')}, private to begin with. `}
+            {result.added.filter((a) => !a.created).length > 0 && `${plural(result.added.filter((a) => !a.created).length, 'show')} you had already, now linked with ${from}’s. `}
+            You can see what {from} chose to share of each night on that show’s page.
+          </p>
+          {result.skipped.length > 0 && (
+            <p className="mt-2 text-stub-text">{plural(result.skipped.length, 'show')} could not be added: {result.skipped[0].why}</p>
+          )}
+          <Link to="/stubs" className={`mt-3 ${primaryButton}`}>Open my Showbook</Link>
+        </div>
+      ) : (
+        <>
+          {list}
+          {!stopped && !signedIn && (
+            <div className="mt-5">
+              <p className="text-stub-text">
+                The Stub Live keeps a record of the shows you have been to. Sign in to choose which of these to add to your own shows, with their setlists and posters.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className={primaryButton} onClick={() => { void onSignIn(); }}>Sign in with Google to choose</button>
+                <Link to="/" className={quietButton}>This isn’t me</Link>
+              </div>
+              <p className="mt-3 text-sm text-stub-muted">
+                By signing in, you agree to the{' '}
+                <Link to="/terms" className={`inline-flex min-h-6 items-center ${textLink}`}>Terms</Link>.{' '}
+                <Link to="/privacy" className={`inline-flex min-h-6 items-center ${textLink}`}>Privacy</Link>{' '}
+                explains what the app keeps and who sees it. “This isn’t me” stores nothing about you.
+              </p>
+            </div>
+          )}
+          {!stopped && signedIn && stubsLoading && <p role="status" className="mt-5 text-stub-muted">Checking your shows…</p>}
+          {!stopped && signedIn && !stubsLoading && open.length > 0 && (
+            <div className="mt-4">
+              <p className="text-stub-text">
+                Each one you choose is added to your own shows with its setlist and poster, or linked to the one you already have. {from} sees nothing you add unless you switch on sharing for that show.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className={primaryButton} onClick={() => { void accept(); }} disabled={working}>
+                  {working ? 'Adding…' : `Add ${plural(open.filter((r) => chosen.has(r.stubId)).length, 'show')}`}
+                </button>
+                <Link to="/" className={quietButton}>This isn’t me</Link>
+              </div>
+            </div>
+          )}
+          {!stopped && signedIn && !stubsLoading && open.length === 0 && (
+            <p className="mt-4 text-stub-text">You have added every one of these shows. <Link to="/stubs" className={`inline-flex min-h-6 items-center ${textLink}`}>Open my Showbook</Link></p>
+          )}
+        </>
+      )}
+      <p role="alert" className="mt-3 min-h-5 text-sm text-stub-coral">{problem || signInProblem}</p>
+    </>
+  );
+}
+

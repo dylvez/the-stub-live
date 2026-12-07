@@ -1,6 +1,7 @@
 // Writing a one-tap "going" show, and taking it back.
 
-import { Timestamp, deleteDoc, doc, setDoc } from 'firebase/firestore';
+import { Timestamp, deleteDoc, doc, setDoc, writeBatch } from 'firebase/firestore';
+import type { MergeChange } from './lib/peopleBook';
 import { db } from '@/services/firebase/config';
 import { goingStub, type ShowPrefill } from './lib/showbookLink';
 import { noonUtc } from './lib/dates';
@@ -24,3 +25,15 @@ export async function addGoing(uid: string, show: ShowPrefill): Promise<string> 
 export async function removeGoing(id: string): Promise<void> {
   await deleteDoc(doc(db, 'stubs', id));
 }
+
+/** Write a merge of two names across your shows (lib/peopleBook.ts, mergePlan). In batches, each all or nothing. */
+export async function writeMerge(changes: readonly MergeChange[]): Promise<void> {
+  for (let i = 0; i < changes.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const change of changes.slice(i, i + 400)) {
+      batch.update(doc(db, 'stubs', change.stubId), { companions: change.companions, companionLinks: change.companionLinks, updatedAt: Timestamp.now() });
+    }
+    await batch.commit();
+  }
+}
+
