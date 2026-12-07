@@ -220,12 +220,28 @@ export function VenuePage(): React.JSX.Element {
         <div className="absolute bottom-4 left-4 right-4">
           <Badge variant="cyan" className="mb-2">{venue.venueType}</Badge>
           <h1 className="sb-display sb-print text-4xl sm:text-5xl text-stub-text break-words">{venue.name}</h1>
-          <p className="text-sm text-stub-muted mt-1 flex items-center gap-1">
+          <p className="text-sm text-stub-text mt-1 flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5" />
             {venue.address}, {venue.city}, {venue.state}
           </p>
           {/* The venue's own picture, set in the admin, is always shown with whose it is. */}
-          {venue.ownPicture?.credit && <p className="mt-1 text-xs text-stub-muted">Picture: {venue.ownPicture.credit}</p>}
+          {venue.ownPicture?.credit && (
+            // Full-strength text, not the muted colour: these lines sit on the picture, where
+            // only part of the page colour shows through behind them.
+            <p className="mt-1 break-words text-xs text-stub-text">
+              Picture:{' '}
+              {/^https?:\/\//i.test(venue.ownPicture.sourceUrl ?? '') ? (
+                <a
+                  href={venue.ownPicture.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-6 items-center text-stub-text underline underline-offset-4"
+                >
+                  {venue.ownPicture.credit}<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : venue.ownPicture.credit}
+            </p>
+          )}
           {contact?.googleRating && (
             <p className="text-sm text-stub-text/80 mt-1 flex items-center gap-1.5">
               <Star className="w-3.5 h-3.5 text-stub-amber fill-stub-amber" />

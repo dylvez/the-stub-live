@@ -47,7 +47,7 @@ export interface VenueData {
    * The venue's own picture, set by the app's admins for a room read from the venue's website.
    * When present it is also `images.primary`, and it wins over a picture from any listing.
    */
-  ownPicture?: { url: string; credit: string };
+  ownPicture?: { url: string; credit: string; /** The web page it came from, if there is one. */ sourceUrl?: string };
   externalIds: {
     bandsintown?: string;
     ticketmasterId?: string;

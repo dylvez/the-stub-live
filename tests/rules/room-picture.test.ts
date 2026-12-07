@@ -91,8 +91,8 @@ describe('setting a room\'s picture', () => {
     // Nothing else about the room is touched.
     expect(room).toMatchObject({ name: 'The NorVa', tmVenueId: 'tm-abc' });
 
-    expect(await data('venueEvents/norva-1')).toMatchObject({ venueImage: url, venueImageCredit: 'The NorVa' });
-    expect(await data('trialEvents/norva-2')).toMatchObject({ venueImage: url, venueImageCredit: 'The NorVa' });
+    expect(await data('venueEvents/norva-1')).toMatchObject({ venueImage: url, venueImageCredit: 'The NorVa', venueImageSource: 'https://www.thenorva.com/press' });
+    expect(await data('trialEvents/norva-2')).toMatchObject({ venueImage: url, venueImageCredit: 'The NorVa', venueImageSource: 'https://www.thenorva.com/press' });
     // Not another room's shows, and not a room of the same key in another region.
     expect((await data('venueEvents/annex-1'))!.venueImage).toBeUndefined();
     expect((await data('venueEvents/elsewhere-1'))!.venueImage).toBeUndefined();
@@ -111,12 +111,13 @@ describe('setting a room\'s picture', () => {
   });
 
   it('replaces the old file when the picture is changed', async () => {
-    const first = await set(OWNER);
+    const first = await set(OWNER, { sourceUrl: 'https://www.thenorva.com/press' });
     const second = await set(OWNER, { data: jpeg(2), credit: 'A photographer' });
     expect(second.url).not.toBe(first.url);
     expect(await files()).toHaveLength(1);
     expect((await data(`regions/norfolk-va/rooms/${ROOM}`))!.image.credit).toBe('A photographer');
-    expect(await data('venueEvents/norva-1')).toMatchObject({ venueImage: second.url, venueImageCredit: 'A photographer' });
+    // The second picture named no source, so the first one's source is not left behind.
+    expect(await data('venueEvents/norva-1')).toMatchObject({ venueImage: second.url, venueImageCredit: 'A photographer', venueImageSource: null });
     const actions = (await db.collection('adminLog').get()).docs.map((d: { data: () => { action: string } }) => d.data().action).sort();
     expect(actions).toEqual(['room picture changed', 'room picture set']);
   });
@@ -144,7 +145,7 @@ describe('removing a room\'s picture', () => {
     await set(OWNER);
     expect(await pictures.removeRoomPicture(tools, NORFOLK_OP, { regionId: 'norfolk-va', roomKey: ROOM }, deps)).toEqual({ removed: true, shows: 2 });
     expect((await data(`regions/norfolk-va/rooms/${ROOM}`))!.image).toBeNull();
-    expect(await data('venueEvents/norva-1')).toMatchObject({ venueImage: null, venueImageCredit: null });
+    expect(await data('venueEvents/norva-1')).toMatchObject({ venueImage: null, venueImageCredit: null, venueImageSource: null });
     expect(await files()).toEqual([]);
     const last = (await db.collection('adminLog').orderBy('at', 'desc').limit(1).get()).docs[0].data();
     expect(last).toMatchObject({ by: NORFOLK_OP, action: 'room picture removed', target: ROOM, after: null, before: { credit: 'The NorVa' } });

@@ -4,8 +4,8 @@
 //   regions/{regionId}/rooms/{roomKey}.image = { url, storageRef, credit, sourceUrl, setAt }
 //
 // Room records are for admins only, so the picture's address and credit are also copied onto
-// each of the room's stored shows (`venueImage`, `venueImageCredit`), where the app reads
-// them. The reader copies them again on every read (venueReader.js, toRecord).
+// each of the room's stored shows (`venueImage`, `venueImageCredit`, `venueImageSource`),
+// where the app reads them. The reader copies them again on every read (venueReader.js, toRecord).
 //
 // The file comes through this function, never straight from the browser to storage, so the
 // same checks as every other admin change apply: who is asking, what was sent, and a line in
@@ -62,7 +62,13 @@ async function stampShows(db, regionId, roomKey, image) {
     const mine = shows.docs.filter((doc) => !doc.data().regionId || doc.data().regionId === regionId);
     for (let i = 0; i < mine.length; i += 200) {
       const batch = db.batch();
-      for (const doc of mine.slice(i, i + 200)) batch.update(doc.ref, { venueImage: image ? image.url : null, venueImageCredit: image ? image.credit : null });
+      for (const doc of mine.slice(i, i + 200)) {
+        batch.update(doc.ref, {
+          venueImage: image ? image.url : null,
+          venueImageCredit: image ? image.credit : null,
+          venueImageSource: (image && image.sourceUrl) || null,
+        });
+      }
       await batch.commit();
     }
     stamped += mine.length;

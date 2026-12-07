@@ -139,6 +139,14 @@ describe('a room\'s own picture', () => {
     const { venue } = toEntities(pictured);
     expect(venue.images.primary).toBe('https://files.test/rmh.jpg');
     expect(venue.ownPicture).toEqual({ url: 'https://files.test/rmh.jpg', credit: 'Richmond Music Hall' });
+    expect(venue.ownPicture).not.toHaveProperty('sourceUrl');
+  });
+
+  it('carries where the picture came from, when that is known, so the credit can link to it', () => {
+    const { venue } = toEntities({ ...pictured, venueImageSource: 'https://commons.wikimedia.org/?curid=1' });
+    expect(venue.ownPicture).toEqual({ url: 'https://files.test/rmh.jpg', credit: 'Richmond Music Hall', sourceUrl: 'https://commons.wikimedia.org/?curid=1' });
+    const listing: VenueData = { ...toEntities(rmh).venue, images: { primary: 'https://tm.test/stock.jpg', gallery: [] } };
+    expect(mergeVenueData(listing, venue).ownPicture?.sourceUrl).toBe('https://commons.wikimedia.org/?curid=1');
   });
 
   it('is absent when the room has none, so the card falls back to a print', () => {

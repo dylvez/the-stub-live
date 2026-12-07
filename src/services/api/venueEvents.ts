@@ -27,6 +27,8 @@ export interface VenueEventDoc {
   /** The room's own picture and its credit, when the region's admins have set one. */
   venueImage?: string | null;
   venueImageCredit?: string | null;
+  /** The web page the picture came from, if there is one. */
+  venueImageSource?: string | null;
   title: string;
   subtitle?: string | null;
   headliner: string;
@@ -66,6 +68,10 @@ function artistFor(name: string, id: string, image: string): ArtistData {
   return { id, name, sortName: name, genres: [], tags: [], images: { primary: image, gallery: [] }, externalIds: {} };
 }
 
+function ownPictureOf(d: Pick<VenueEventDoc, 'venueImage' | 'venueImageCredit' | 'venueImageSource'>): NonNullable<VenueData['ownPicture']> {
+  return { url: d.venueImage ?? '', credit: d.venueImageCredit || '', ...(d.venueImageSource ? { sourceUrl: d.venueImageSource } : {}) };
+}
+
 export function venueFromDoc(d: VenueEventDoc): VenueData {
   return {
     id: venueIdFor(d),
@@ -77,7 +83,7 @@ export function venueFromDoc(d: VenueEventDoc): VenueData {
     lng: d.lng,
     venueType: 'club',
     images: { primary: d.venueImage || '', gallery: [] },
-    ...(d.venueImage ? { ownPicture: { url: d.venueImage, credit: d.venueImageCredit || '' } } : {}),
+    ...(d.venueImage ? { ownPicture: ownPictureOf(d) } : {}),
     externalIds: d.tmVenueId ? { ticketmasterId: d.tmVenueId.replace(/^tm-/, '') } : {},
     accessibility: { wheelchairAccessible: false, assistiveListening: false },
     stats: { totalShowsTracked: 0, topArtists: [], genreBreakdown: [] },
@@ -281,12 +287,12 @@ export async function getVenueFromEvents(venueId: string): Promise<VenueData | n
  * The picture the app's admins set for a venue that Ticketmaster also lists (tm-…), from any
  * one of that room's shows. Null when there is none.
  */
-export async function getRoomPicture(venueId: string): Promise<{ url: string; credit: string } | null> {
+export async function getRoomPicture(venueId: string): Promise<NonNullable<VenueData['ownPicture']> | null> {
   if (!venueId.startsWith('tm-')) return null;
   try {
     const snap = await getDocs(query(collection(db, 'venueEvents'), where('tmVenueId', '==', venueId), limit(1)));
     const d = snap.docs[0]?.data() as VenueEventDoc | undefined;
-    return d?.venueImage ? { url: d.venueImage, credit: d.venueImageCredit || '' } : null;
+    return d?.venueImage ? ownPictureOf(d) : null;
   } catch {
     return null;
   }

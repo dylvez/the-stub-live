@@ -70,12 +70,13 @@ describe('the reader', () => {
   const now = new Date('2026-12-07T00:00:00Z');
 
   it('carries a room\'s picture and its credit onto each of its shows', () => {
-    const withPicture = { ...room, image: { url: 'https://files.example.com/hall.jpg', credit: 'The Hall', storageRef: 'regions/r/rooms/hall/picture-1.jpg' } };
-    expect(r.toRecord(raw, withPicture, source, now)).toMatchObject({ venueImage: 'https://files.example.com/hall.jpg', venueImageCredit: 'The Hall' });
+    const withPicture = { ...room, image: { url: 'https://files.example.com/hall.jpg', credit: 'The Hall', sourceUrl: 'https://hall.example.com/press', storageRef: 'regions/r/rooms/hall/picture-1.jpg' } };
+    expect(r.toRecord(raw, withPicture, source, now)).toMatchObject({ venueImage: 'https://files.example.com/hall.jpg', venueImageCredit: 'The Hall', venueImageSource: 'https://hall.example.com/press' });
+    expect(r.toRecord(raw, { ...room, image: { url: 'https://files.example.com/hall.jpg', credit: 'The Hall', sourceUrl: null } }, source, now).venueImageSource).toBeNull();
   });
 
   it('says plainly when a room has none', () => {
-    expect(r.toRecord(raw, room, source, now)).toMatchObject({ venueImage: null, venueImageCredit: null });
+    expect(r.toRecord(raw, room, source, now)).toMatchObject({ venueImage: null, venueImageCredit: null, venueImageSource: null });
     expect(r.toRecord(raw, { ...room, image: null }, source, now)).toMatchObject({ venueImage: null });
   });
 });
