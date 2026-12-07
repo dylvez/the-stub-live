@@ -18,7 +18,7 @@ const { ticketmasterKey, base, secretValue } = require("./services");
 const reader = require("./venueReader");
 const { recordRun } = require("./regionRunsLogic");
 const { loadConfig, isPublic } = require("./regionConfigLogic");
-const { guardedFetch, testOrigins } = require("./urlGuard");
+const { guardedFetch, testOrigins, AddressRefused } = require("./urlGuard");
 
 if (getApps().length === 0) initializeApp();
 
@@ -31,21 +31,57 @@ const RECHECK_MISSES_DAYS = 14;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** A fetcher that paces requests per site and asks robots.txt first. */
+/**
+ * Whether a request failed because the connection itself failed (reset, refused, a name that
+ * briefly would not resolve), as opposed to an address the guard refused or a time-out. Node
+ * reports all of these as "fetch failed", with the reason tucked inside.
+ */
+function isDroppedConnection(err) {
+  return !!err && !(err instanceof AddressRefused) && err.name === "TypeError" && /fetch failed/i.test(String(err.message));
+}
+
+/** A failed request in words that say why: "fetch failed (ECONNRESET)". */
+function failureWords(err) {
+  const cause = err && err.cause;
+  const why = cause && (cause.code || cause.message);
+  return why ? `${err.message} (${String(why).slice(0, 80)})` : String((err && err.message) || "failed");
+}
+
+/**
+ * A fetcher that paces requests per site and asks robots.txt first. A dropped connection is
+ * tried once more.
+ */
 function politeFetcher(fetchImpl = fetch, { pauseMs = PAUSE_MS } = {}) {
   const lastAt = new Map();
   const robots = new Map();
 
-  async function raw(url) {
+  /** One request, paced. Throws on a refused address, a dropped connection, or a time-out. */
+  async function request(url) {
     const origin = new URL(url).origin;
     const wait = (lastAt.get(origin) || 0) + pauseMs - Date.now();
     if (wait > 0) await sleep(wait);
     lastAt.set(origin, Date.now());
-    const res = await fetchImpl(url, {
+    return fetchImpl(url, {
       headers: { "User-Agent": AGENT, Accept: "text/html,application/json;q=0.9,*/*;q=0.5" },
       redirect: "follow",
       signal: AbortSignal.timeout(15000),
     });
+  }
+
+  async function raw(url) {
+    let res;
+    try {
+      res = await request(url);
+    } catch (first) {
+      if (!isDroppedConnection(first)) throw first;
+      // A connection that drops is usually back a moment later. One more try, after the usual
+      // pause, and no more: a site that is down should not be knocked on repeatedly.
+      try {
+        res = await request(url);
+      } catch (second) {
+        throw new Error(`${failureWords(second)} for ${url}`);
+      }
+    }
     if (!res.ok) throw new Error(`${res.status} for ${url}`);
     const text = await res.text();
     if (text.length > MAX_BYTES) throw new Error(`too large: ${url}`);
@@ -283,6 +319,8 @@ exports.refreshVenueEvents = onSchedule(
 
 module.exports.refreshVenueEventsNow = refreshVenueEvents;
 module.exports.politeFetcher = politeFetcher;
+module.exports.isDroppedConnection = isDroppedConnection;
+module.exports.failureWords = failureWords;
 module.exports.readSource = readSource;
 module.exports.placeShows = placeShows;
 module.exports.clearShows = clearShows;
