@@ -29,6 +29,15 @@ export interface Room {
   state: string;
   lat: number;
   lng: number;
+  /** The room's own picture, shown on its cards and its page in place of a generic print. */
+  image: RoomPicture | null;
+}
+
+/** A room's picture: where it is, and whose it is. */
+export interface RoomPicture {
+  url: string;
+  credit: string;
+  sourceUrl: string;
 }
 
 /** Whether a source's shows are in the app (live), only in the admin (trial), or not being read (paused). */

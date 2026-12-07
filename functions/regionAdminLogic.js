@@ -209,4 +209,4 @@ async function regionForPreview(db, uid, regionId) {
   return { ...snap.data(), id: regionId };
 }
 
-module.exports = { Denied, Missing, NotValid, IN_CODE, roleIn, requireOwner, saveRegion, saveRoom, saveSource, setSourceStatus, removeSource, regionForPreview };
+module.exports = { Denied, Missing, NotValid, IN_CODE, roleIn, requireOwner, editableRegion, logger, saveRegion, saveRoom, saveSource, setSourceStatus, removeSource, regionForPreview };

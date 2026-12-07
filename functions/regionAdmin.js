@@ -5,9 +5,11 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getApps, initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
+const { getStorage } = require("firebase-admin/storage");
 const { requireUser, spend, APP_CHECK, noteAppCheck } = require("./shared");
 const logic = require("./regionAdminLogic");
 const { previewSource } = require("./sourcePreviewLogic");
+const pictures = require("./roomPictureLogic");
 const { publicHttpsUrl, guardedFetch, testOrigins, AddressRefused } = require("./urlGuard");
 const { politeFetcher, placeShows, clearShows } = require("./venueEvents");
 const reader = require("./venueReader");
@@ -66,6 +68,17 @@ exports.setSourceStatus = onCall({ ...APP_CHECK, ...BASE, timeoutSeconds: 120 },
 exports.removeSource = onCall({ ...APP_CHECK, ...BASE, timeoutSeconds: 120 }, async (request) => {
   noteAppCheck(request, "removeSource");
   return run("removeSource", request, (db, uid, data) => logic.removeSource(db, uid, data, deps()));
+});
+
+// A room's picture. The file arrives here, in the call itself, already shrunk by the browser.
+exports.setRoomPicture = onCall({ ...APP_CHECK, ...BASE, memory: "512MiB", timeoutSeconds: 120 }, async (request) => {
+  noteAppCheck(request, "setRoomPicture");
+  return run("setRoomPicture", request, (db, uid, data) => pictures.setRoomPicture({ db, bucket: getStorage().bucket() }, uid, data, deps()));
+});
+
+exports.removeRoomPicture = onCall({ ...APP_CHECK, ...BASE, timeoutSeconds: 120 }, async (request) => {
+  noteAppCheck(request, "removeRoomPicture");
+  return run("removeRoomPicture", request, (db, uid, data) => pictures.removeRoomPicture({ db, bucket: getStorage().bucket() }, uid, data, deps()));
 });
 
 /** Why a page could not be read, in words for the admin. Never the site's own error text. */

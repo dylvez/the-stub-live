@@ -24,6 +24,9 @@ export interface VenueEventDoc {
   lat: number;
   lng: number;
   tmVenueId: string | null;
+  /** The room's own picture and its credit, when the region's admins have set one. */
+  venueImage?: string | null;
+  venueImageCredit?: string | null;
   title: string;
   subtitle?: string | null;
   headliner: string;
@@ -73,7 +76,8 @@ export function venueFromDoc(d: VenueEventDoc): VenueData {
     lat: d.lat,
     lng: d.lng,
     venueType: 'club',
-    images: { primary: '', gallery: [] },
+    images: { primary: d.venueImage || '', gallery: [] },
+    ...(d.venueImage ? { ownPicture: { url: d.venueImage, credit: d.venueImageCredit || '' } } : {}),
     externalIds: d.tmVenueId ? { ticketmasterId: d.tmVenueId.replace(/^tm-/, '') } : {},
     accessibility: { wheelchairAccessible: false, assistiveListening: false },
     stats: { totalShowsTracked: 0, topArtists: [], genreBreakdown: [] },
@@ -268,6 +272,21 @@ export async function getVenueFromEvents(venueId: string): Promise<VenueData | n
     const snap = await getDocs(query(collection(db, 'venueEvents'), where('venueKey', '==', venueId.slice(9)), limit(1)));
     const first = snap.docs[0];
     return first ? venueFromDoc({ ...(first.data() as Omit<VenueEventDoc, 'id'>), id: first.id }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The picture the app's admins set for a venue that Ticketmaster also lists (tm-…), from any
+ * one of that room's shows. Null when there is none.
+ */
+export async function getRoomPicture(venueId: string): Promise<{ url: string; credit: string } | null> {
+  if (!venueId.startsWith('tm-')) return null;
+  try {
+    const snap = await getDocs(query(collection(db, 'venueEvents'), where('tmVenueId', '==', venueId), limit(1)));
+    const d = snap.docs[0]?.data() as VenueEventDoc | undefined;
+    return d?.venueImage ? { url: d.venueImage, credit: d.venueImageCredit || '' } : null;
   } catch {
     return null;
   }

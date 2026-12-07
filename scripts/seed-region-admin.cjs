@@ -79,6 +79,18 @@ async function main() {
     source: { kind: "jsonld-list", listUrls: [`${STAND_IN}/venue-list/`], roomMap: { "the stand-in hall": hall, "the back room": back }, defaultRoom: hall },
   }, deps);
 
+  // One show in the app for The Stand-In Hall, so a picture set for that room can be seen on
+  // the home page and on the room's own page (/venue/vv-venue-<its key>).
+  const soon = new Date(now + 5 * 24 * HOUR);
+  await db.doc(`venueEvents/${hall}-seeded-show`).set({
+    regionId: "norfolk-va", sourceId: "seeded", sourceLabel: "127.0.0.1", venueKey: hall, venueName: "The Stand-In Hall",
+    address: "1 Made-Up St", city: "Norfolk", state: "VA", lat: 36.8497, lng: -76.2893, tmVenueId: null,
+    title: "The Made-Up Band", subtitle: "", headliner: "The Made-Up Band", support: [], actKeys: ["madeupband"], tmAttractionIds: [],
+    start: toTimestamp(soon), day: soon.toISOString().slice(0, 10), time: "20:00", setTimes: [], pageUrl: `${STAND_IN}/venue-list/`,
+    ticketUrl: `${STAND_IN}/venue-list/`, image: null, priceMin: null, priceMax: null, soldOut: false, status: "scheduled", genre: "", description: "",
+    venueImage: null, venueImageCredit: null, readAt: toTimestamp(new Date(now)),
+  });
+
   console.log("Seeded the emulators. Sign in on the emulator build with one of:");
   for (const account of ACCOUNTS) console.log(`  ${account.email}  (${account.admin ? account.admin.role : "no role"})`);
   console.log("The password is in this script.");

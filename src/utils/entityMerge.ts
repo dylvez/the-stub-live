@@ -69,11 +69,15 @@ export function resolveVenueType(
 export function mergeVenueData(existing: VenueData, incoming: VenueData): VenueData {
   const mergedCapacity = existing.capacity ?? incoming.capacity;
 
+  // The venue's own picture, set in the admin, wins over a listing's picture of the venue.
+  const ownPicture = existing.ownPicture ?? incoming.ownPicture;
+
   return {
     ...existing,
+    ...(ownPicture ? { ownPicture } : {}),
     // Prefer non-empty images
     images: {
-      primary: existing.images.primary || incoming.images.primary,
+      primary: ownPicture?.url || existing.images.primary || incoming.images.primary,
       gallery: mergeGallery(existing.images.gallery, incoming.images.gallery),
     },
     // Resolve venue type with capacity awareness

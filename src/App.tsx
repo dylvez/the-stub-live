@@ -51,6 +51,7 @@ const RegionHealthPage = lazyPage(() => import('@/features/admin/RegionHealthPag
 const RegionSourcesPage = lazyPage(() => import('@/features/admin/RegionSourcesPage').then((m) => m.RegionSourcesPage));
 const SourceFormPage = lazyPage(() => import('@/features/admin/SourceFormPage').then((m) => m.SourceFormPage));
 const SourceShowsPage = lazyPage(() => import('@/features/admin/SourceShowsPage').then((m) => m.SourceShowsPage));
+const RegionRoomsPage = lazyPage(() => import('@/features/admin/RegionRoomsPage').then((m) => m.RegionRoomsPage));
 const RegionLogPage = lazyPage(() => import('@/features/admin/RegionLogPage').then((m) => m.RegionLogPage));
 const RegionSettingsPage = lazyPage(() => import('@/features/admin/RegionFormPage').then((m) => m.RegionSettingsPage));
 const NewRegionPage = lazyPage(() => import('@/features/admin/RegionFormPage').then((m) => m.NewRegionPage));
@@ -121,6 +122,7 @@ export default function App(): React.JSX.Element {
               <Route path="/admin/:regionId/sources/new" element={<RequireAdmin><SourceFormPage /></RequireAdmin>} />
               <Route path="/admin/:regionId/sources/:sourceId" element={<RequireAdmin><SourceFormPage /></RequireAdmin>} />
               <Route path="/admin/:regionId/sources/:sourceId/shows" element={<RequireAdmin><SourceShowsPage /></RequireAdmin>} />
+              <Route path="/admin/:regionId/rooms" element={<RequireAdmin><RegionRoomsPage /></RequireAdmin>} />
               <Route path="/admin/:regionId/log" element={<RequireAdmin><RegionLogPage /></RequireAdmin>} />
               <Route path="/admin/:regionId/settings" element={<RequireAdmin><RegionSettingsPage /></RequireAdmin>} />
               <Route path="*" element={<NotFound />} />

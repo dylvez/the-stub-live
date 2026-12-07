@@ -224,6 +224,8 @@ export function VenuePage(): React.JSX.Element {
             <MapPin className="w-3.5 h-3.5" />
             {venue.address}, {venue.city}, {venue.state}
           </p>
+          {/* The venue's own picture, set in the admin, is always shown with whose it is. */}
+          {venue.ownPicture?.credit && <p className="mt-1 text-xs text-stub-muted">Picture: {venue.ownPicture.credit}</p>}
           {contact?.googleRating && (
             <p className="text-sm text-stub-text/80 mt-1 flex items-center gap-1.5">
               <Star className="w-3.5 h-3.5 text-stub-amber fill-stub-amber" />

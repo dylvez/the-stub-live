@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Timestamp } from 'firebase/firestore';
 import { actKey, filterVenueEvents, regionsNear, toEntities, type VenueEventDoc } from '@/services/api/venueEvents';
 import { dedupeEvents } from '@/hooks/useEvents';
+import { mergeVenueData } from '@/utils/entityMerge';
 import type { ArtistData, EventData, VenueData } from '@/types';
 
 const at = (iso: string): Timestamp => Timestamp.fromDate(new Date(iso));
@@ -128,5 +129,33 @@ describe('the regions near a place', () => {
     expect(regionsNear(regions, { lat: 37.2707, lng: -76.7075, radiusMiles: 30 })).toEqual(['richmond-va', 'norfolk-va']);
     // Denver: none.
     expect(regionsNear(regions, { lat: 39.7392, lng: -104.9903, radiusMiles: 100 })).toEqual([]);
+  });
+});
+
+describe('a room\'s own picture', () => {
+  const pictured: VenueEventDoc = { ...rmh, venueImage: 'https://files.test/rmh.jpg', venueImageCredit: 'Richmond Music Hall' };
+
+  it('becomes the venue\'s picture, with its credit', () => {
+    const { venue } = toEntities(pictured);
+    expect(venue.images.primary).toBe('https://files.test/rmh.jpg');
+    expect(venue.ownPicture).toEqual({ url: 'https://files.test/rmh.jpg', credit: 'Richmond Music Hall' });
+  });
+
+  it('is absent when the room has none, so the card falls back to a print', () => {
+    const { venue } = toEntities(rmh);
+    expect(venue.images.primary).toBe('');
+    expect(venue.ownPicture).toBeUndefined();
+    expect(toEntities({ ...rmh, venueImage: null, venueImageCredit: null }).venue.ownPicture).toBeUndefined();
+  });
+
+  it('wins over a listing\'s picture of the same venue, whichever copy arrives first', () => {
+    const fromTicketmaster: VenueData = { ...toEntities(rmh).venue, images: { primary: 'https://tm.test/stock.jpg', gallery: [] } };
+    const fromSite = toEntities(pictured).venue;
+    for (const merged of [mergeVenueData(fromTicketmaster, fromSite), mergeVenueData(fromSite, fromTicketmaster)]) {
+      expect(merged.images.primary).toBe('https://files.test/rmh.jpg');
+      expect(merged.ownPicture?.credit).toBe('Richmond Music Hall');
+    }
+    // With no picture of its own, the listing's picture is kept as before.
+    expect(mergeVenueData(fromTicketmaster, toEntities(rmh).venue).images.primary).toBe('https://tm.test/stock.jpg');
   });
 });

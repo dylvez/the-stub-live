@@ -101,7 +101,11 @@ export async function listRooms(regionId: string): Promise<Room[]> {
   return snap.docs
     .map((d): Room => {
       const data = d.data();
-      return { key: d.id, name: text(data.name) || d.id, address: text(data.address), city: text(data.city), state: text(data.state), lat: count(data.lat), lng: count(data.lng) };
+      const picture = data.image && typeof data.image === 'object' ? (data.image as Record<string, unknown>) : null;
+      return {
+        key: d.id, name: text(data.name) || d.id, address: text(data.address), city: text(data.city), state: text(data.state), lat: count(data.lat), lng: count(data.lng),
+        image: picture && text(picture.url) ? { url: text(picture.url), credit: text(picture.credit), sourceUrl: text(picture.sourceUrl) } : null,
+      };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }

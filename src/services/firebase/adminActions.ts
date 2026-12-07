@@ -55,6 +55,23 @@ export async function removeSource(regionId: string, sourceId: string): Promise<
   await call<{ regionId: string; sourceId: string }, unknown>('removeSource')({ regionId, sourceId });
 }
 
+export interface PictureInput {
+  /** The picture's bytes, base64, already shrunk in the browser. */
+  data: string;
+  /** Whose picture it is. Required. */
+  credit: string;
+  /** Where it came from, if that is a web page. */
+  sourceUrl: string;
+}
+
+export async function setRoomPicture(regionId: string, roomKey: string, picture: PictureInput): Promise<void> {
+  await call<{ regionId: string; roomKey: string; picture: PictureInput }, unknown>('setRoomPicture')({ regionId, roomKey, picture });
+}
+
+export async function removeRoomPicture(regionId: string, roomKey: string): Promise<void> {
+  await call<{ regionId: string; roomKey: string }, unknown>('removeRoomPicture')({ regionId, roomKey });
+}
+
 /** "Try it". Returns what was found, or { problem } in words when the page could not be read. */
 export async function previewSource(regionId: string, url: string, linkPrefix: string): Promise<SourcePreview | { problem: string }> {
   return (await call<{ regionId: string; url: string; linkPrefix: string }, SourcePreview | { problem: string }>('previewSource')({ regionId, url, linkPrefix })).data;

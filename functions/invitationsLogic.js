@@ -17,6 +17,7 @@ const path = require("node:path");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { spend, cleanText } = require("./shared");
 const { removeMember, mirrorPage } = require("./sharingLogic");
+const { downloadUrl } = require("./storageUrl");
 
 const LIMITS = {
   /** Invitations one person may make in a day. */
@@ -157,13 +158,6 @@ async function cancelInvitation(tools, uid, input) {
     }
   });
   return { cancelled: true };
-}
-
-/** The web address of a stored file, the same shape the app's own uploads get. */
-function downloadUrl(bucketName, filePath, token) {
-  const emulator = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
-  const host = emulator ? `http://${emulator}` : "https://firebasestorage.googleapis.com";
-  return `${host}/v0/b/${bucketName}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
 }
 
 /**

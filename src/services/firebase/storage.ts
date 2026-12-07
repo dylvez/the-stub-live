@@ -66,6 +66,26 @@ export async function preparePhoto(file: File): Promise<{ full: Resized; thumb: 
   return { full: await drawJpeg(img, FULL_MAX, 0.8), thumb: await drawJpeg(img, THUMB_MAX, 0.7) };
 }
 
+/** The longest side of a venue's picture as stored: enough for a venue page's header on a large screen. */
+const VENUE_PICTURE_MAX = 1600;
+
+/**
+ * A venue's picture ready to send to the admin's function: redrawn no larger than 1600px on
+ * its longest side as a JPEG (which also drops whatever the camera wrote into the file,
+ * including where it was taken), as base64.
+ */
+export async function prepareVenuePicture(file: File): Promise<{ data: string; width: number; height: number; bytes: number }> {
+  const img = await loadImage(file);
+  const { blob, width, height } = await drawJpeg(img, VENUE_PICTURE_MAX, 0.82);
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+    reader.onerror = () => reject(new Error('The picture could not be read'));
+    reader.readAsDataURL(blob);
+  });
+  return { data, width, height, bytes: blob.size };
+}
+
 /**
  * Where a stub's photos live. The owner's uid is in the path so the storage rules can limit
  * writes to the owner. Photos uploaded before December 2026 are under `stubs/{stubId}/`,

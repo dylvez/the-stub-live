@@ -3,7 +3,7 @@ import { cacheGet, cacheSet, memGet, CacheTTL } from '@/services/api/cache';
 import { isGoogleMapsConfigured } from '@/services/api/config';
 import { enrichVenueWithPlaces, hasPlacesDetails } from '@/services/api/places';
 import type { VenueData } from '@/types';
-import { getVenueFromEvents } from '@/services/api/venueEvents';
+import { getRoomPicture, getVenueFromEvents } from '@/services/api/venueEvents';
 
 export interface UseVenueReturn {
   venue: VenueData | null;
@@ -86,6 +86,20 @@ export function useVenue(id: string | undefined): UseVenueReturn {
     loadVenue();
     return () => { cancelled = true; };
   }, [id]);
+
+  // The venue's own picture, set in the admin, for a venue that Ticketmaster also lists. (A
+  // venue known only from its website already carries it.) It replaces the listing's picture.
+  const venueId = venue?.id;
+  const hasOwnPicture = !!venue?.ownPicture;
+  useEffect(() => {
+    if (!venueId || hasOwnPicture || !venueId.startsWith('tm-')) return;
+    let cancelled = false;
+    void getRoomPicture(venueId).then((picture) => {
+      if (cancelled || !picture) return;
+      setVenue((current) => (current && current.id === venueId ? { ...current, ownPicture: picture, images: { ...current.images, primary: picture.url } } : current));
+    });
+    return () => { cancelled = true; };
+  }, [venueId, hasOwnPicture]);
 
   // Places enrichment — runs after base venue loads
   useEffect(() => {

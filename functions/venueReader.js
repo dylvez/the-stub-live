@@ -443,6 +443,9 @@ function toRecord(raw, room, source, now, where = {}) {
     lat: room.lat,
     lng: room.lng,
     tmVenueId: room.tmVenueId || null,
+    // The room's own picture, when the region's admins have set one, with its credit.
+    venueImage: (room.image && room.image.url) || null,
+    venueImageCredit: (room.image && room.image.credit) || null,
     title: raw.title,
     subtitle: raw.subtitle || "",
     headliner: acts.headliner,
