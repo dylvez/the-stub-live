@@ -46,7 +46,47 @@ for (const [service, path] of [['PERPLEXITY', 'perplexity'], ['TICKETMASTER', 't
   ensureLine(secretFile, `${service}_API_KEY`, `local-test-${service.toLowerCase()}-key`);
   ensureLine(envFile, `${service}_API_BASE`, `http://127.0.0.1:${PORT}/${path}`);
 }
+// A made-up venue website, for trying the admin's "Add a source" by hand. The functions'
+// address guard lets this one origin through, and only on the emulator.
+ensureLine(envFile, 'VENUE_TEST_ORIGINS', `http://127.0.0.1:${PORT}`);
 const keyOf = (service: string): string => readValue(secretFile, `${service}_API_KEY`);
+
+/** A made-up show's details as a venue's page would carry them, `days` from today at 8pm with no time zone. */
+function standInEvent(name: string, days: number, place: string): string {
+  const day = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+  const data = { '@context': 'https://schema.org', '@type': 'MusicEvent', name, startDate: `${day}T20:00`, location: { '@type': 'Place', name: place } };
+  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+}
+
+const STAND_IN_ACTS = ['The Made-Up Band', 'Placeholder Parade', 'Lorem and the Ipsums', 'Sample Rate', 'The Test Tones', 'Dummy Data', 'Null Pointer Trio', 'The Fixtures'];
+
+/**
+ * The stand-in venue site:
+ *   /venue-list/          one page carrying every show, in two rooms
+ *   /venue-pages/         a calendar linking to one page per show (and to a blog)
+ *   /venue-pages/event/N/ a show page; number 3 carries no show details, like a redesigned page
+ *   /venue-none/          a page with nothing to read
+ *   /venue-closed/        forbidden by robots.txt
+ */
+function standInVenue(pathname: string): string | null {
+  const page = (body: string): string => `<!doctype html><html lang="en"><head><title>Stand-in venue</title></head><body>${body}</body></html>`;
+  if (pathname === '/robots.txt') return 'User-agent: *\nDisallow: /venue-closed/\n';
+  if (pathname === '/venue-list/') {
+    return page(`<h1>Shows</h1>${STAND_IN_ACTS.slice(0, 6).map((act, i) => standInEvent(act, 3 + i * 4, i % 3 === 2 ? 'The Back Room' : 'The Stand-In Hall')).join('')}`);
+  }
+  if (pathname === '/venue-pages/') {
+    const shows = STAND_IN_ACTS.map((act, i) => `<a href="/venue-pages/event/${i + 1}/">${act}</a>`).join(' ');
+    return page(`<h1>Calendar</h1>${shows} <a href="/venue-pages/blog/a">a</a> <a href="/venue-pages/blog/b">b</a> <a href="/venue-pages/blog/c">c</a> <a href="/venue-pages/about">About</a>`);
+  }
+  const show = /^\/venue-pages\/event\/(\d+)\/$/.exec(pathname);
+  if (show) {
+    const n = Number(show[1]);
+    if (n < 1 || n > STAND_IN_ACTS.length) return null;
+    return page(n === 3 ? '<h1>This page was redesigned</h1>' : `<h1>${STAND_IN_ACTS[n - 1]}</h1>${standInEvent(STAND_IN_ACTS[n - 1], 2 + n * 3, 'The Stand-In Hall')}`);
+  }
+  if (pathname === '/venue-none/' || pathname === '/venue-closed/') return page('<h1>Welcome</h1><p>Nothing to read here.</p>');
+  return null;
+}
 
 /** What each stand-in was last sent, newest last. */
 const received: { service: string; at: string; path: string; query: Record<string, string>; keyOk: boolean; body?: unknown }[] = [];
@@ -209,6 +249,12 @@ createServer(async (request, response) => {
     console.log(`search "${url.searchParams.get('term')}" → ${data.length}`);
     response.writeHead(200, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify({ results: data.length > 0 ? { songs: { data } } : {} }));
+    return;
+  }
+  const venuePage = standInVenue(url.pathname);
+  if (venuePage !== null) {
+    response.writeHead(200, { 'Content-Type': url.pathname === '/robots.txt' ? 'text/plain' : 'text/html; charset=utf-8' });
+    response.end(venuePage);
     return;
   }
   response.writeHead(url.pathname === '/' ? 200 : 404, { 'Content-Type': 'text/plain' });

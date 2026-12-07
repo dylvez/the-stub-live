@@ -1,5 +1,11 @@
 // Reading local venues' own websites twice a day, and keeping their shows in Firestore
-// (venueEvents/{id}). The parsing is in venueReader.js; the venues are in venueSources.js.
+// (venueEvents/{id}). The parsing is in venueReader.js. Which sites to read comes from the
+// database, region by region (regionConfigLogic.js), with Richmond's original list in
+// venueSources.js as the fallback.
+//
+// A source that is live in a live region has its shows in venueEvents, which the app reads.
+// Any other source that is read (on trial, or in a draft region) has them in trialEvents,
+// which only that region's admins can read.
 //
 // Manners: names itself in every request, honours robots.txt, waits between requests to the
 // same site, reads at most MAX_PAGES pages per site and MAX_BYTES per page. A site that fails
@@ -10,8 +16,9 @@ const { getApps, initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { ticketmasterKey, base, secretValue } = require("./services");
 const reader = require("./venueReader");
-const { ROOMS, SOURCES } = require("./venueSources");
-const { RICHMOND, recordRun } = require("./regionRunsLogic");
+const { recordRun } = require("./regionRunsLogic");
+const { loadConfig, isPublic } = require("./regionConfigLogic");
+const { guardedFetch, testOrigins } = require("./urlGuard");
 
 if (getApps().length === 0) initializeApp();
 
@@ -63,8 +70,14 @@ function politeFetcher(fetchImpl = fetch, { pauseMs = PAUSE_MS } = {}) {
   };
 }
 
-/** Every show one source lists, as records. Throws if its listing page cannot be read. */
-async function readSource(source, get, now, log = console) {
+/**
+ * Every show one source lists, as records. Throws if its listing page cannot be read.
+ *   where: { region, rooms, allowOrigins } - the region the source belongs to (its id and time
+ *   zone), that region's rooms by key, and any stand-in site allowed on the local emulator.
+ */
+async function readSource(source, get, now, log = console, where = {}) {
+  const { region = {}, rooms = {}, allowOrigins = [] } = where;
+  const timeZone = region.timeZone;
   const raws = [];
   const notes = { pages: 0, unrecognised: 0, failed: 0 };
 
@@ -78,7 +91,7 @@ async function readSource(source, get, now, log = console) {
     for (const url of source.listUrls) {
       const html = await get(url);
       notes.pages += 1;
-      raws.push(...reader.extractJsonLd(html).filter(reader.isEvent).map((x) => reader.fromJsonLd(x, url)).filter(Boolean));
+      raws.push(...reader.extractJsonLd(html).filter(reader.isEvent).map((x) => reader.fromJsonLd(x, url, timeZone)).filter(Boolean));
     }
   } else if (source.kind === "jsonld-pages" || source.kind === "reveler") {
     const links = new Map();
@@ -87,8 +100,11 @@ async function readSource(source, get, now, log = console) {
       notes.pages += 1;
       if (source.kind === "reveler") {
         for (const tile of reader.revelerCalendar(html, url)) links.set(tile.link, tile.image);
-      } else {
+      } else if (source.linkPattern) {
+        // A pattern: only on the sources moved over from the code's own list.
         for (const link of reader.extractLinks(html, url, source.linkPattern)) links.set(link, null);
+      } else {
+        for (const link of reader.extractLinksByPrefix(html, url, source.linkPrefix, { allowOrigins })) links.set(link, null);
       }
     }
     for (const [link, image] of [...links].slice(0, MAX_PAGES)) {
@@ -96,10 +112,10 @@ async function readSource(source, get, now, log = console) {
         const html = await get(link);
         notes.pages += 1;
         if (source.kind === "reveler") {
-          const raw = reader.fromRevelerPage(html, link, image);
+          const raw = reader.fromRevelerPage(html, link, image, timeZone);
           if (raw) raws.push(raw); else notes.unrecognised += 1;
         } else {
-          const found = reader.extractJsonLd(html).filter(reader.isEvent).map((x) => reader.fromJsonLd(x, link)).filter(Boolean);
+          const found = reader.extractJsonLd(html).filter(reader.isEvent).map((x) => reader.fromJsonLd(x, link, timeZone)).filter(Boolean);
           if (found.length) raws.push(...found); else notes.unrecognised += 1;
         }
       } catch (err) {
@@ -111,8 +127,8 @@ async function readSource(source, get, now, log = console) {
 
   const records = new Map();
   for (const raw of raws) {
-    const room = reader.roomFor(raw, source, ROOMS);
-    const rec = room && reader.toRecord(raw, room, source, now);
+    const room = reader.roomFor(raw, source, rooms);
+    const rec = room && reader.toRecord(raw, room, source, now, { timeZone, regionId: region.id });
     if (rec && !records.has(rec.id)) records.set(rec.id, rec);
   }
   if (notes.unrecognised > 0) {
@@ -164,11 +180,30 @@ async function linkActs(db, records, { key, fetchImpl = fetch, limit = ACT_LOOKU
   return { lookups };
 }
 
-/** Replace one source's stored shows with `records`; clear shows that are over. */
-async function store(db, sourceId, records, now) {
+const PUBLIC_SHOWS = "venueEvents";
+const TRIAL_SHOWS = "trialEvents";
+
+/** Delete every show of a source from one collection. Returns how many. */
+async function clearShows(db, collection, sourceId) {
+  const existing = await db.collection(collection).where("sourceId", "==", sourceId).get();
+  for (let i = 0; i < existing.docs.length; i += 200) {
+    const batch = db.batch();
+    for (const doc of existing.docs.slice(i, i + 200)) batch.delete(doc.ref);
+    await batch.commit();
+  }
+  return existing.size;
+}
+
+/**
+ * Replace one source's stored shows with `records`; clear shows that are over. They go to the
+ * app's own collection when `isLive`, otherwise to the admins-only one, and any left in the
+ * other collection are cleared, so a source's shows are only ever in one place.
+ */
+async function store(db, sourceId, records, now, { isLive = true } = {}) {
+  const collection = isLive ? PUBLIC_SHOWS : TRIAL_SHOWS;
   const readAt = Timestamp.fromDate(now);
-  const writes = records.map((rec) => ({ ref: db.doc(`venueEvents/${rec.id}`), data: { ...rec, start: Timestamp.fromDate(rec.start), readAt } }));
-  const existing = await db.collection("venueEvents").where("sourceId", "==", sourceId).get();
+  const writes = records.map((rec) => ({ ref: db.doc(`${collection}/${rec.id}`), data: { ...rec, start: Timestamp.fromDate(rec.start), readAt } }));
+  const existing = await db.collection(collection).where("sourceId", "==", sourceId).get();
   const keep = new Set(records.map((r) => r.id));
   const stale = existing.docs.filter((d) => !keep.has(d.id)).map((d) => d.ref);
   for (let i = 0; i < Math.max(writes.length, stale.length); i += 200) {
@@ -177,36 +212,62 @@ async function store(db, sourceId, records, now) {
     for (const ref of stale.slice(i, i + 200)) batch.delete(ref);
     await batch.commit();
   }
+  await clearShows(db, isLive ? TRIAL_SHOWS : PUBLIC_SHOWS, sourceId);
   return { written: writes.length, removed: stale.length };
 }
 
 /**
- * Read every source and store what was found. Returns a summary per source.
+ * Move a source's stored shows to where its status says they belong, at once, without
+ * waiting for the next read: into the app when it goes live, out of it when it stops being.
+ */
+async function placeShows(db, sourceId, isLive) {
+  const from = isLive ? TRIAL_SHOWS : PUBLIC_SHOWS;
+  const to = isLive ? PUBLIC_SHOWS : TRIAL_SHOWS;
+  const existing = await db.collection(from).where("sourceId", "==", sourceId).get();
+  for (let i = 0; i < existing.docs.length; i += 200) {
+    const batch = db.batch();
+    for (const doc of existing.docs.slice(i, i + 200)) {
+      batch.set(db.doc(`${to}/${doc.id}`), doc.data());
+      batch.delete(doc.ref);
+    }
+    await batch.commit();
+  }
+  return existing.size;
+}
+
+/**
+ * Read every source of every region and store what was found. Returns a summary per source.
  * Each read's outcome is also kept for the admin's Health page (regionRunsLogic.js). Keeping
  * that record is never allowed to stop the reading itself.
+ *   config: what to read, as loadConfig() gives it. Loaded from the database when not given.
+ *   lookup: how host names are resolved for the address guard (tests pass their own).
  */
-async function refreshVenueEvents({ db, fetchImpl = fetch, tmKey = "", now = new Date(), sources = SOURCES, pauseMs = PAUSE_MS, log = console, region = RICHMOND, keepRuns = true }) {
-  const { get } = politeFetcher(fetchImpl, { pauseMs });
+async function refreshVenueEvents({ db, fetchImpl = fetch, tmKey = "", now = new Date(), config = null, pauseMs = PAUSE_MS, log = console, keepRuns = true, lookup, allowOrigins = testOrigins() }) {
+  const guarded = guardedFetch(fetchImpl, { lookup, allowOrigins });
+  const { get } = politeFetcher(guarded, { pauseMs });
+  const entries = config || await loadConfig(db, log);
   const summary = {};
-  const remember = async (source, outcome) => {
-    if (!keepRuns) return;
-    try {
-      await recordRun(db, { region, source, rooms: ROOMS, outcome, now, toTimestamp: (d) => Timestamp.fromDate(d) });
-    } catch (err) {
-      log.warn(`venue reader: ${source.id}: the run was not recorded: ${err.message}`);
-    }
-  };
-  for (const source of sources) {
-    try {
-      const { records, notes } = await readSource(source, get, now, log);
-      await linkActs(db, records, { key: tmKey, fetchImpl, now });
-      const saved = await store(db, source.id, records, now);
-      summary[source.id] = { shows: records.length, linkedActs: records.filter((r) => r.tmAttractionIds.length).length, ...notes, ...saved };
-      await remember(source, { records, notes });
-    } catch (err) {
-      summary[source.id] = { error: err.message };
-      log.error(`venue reader: ${source.id} not read, keeping last read: ${err.message}`);
-      await remember(source, { error: err.message });
+  for (const { region, rooms, sources, fromCode } of entries) {
+    const remember = async (source, outcome) => {
+      if (!keepRuns) return;
+      try {
+        await recordRun(db, { region, source, rooms, outcome, now, toTimestamp: (d) => Timestamp.fromDate(d), fromCode });
+      } catch (err) {
+        log.warn(`venue reader: ${source.id}: the run was not recorded: ${err.message}`);
+      }
+    };
+    for (const source of sources) {
+      try {
+        const { records, notes } = await readSource(source, get, now, log, { region, rooms, allowOrigins });
+        await linkActs(db, records, { key: tmKey, fetchImpl, now });
+        const saved = await store(db, source.id, records, now, { isLive: isPublic(region, source) });
+        summary[source.id] = { shows: records.length, linkedActs: records.filter((r) => r.tmAttractionIds.length).length, ...notes, ...saved };
+        await remember(source, { records, notes });
+      } catch (err) {
+        summary[source.id] = { error: err.message };
+        log.error(`venue reader: ${source.id} not read, keeping last read: ${err.message}`);
+        await remember(source, { error: err.message });
+      }
     }
   }
   log.log("venue reader:", JSON.stringify(summary));
@@ -223,3 +284,8 @@ exports.refreshVenueEvents = onSchedule(
 module.exports.refreshVenueEventsNow = refreshVenueEvents;
 module.exports.politeFetcher = politeFetcher;
 module.exports.readSource = readSource;
+module.exports.placeShows = placeShows;
+module.exports.clearShows = clearShows;
+module.exports.AGENT = AGENT;
+module.exports.PUBLIC_SHOWS = PUBLIC_SHOWS;
+module.exports.TRIAL_SHOWS = TRIAL_SHOWS;

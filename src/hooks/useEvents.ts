@@ -343,7 +343,7 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
       // the first page; later pages are Ticketmaster's and the others'.
       if (page === 0) {
         promises.push(
-          loadVenueEvents().then((docs) => {
+          loadVenueEvents(opts.anywhere || opts.venueId || opts.artistId ? undefined : { lat, lng, radiusMiles: radius }).then((docs) => {
             const mine = filterVenueEvents(docs, {
               start: new Date(startDateTime), end: endDate,
               lat: opts.anywhere ? undefined : lat, lng: opts.anywhere ? undefined : lng, radiusMiles: opts.anywhere ? undefined : radius,

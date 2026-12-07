@@ -69,3 +69,18 @@ describe('an admin log line', () => {
     expect(logEntry({ ...entry, after: { blob: 'x'.repeat(5000) } }, now).after).toMatchObject({ tooLargeToLog: true });
   });
 });
+
+describe('the rooms a source lists', () => {
+  const rooms = { hall: { name: 'The Hall' }, annex: { name: 'The Annex' }, spare: { name: 'Spare Room' } };
+
+  it('marks a catch-all room, which is normally empty, on a source that matches rooms by name', () => {
+    expect(runs.roomsOf({ rooms: { 'the hall': 'hall', 'the annex': 'annex' }, defaultRoom: 'spare' }, rooms)).toEqual([
+      { key: 'annex', name: 'The Annex' }, { key: 'hall', name: 'The Hall' }, { key: 'spare', name: 'Spare Room', fallback: true },
+    ]);
+  });
+
+  it('does not mark a source\'s only room, or a default that is also matched by name', () => {
+    expect(runs.roomsOf({ defaultRoom: 'hall' }, rooms)).toEqual([{ key: 'hall', name: 'The Hall' }]);
+    expect(runs.roomsOf({ rooms: { 'the hall': 'hall' }, defaultRoom: 'hall' }, rooms)).toEqual([{ key: 'hall', name: 'The Hall' }]);
+  });
+});

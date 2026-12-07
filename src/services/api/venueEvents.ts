@@ -155,20 +155,98 @@ export function filterVenueEvents(docs: VenueEventDoc[], f: VenueEventFilter): V
 }
 
 const FRESH_MS = 10 * 60 * 1000;
-let loaded: { at: number; docs: Promise<VenueEventDoc[]> } | null = null;
+const loads = new Map<string, { at: number; docs: Promise<VenueEventDoc[]> }>();
 
-/** Every upcoming show the reader stored (a few hundred at most), kept for ten minutes. */
-export function loadVenueEvents(): Promise<VenueEventDoc[]> {
-  if (loaded && Date.now() - loaded.at < FRESH_MS) return loaded.docs;
-  const since = Timestamp.fromMillis(Date.now() - 6 * 60 * 60 * 1000);
-  const docs = getDocs(query(collection(db, 'venueEvents'), where('start', '>=', since), orderBy('start'), limit(800)))
-    .then((snap) => snap.docs.map((s) => ({ ...(s.data() as Omit<VenueEventDoc, 'id'>), id: s.id })))
-    .catch(() => {
-      loaded = null; // try again next time
-      return [] as VenueEventDoc[];
-    });
-  loaded = { at: Date.now(), docs };
+function fromSnap(snap: { docs: { id: string; data: () => unknown }[] }): VenueEventDoc[] {
+  return snap.docs.map((s) => ({ ...(s.data() as Omit<VenueEventDoc, 'id'>), id: s.id }));
+}
+
+/** One query's answer, kept for ten minutes under `key`. A failed load is not kept. */
+function kept(key: string, run: () => Promise<VenueEventDoc[]>, onFail: () => Promise<VenueEventDoc[]>): Promise<VenueEventDoc[]> {
+  const have = loads.get(key);
+  if (have && Date.now() - have.at < FRESH_MS) return have.docs;
+  const docs = run().catch(() => {
+    loads.delete(key); // try again next time
+    return onFail();
+  });
+  loads.set(key, { at: Date.now(), docs });
   return docs;
+}
+
+const since = (): Timestamp => Timestamp.fromMillis(Date.now() - 6 * 60 * 60 * 1000);
+
+/** Every upcoming show the reader stored, from every region. */
+function loadEverywhere(): Promise<VenueEventDoc[]> {
+  return kept(
+    'everywhere',
+    () => getDocs(query(collection(db, 'venueEvents'), where('start', '>=', since()), orderBy('start'), limit(800))).then(fromSnap),
+    () => Promise.resolve([]),
+  );
+}
+
+/** A live region as the app needs it: where it is and how far it reaches. */
+export interface LiveRegion {
+  id: string;
+  lat: number;
+  lng: number;
+  radiusMiles: number;
+}
+
+let regionsLoad: { at: number; regions: Promise<LiveRegion[]> } | null = null;
+
+/** The live regions, kept for ten minutes. Empty if they could not be read. */
+export function loadLiveRegions(): Promise<LiveRegion[]> {
+  if (regionsLoad && Date.now() - regionsLoad.at < FRESH_MS) return regionsLoad.regions;
+  const regions = getDocs(query(collection(db, 'regions'), where('status', '==', 'live')))
+    .then((snap) => snap.docs.flatMap((d): LiveRegion[] => {
+      const data = d.data();
+      return [data.lat, data.lng, data.radiusMiles].every((n) => typeof n === 'number' && Number.isFinite(n))
+        ? [{ id: d.id, lat: data.lat as number, lng: data.lng as number, radiusMiles: data.radiusMiles as number }]
+        : [];
+    }))
+    .catch(() => {
+      regionsLoad = null;
+      return [] as LiveRegion[];
+    });
+  regionsLoad = { at: Date.now(), regions };
+  return regions;
+}
+
+/** A place a visitor is looking at: a centre and how far around it. */
+export interface Near {
+  lat: number;
+  lng: number;
+  radiusMiles: number;
+}
+
+/** The regions whose area overlaps the area a visitor chose. */
+export function regionsNear(regions: LiveRegion[], near: Near): string[] {
+  return regions
+    .filter((r) => milesBetween(near.lat, near.lng, r.lat, r.lng) <= near.radiusMiles + r.radiusMiles)
+    .map((r) => r.id);
+}
+
+/**
+ * The upcoming shows the reader stored (a few hundred per region), kept for ten minutes.
+ *
+ * With a place, only the shows of the regions near it are asked for, so that one city's
+ * visitors do not download every city's shows. That only starts to matter with a second live
+ * region: with one or none, or with no place, everything is loaded as before. If the narrower
+ * question fails for any reason, everything is loaded instead.
+ */
+export async function loadVenueEvents(near?: Near): Promise<VenueEventDoc[]> {
+  if (!near) return loadEverywhere();
+  const regions = await loadLiveRegions();
+  if (regions.length <= 1) return loadEverywhere();
+  const ids = regionsNear(regions, near).sort();
+  if (ids.length === 0) return [];
+  // Firestore's "in" takes at most 30 values; more regions than that near one place is not expected.
+  if (ids.length === regions.length || ids.length > 30) return loadEverywhere();
+  return kept(
+    `regions:${ids.join(',')}`,
+    () => getDocs(query(collection(db, 'venueEvents'), where('regionId', 'in', ids), where('start', '>=', since()), orderBy('start'), limit(800))).then(fromSnap),
+    loadEverywhere,
+  );
 }
 
 /** One show by its app id (vv-…), for a link opened cold. */

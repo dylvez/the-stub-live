@@ -100,7 +100,8 @@ export function healthOf(source: Pick<SourceInfo, 'rooms'>, runs: SourceRun[], n
     // A room is judged only on a read that worked, and only when the source lists other rooms
     // too: a source's only room being empty is already said above.
     if (latest.ok && shows !== null && source.rooms.length > 1) {
-      if (shows === 0) warning = 'No shows listed.';
+      // A catch-all room, for shows that name no room, is usually empty: that is not a fault.
+      if (shows === 0) warning = room.fallback ? undefined : 'No shows listed.';
       else if (fellSharply(shows, roomUsual)) warning = 'Far fewer than usual.';
     }
     return { ...room, shows, usual: roomUsual, warning };

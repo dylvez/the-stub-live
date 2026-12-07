@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
 import { AlertTriangle, CheckCircle2, Clock, XCircle } from 'lucide-react';
-import { NotFound } from '@/components/layout/NotFound';
-import { getRegion, listRuns, listSources } from '@/services/firebase/admin';
-import type { Region, SourceInfo, SourceRun } from '@/types/admin';
+import { listRuns, listSources } from '@/services/firebase/admin';
+import type { SourceInfo, SourceRun } from '@/types/admin';
 import { ago, healthOf, mostUrgentFirst, summaryOf, type HealthState, type SourceHealth } from './lib/health';
+import { RegionFrame } from './RegionFrame';
+import { STATUS_WORDS } from './lib/forms';
 
 interface Loaded {
-  region: Region;
   sources: { source: SourceInfo; runs: SourceRun[] }[];
   at: Date;
 }
@@ -37,11 +35,16 @@ const when = (date: Date): string => date.toLocaleString(undefined, { dateStyle:
 function SourceSection({ source, health, now }: { source: SourceInfo; health: SourceHealth; now: Date }): React.JSX.Element {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="rounded-lg border-2 border-stub-border-light bg-stub-surface p-4">
+    <article aria-labelledby={headingId} className="rounded-lg border-2 border-stub-border-light bg-stub-surface p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={headingId} className="break-words font-display text-xl font-extrabold text-stub-text">{source.label}</h2>
+        <h3 id={headingId} className="break-words font-display text-xl font-extrabold text-stub-text">{source.label}</h3>
         <StateLabel state={health.state} />
       </div>
+      {source.status !== 'live' && (
+        <p className="mt-1 text-sm text-stub-muted">
+          {STATUS_WORDS[source.status]}: {source.status === 'paused' ? 'it is not being read, so no new reads are expected.' : 'its shows are not in the app yet.'}
+        </p>
+      )}
 
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-stub-muted">Last read</dt>
@@ -108,78 +111,62 @@ function SourceSection({ source, health, now }: { source: SourceInfo; health: So
           ))}
         </p>
       )}
-    </section>
+    </article>
   );
 }
 
 /** Is each of a region's venue sources still being read? */
-export function RegionHealthPage(): React.JSX.Element {
-  const { regionId = '' } = useParams<{ regionId: string }>();
+function Health({ regionId }: { regionId: string }): React.JSX.Element {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [problem, setProblem] = useState<'none' | 'missing' | 'failed'>('none');
+  const [failed, setFailed] = useState(false);
   const [checking, setChecking] = useState(false);
   const summary = useRef<HTMLParagraphElement>(null);
 
-  const load = useCallback(async (): Promise<Loaded | 'missing'> => {
-    const region = await getRegion(regionId);
-    if (!region) return 'missing';
+  const load = useCallback(async (): Promise<Loaded> => {
     const sources = await listSources(regionId);
     const withRuns = await Promise.all(sources.map(async (source) => ({ source, runs: await listRuns(regionId, source.id) })));
-    return { region, sources: withRuns, at: new Date() };
+    return { sources: withRuns, at: new Date() };
   }, [regionId]);
 
   useEffect(() => {
     let cancelled = false;
     load()
-      .then((result) => {
-        if (cancelled) return;
-        if (result === 'missing') setProblem('missing'); else setLoaded(result);
-      })
-      .catch(() => { if (!cancelled) setProblem('failed'); });
+      .then((result) => { if (!cancelled) setLoaded(result); })
+      .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, [load]);
 
   async function checkAgain(): Promise<void> {
     setChecking(true);
     try {
-      const result = await load();
-      if (result !== 'missing') {
-        setLoaded(result);
-        setProblem('none');
-        // The button stays where it is; the sentence that may have changed takes focus.
-        requestAnimationFrame(() => summary.current?.focus());
-      }
+      setLoaded(await load());
+      setFailed(false);
+      // The button stays where it is; the sentence that may have changed takes focus.
+      requestAnimationFrame(() => summary.current?.focus());
     } catch {
-      setProblem('failed');
+      setFailed(true);
     } finally {
       setChecking(false);
     }
   }
 
-  // A region that does not exist, or that this admin may not see, looks like any unknown page.
-  if (problem === 'missing') return <NotFound />;
-
-  const judged = loaded ? mostUrgentFirst(loaded.sources.map(({ source, runs }) => ({ source, health: healthOf(source, runs, loaded.at) }))) : [];
-  const title = loaded ? `${loaded.region.name}${loaded.region.state ? `, ${loaded.region.state}` : ''}` : 'Region';
+  // A paused source is not expected to be read, so it is not judged as late.
+  const judged = loaded
+    ? mostUrgentFirst(loaded.sources.filter(({ source }) => source.status !== 'paused').map(({ source, runs }) => ({ source, health: healthOf(source, runs, loaded.at) })))
+    : [];
+  const paused = loaded ? loaded.sources.filter(({ source }) => source.status === 'paused') : [];
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-28 pt-4 text-stub-text">
-      <Helmet><title>{`${title}: health — Admin — The Stub Live`}</title></Helmet>
-      <nav aria-label="Admin">
-        <Link to="/admin" className="inline-flex min-h-11 items-center text-sm text-stub-text underline underline-offset-4">All regions</Link>
-      </nav>
-      <h1 className="sb-display sb-print break-words text-5xl text-stub-text">{title}</h1>
-      <p className="mt-1 font-mono text-xs uppercase tracking-wide text-stub-muted">Health: are the venue sites still being read?</p>
-
-      {problem === 'failed' && (
+    <>
+      {failed && (
         <p role="alert" className="mt-4 text-stub-coral">This page could not be loaded. Check your connection, then press Check again.</p>
       )}
 
-      {!loaded && problem === 'none' ? (
+      {!loaded && !failed ? (
         <p role="status" className="mt-4 text-stub-muted">Loading the latest reads…</p>
       ) : loaded && (
         <>
-          <p ref={summary} tabIndex={-1} role="status" className="mt-4 text-lg font-semibold text-stub-text">
+          <p ref={summary} tabIndex={-1} role="status" className="mt-2 text-lg font-semibold text-stub-text">
             {summaryOf(judged.map((j) => j.health.state))}
           </p>
           <p className="mt-1 text-sm text-stub-muted">
@@ -196,15 +183,28 @@ export function RegionHealthPage(): React.JSX.Element {
             </button>
           </div>
 
-          {judged.length === 0 ? (
+          {judged.length === 0 && paused.length === 0 ? (
             <p className="mt-6 text-stub-muted">No sources have been recorded for this region yet. They appear after the reader's next run.</p>
           ) : (
             <div className="mt-6 space-y-4">
               {judged.map(({ source, health }) => <SourceSection key={source.id} source={source} health={health} now={loaded.at} />)}
             </div>
           )}
+          {paused.length > 0 && (
+            <p className="mt-6 text-sm text-stub-muted">
+              Paused, so not being read: {paused.map(({ source }) => source.label).join(', ')}.
+            </p>
+          )}
         </>
       )}
-    </div>
+    </>
+  );
+}
+
+export function RegionHealthPage(): React.JSX.Element {
+  return (
+    <RegionFrame active="health" pageTitle="health" heading="Health: are the venue sites still being read?">
+      {(region) => <Health key={region.id} regionId={region.id} />}
+    </RegionFrame>
   );
 }

@@ -52,24 +52,44 @@ function titleCase(text) {
   return text.toLowerCase().replace(/(^|[\s(/"-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
 }
 
-// ---------- dates in Richmond's time zone ----------
+// ---------- dates in a region's time zone ----------
+//
+// Every function that turns a venue's wall-clock time into a moment takes the region's time
+// zone, an IANA name such as "America/Chicago". It defaults to Richmond's, the first region.
 
-const partsFormatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
+const formatters = new Map();
+function partsFormatter(timeZone) {
+  if (!formatters.has(timeZone)) {
+    formatters.set(timeZone, new Intl.DateTimeFormat("en-US", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }));
+  }
+  return formatters.get(timeZone);
+}
 
-/** A moment as Richmond sees it: { day: "YYYY-MM-DD", time: "HH:mm" }. */
-function localParts(date) {
-  const p = Object.fromEntries(partsFormatter.formatToParts(date).map((x) => [x.type, x.value]));
+/** Whether `timeZone` is a zone this server knows, e.g. "America/New_York". */
+function isTimeZone(timeZone) {
+  if (typeof timeZone !== "string" || !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){1,2}$/.test(timeZone)) return false;
+  try {
+    partsFormatter(timeZone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A moment as the region sees it: { day: "YYYY-MM-DD", time: "HH:mm" }. */
+function localParts(date, timeZone = TZ) {
+  const p = Object.fromEntries(partsFormatter(timeZone).formatToParts(date).map((x) => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
-/** A wall-clock time in Richmond as a Date (handles daylight saving). */
-function richmondTime(year, month, day, hour = 0, minute = 0) {
+/** A wall-clock time in `timeZone` as a Date (handles daylight saving). */
+function zonedTime(timeZone, year, month, day, hour = 0, minute = 0) {
   const asUtc = Date.UTC(year, month - 1, day, hour, minute);
   let guess = asUtc;
   for (let i = 0; i < 2; i += 1) {
-    const p = localParts(new Date(guess));
+    const p = localParts(new Date(guess), timeZone);
     const [y, m, d] = p.day.split("-").map(Number);
     const [h, mi] = p.time.split(":").map(Number);
     guess += asUtc - Date.UTC(y, m - 1, d, h, mi);
@@ -77,18 +97,23 @@ function richmondTime(year, month, day, hour = 0, minute = 0) {
   return new Date(guess);
 }
 
+/** A wall-clock time in Richmond as a Date. */
+function richmondTime(year, month, day, hour = 0, minute = 0) {
+  return zonedTime(TZ, year, month, day, hour, minute);
+}
+
 /**
  * A schema.org date: "2026-12-08T20:00:00-0500", "...+00:00", "...Z", or a bare day. A bare
- * day, or a time with no zone, is read as Richmond wall-clock time. Returns { date, hasTime }.
+ * day, or a time with no zone, is read as wall-clock time in `timeZone`. Returns { date, hasTime }.
  */
-function parseEventDate(value) {
+function parseEventDate(value, timeZone = TZ) {
   if (typeof value !== "string") return null;
   const s = value.trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?$/.exec(s);
   if (!m) return null;
   const [, y, mo, d, h, mi, , zone] = m;
-  if (h === undefined) return { date: richmondTime(+y, +mo, +d, 0, 0), hasTime: false };
-  if (!zone) return { date: richmondTime(+y, +mo, +d, +h, +mi), hasTime: true };
+  if (h === undefined) return { date: zonedTime(timeZone, +y, +mo, +d, 0, 0), hasTime: false };
+  if (!zone) return { date: zonedTime(timeZone, +y, +mo, +d, +h, +mi), hasTime: true };
   const iso = `${y}-${mo}-${d}T${h}:${mi}:00${zone === "Z" ? "Z" : zone.replace(/^([+-]\d{2}):?(\d{2})$/, "$1:$2")}`;
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? null : { date, hasTime: true };
@@ -141,8 +166,8 @@ const names = (v) => (Array.isArray(v) ? v : v ? [v] : [])
   .filter(Boolean);
 
 /** The useful part of one schema.org Event, before it is matched to a room. */
-function fromJsonLd(item, pageUrl) {
-  const when = parseEventDate(item.startDate);
+function fromJsonLd(item, pageUrl, timeZone = TZ) {
+  const when = parseEventDate(item.startDate, timeZone);
   if (!when) return null;
   const offers = Array.isArray(item.offers) ? item.offers : item.offers ? [item.offers] : [];
   const prices = offers.flatMap((o) => [o.price, o.lowPrice, o.highPrice]).map(Number).filter((n) => Number.isFinite(n) && n > 0);
@@ -176,6 +201,48 @@ function extractLinks(html, pageUrl, pattern) {
     const raw = decodeEntities(m[1]);
     const abs = safeLink(raw, pageUrl);
     if (abs && (re.test(raw) || re.test(abs))) out.add(abs.split("#")[0]);
+  }
+  return [...out];
+}
+
+/**
+ * Where a venue's show pages live, as an admin gives it: the start of their address, e.g.
+ * "https://venue.com/event/". Returns { origin, path } or null. It must be https and name a
+ * folder below the site's front page, so that it cannot match the whole site or another host.
+ */
+function parseLinkPrefix(prefix, { allowOrigins = [] } = {}) {
+  if (typeof prefix !== "string" || prefix.length > 300) return null;
+  let url;
+  try {
+    url = new URL(prefix.trim());
+  } catch {
+    return null;
+  }
+  // allowOrigins: a stand-in venue site on the local emulator, which is plain http.
+  const standIn = allowOrigins.includes(url.origin);
+  if ((url.protocol !== "https:" && !standIn) || url.username || url.password || url.search || url.hash) return null;
+  if (url.pathname.length < 2) return null;
+  return { origin: url.origin, path: url.pathname };
+}
+
+/**
+ * Links in a page that sit under `prefix`: same site, address beginning with the prefix's
+ * path and going on past it. A plain comparison, never a pattern. "www." is ignored on both
+ * sides. Query strings and fragments are dropped, so one show page is counted once.
+ */
+function extractLinksByPrefix(html, pageUrl, prefix, { allowOrigins = [] } = {}) {
+  const want = parseLinkPrefix(prefix, { allowOrigins });
+  if (!want) return [];
+  const standIn = allowOrigins.includes(want.origin);
+  const host = (origin) => origin.replace(/^https:\/\/www\./, "https://");
+  const out = new Set();
+  for (const m of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["']/gi)) {
+    const abs = safeLink(decodeEntities(m[1]), pageUrl);
+    if (!abs) continue;
+    const url = new URL(abs);
+    if ((url.protocol !== "https:" && !standIn) || host(url.origin) !== host(want.origin)) continue;
+    if (!url.pathname.startsWith(want.path) || url.pathname.length <= want.path.length) continue;
+    out.add(`${url.origin}${url.pathname}`);
   }
   return [...out];
 }
@@ -231,21 +298,21 @@ function textByClass(html, prefix, { skip } = {}) {
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
-/** "DECEMBER 4, 2026" and "7:30PM" as a Richmond time. */
-function revelerWhen(dateText, timeText) {
+/** "DECEMBER 4, 2026" and "7:30PM" as a time in `timeZone`. */
+function revelerWhen(dateText, timeText, timeZone = TZ) {
   const d = /([a-z]+)\s+(\d{1,2}),?\s+(\d{4})/i.exec(dateText || "");
   if (!d) return null;
   const month = MONTHS.indexOf(d[1].toLowerCase()) + 1;
   if (month < 1) return null;
   const t = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i.exec(timeText || "");
-  if (!t) return { date: richmondTime(+d[3], month, +d[2], 0, 0), hasTime: false };
+  if (!t) return { date: zonedTime(timeZone, +d[3], month, +d[2], 0, 0), hasTime: false };
   let hour = Number(t[1]) % 12;
   if (/pm/i.test(t[3])) hour += 12;
-  return { date: richmondTime(+d[3], month, +d[2], hour, Number(t[2] || 0)), hasTime: true };
+  return { date: zonedTime(timeZone, +d[3], month, +d[2], hour, Number(t[2] || 0)), hasTime: true };
 }
 
 /** One Reveler show page. `image` comes from its calendar tile. Null if the layout is not recognised. */
-function fromRevelerPage(html, pageUrl, image = null) {
+function fromRevelerPage(html, pageUrl, image = null, timeZone = TZ) {
   const title = textByClass(html, "headliner");
   const dateText = textByClass(html, "full-date");
   if (!title || !dateText) return null;
@@ -259,7 +326,7 @@ function fromRevelerPage(html, pageUrl, image = null) {
     const link = safeLink(href, pageUrl);
     if (link && !sets.some((s) => s.link === link)) sets.push({ text, link, soldOut: /sold-out/.test(classes) });
   }
-  const when = revelerWhen(dateText, sets[0] && sets[0].text);
+  const when = revelerWhen(dateText, sets[0] && sets[0].text, timeZone);
   if (!when) return null;
   const price = /\$\s*(\d+(?:\.\d{2})?)/.exec(textByClass(html, "note-5") || "");
   const support = textByClass(html, "support");
@@ -341,7 +408,7 @@ function splitActs(title) {
   return { headliner: parts[0] || text, support: parts.slice(1, 6) };
 }
 
-const slug = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "show";
+const slug = (s) => String(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "show";
 
 /** Fold a name for matching: accents and case dropped, "the" and punctuation ignored. */
 function actKey(name) {
@@ -350,9 +417,11 @@ function actKey(name) {
 
 /**
  * The record stored for one show, or null when it fails a check: no title, no date, already
- * over, or more than 400 days out.
+ * over, or more than 400 days out. `where` says which region it belongs to and that region's
+ * time zone, which decides the show's day and clock time.
  */
-function toRecord(raw, room, source, now) {
+function toRecord(raw, room, source, now, where = {}) {
+  const timeZone = where.timeZone || TZ;
   if (!raw || !raw.title || !(raw.start instanceof Date) || Number.isNaN(raw.start.getTime())) return null;
   const startMs = raw.start.getTime();
   if (startMs < now.getTime() - 6 * 3600 * 1000) return null;
@@ -360,9 +429,10 @@ function toRecord(raw, room, source, now) {
   const acts = raw.performers && raw.performers.length
     ? { headliner: raw.performers[0], support: raw.performers.slice(1, 6) }
     : splitActs(raw.title);
-  const local = localParts(raw.start);
+  const local = localParts(raw.start, timeZone);
   return {
     id: `${room.key}-${local.day}-${slug(acts.headliner)}`,
+    regionId: where.regionId || null,
     sourceId: source.id,
     sourceLabel: source.label,
     venueKey: room.key,
@@ -402,7 +472,7 @@ function roomFor(raw, source, rooms) {
 }
 
 module.exports = {
-  cleanText, safeLink, titleCase, localParts, richmondTime, parseEventDate,
-  extractJsonLd, isEvent, fromJsonLd, extractLinks, fromSquarespace,
-  fromRevelerPage, revelerCalendar, robotsAllows, splitActs, actKey, toRecord, roomFor,
+  cleanText, safeLink, titleCase, localParts, zonedTime, isTimeZone, richmondTime, parseEventDate,
+  extractJsonLd, isEvent, fromJsonLd, extractLinks, parseLinkPrefix, extractLinksByPrefix, fromSquarespace,
+  fromRevelerPage, revelerCalendar, robotsAllows, splitActs, actKey, slug, toRecord, roomFor,
 };

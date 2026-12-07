@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { Timestamp } from 'firebase/firestore';
-import { actKey, filterVenueEvents, toEntities, type VenueEventDoc } from '@/services/api/venueEvents';
+import { actKey, filterVenueEvents, regionsNear, toEntities, type VenueEventDoc } from '@/services/api/venueEvents';
 import { dedupeEvents } from '@/hooks/useEvents';
 import type { ArtistData, EventData, VenueData } from '@/types';
 
@@ -112,5 +112,21 @@ describe('a venue naming the show more fully than Ticketmaster', () => {
     const out = dedupeEvents([tmEvent, site.event, other.event], artists, venues);
     expect(out.map((e) => e.id)).toEqual(['tm-B1', 'vv-x']);
     expect(out[0].ticketUrl).toBe('https://www.etix.com/ticket/p/1/test');
+  });
+});
+
+describe('the regions near a place', () => {
+  const richmond = { id: 'richmond-va', lat: 37.5407, lng: -77.436, radiusMiles: 50 };
+  const norfolk = { id: 'norfolk-va', lat: 36.8508, lng: -76.2859, radiusMiles: 40 };
+  const austin = { id: 'austin-tx', lat: 30.2672, lng: -97.7431, radiusMiles: 50 };
+
+  it('are those whose area overlaps the area a visitor chose', () => {
+    const regions = [richmond, norfolk, austin];
+    // Downtown Richmond, 25 miles around: Richmond only. Norfolk's edge is about 40 miles short.
+    expect(regionsNear(regions, { lat: 37.54, lng: -77.44, radiusMiles: 25 })).toEqual(['richmond-va']);
+    // Williamsburg, between the two, 30 miles around: both.
+    expect(regionsNear(regions, { lat: 37.2707, lng: -76.7075, radiusMiles: 30 })).toEqual(['richmond-va', 'norfolk-va']);
+    // Denver: none.
+    expect(regionsNear(regions, { lat: 39.7392, lng: -104.9903, radiusMiles: 100 })).toEqual([]);
   });
 });

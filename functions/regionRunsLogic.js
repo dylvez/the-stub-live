@@ -7,8 +7,9 @@
 //   regions/{regionId}/sources/{sourceId}           what the source is, and its latest run
 //   regions/{regionId}/sources/{sourceId}/runs/{id} one per read, the newest KEEP_RUNS kept
 //
-// In R1 the list of sources still lives in code (venueSources.js). These records only mirror
-// it, marked `managedIn: "code"`, so the admin has something to show.
+// A region whose sources still live in code (venueSources.js) has them mirrored here, marked
+// `managedIn: "code"`, so the admin has something to show. A region whose sources are kept in
+// the database already has those records; for it, only the run and `lastRun` are written.
 
 /** The one region the code knows, until regions are kept in the database (R2). */
 const RICHMOND = {
@@ -27,11 +28,20 @@ const KEEP_RUNS = 30;
 
 const MAX_ERROR = 300;
 
-/** The rooms a source lists, as { key, name }, in a steady order. */
+/**
+ * The rooms a source lists, as { key, name }, in a steady order. A room that is only the
+ * catch-all for shows naming no room, on a source that matches its rooms by name, is marked
+ * `fallback`: it is normal for it to have no shows.
+ */
 function roomsOf(source, rooms) {
-  const keys = new Set(Object.values(source.rooms || {}));
+  const named = new Set(Object.values(source.rooms || {}));
+  const keys = new Set(named);
   if (source.defaultRoom) keys.add(source.defaultRoom);
-  return [...keys].sort().map((key) => ({ key, name: (rooms[key] && rooms[key].name) || key }));
+  return [...keys].sort().map((key) => {
+    const room = { key, name: (rooms[key] && rooms[key].name) || key };
+    if (named.size > 0 && !named.has(key)) room.fallback = true;
+    return room;
+  });
 }
 
 /**
@@ -67,7 +77,7 @@ const runId = (now) => now.toISOString().replace(/[:.]/g, "-");
  * source's `lastRun`. Then drop runs beyond the newest KEEP_RUNS.
  *   toTimestamp: turns a Date into the database's own timestamp.
  */
-async function recordRun(db, { region = RICHMOND, source, rooms, outcome, now, toTimestamp, keep = KEEP_RUNS }) {
+async function recordRun(db, { region = RICHMOND, source, rooms, outcome, now, toTimestamp, keep = KEEP_RUNS, fromCode = true }) {
   const run = runRecord(source, rooms, outcome, now);
   const stored = { ...run, readAt: toTimestamp(run.readAt) };
   const regionRef = db.doc(`regions/${region.id}`);
@@ -75,15 +85,21 @@ async function recordRun(db, { region = RICHMOND, source, rooms, outcome, now, t
   const { id, ...regionFields } = region;
 
   const batch = db.batch();
-  batch.set(regionRef, regionFields, { merge: true });
-  batch.set(sourceRef, {
-    label: source.label,
-    kind: source.kind,
-    listUrls: source.listUrls || [],
-    rooms: roomsOf(source, rooms),
-    managedIn: "code",
-    lastRun: stored,
-  }, { merge: true });
+  if (fromCode) {
+    batch.set(regionRef, regionFields, { merge: true });
+    batch.set(sourceRef, {
+      label: source.label,
+      kind: source.kind,
+      listUrls: source.listUrls || [],
+      rooms: roomsOf(source, rooms),
+      managedIn: "code",
+      lastRun: stored,
+    }, { merge: true });
+  } else {
+    // The source is the admin's record. If it was removed while it was being read, this
+    // fails, and nothing is written for it.
+    batch.update(sourceRef, { rooms: roomsOf(source, rooms), lastRun: stored });
+  }
   batch.set(sourceRef.collection("runs").doc(runId(now)), stored);
   await batch.commit();
 

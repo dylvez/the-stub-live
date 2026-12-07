@@ -15,6 +15,10 @@ const { getFirestore, Timestamp } = require('../../functions/node_modules/fireba
 const { recordRun, RICHMOND } = require('../../functions/regionRunsLogic.js');
 const { writeAdminLog } = require('../../functions/adminLogLogic.js');
 const { refreshVenueEventsNow } = require('../../functions/venueEvents.js');
+const { ROOMS } = require('../../functions/venueSources.js');
+
+// Made-up sites the reader's address guard lets through in these tests. Nothing is fetched.
+const TEST_SITES = ['https://canal.test', 'https://ember.test'];
 
 const OWNER = 'owner-1';
 const RICHMOND_OP = 'operator-richmond';
@@ -94,11 +98,18 @@ describe('regions, sources and runs', () => {
     await assertFails(getDoc(doc(norfolkOp, 'regions/richmond-va/sources/ember/runs/r1')));
   });
 
-  it('shows nothing to a signed-in person with no role, or to someone signed out', async () => {
+  it('shows a signed-in person with no role, or someone signed out, only that a live region exists', async () => {
     for (const who of [visitor, nobody]) {
-      await assertFails(getDoc(doc(who, 'regions/richmond-va')));
+      // A live region's name, centre and radius are public: the app uses them to find nearby shows.
+      await assertSucceeds(getDoc(doc(who, 'regions/richmond-va')));
+      await assertSucceeds(getDocs(query(collection(who, 'regions'), where('status', '==', 'live'))));
+      // A draft region is not, and neither is anything under any region.
+      await assertFails(getDoc(doc(who, 'regions/norfolk-va')));
       await assertFails(getDocs(collection(who, 'regions')));
+      await assertFails(getDocs(query(collection(who, 'regions'), where('status', '==', 'draft'))));
+      await assertFails(getDoc(doc(who, 'regions/no-such-region')));
       await assertFails(getDocs(collection(who, 'regions/richmond-va/sources')));
+      await assertFails(getDocs(collection(who, 'regions/richmond-va/rooms')));
       await assertFails(getDoc(doc(who, 'regions/richmond-va/sources/ember/runs/r1')));
     }
   });
@@ -183,15 +194,17 @@ describe('what the reader records', () => {
     };
     const quiet = { log: () => undefined, warn: () => undefined, error: () => undefined };
     const sources = [
-      { id: 'canalclub', label: 'canal.test', kind: 'jsonld-list', listUrls: ['https://canal.test/'], rooms: { 'the canal club': 'canalclub' }, defaultRoom: 'canalclub' },
-      { id: 'ember', label: 'ember.test', kind: 'jsonld-list', listUrls: ['https://ember.test/'], rooms: { 'ember music hall': 'ember' }, defaultRoom: 'ember' },
+      { id: 'canalclub', label: 'canal.test', kind: 'jsonld-list', listUrls: ['https://canal.test/'], rooms: { 'the canal club': 'canalclub' }, defaultRoom: 'canalclub', status: 'live' },
+      { id: 'ember', label: 'ember.test', kind: 'jsonld-list', listUrls: ['https://ember.test/'], rooms: { 'ember music hall': 'ember' }, defaultRoom: 'ember', status: 'live' },
     ];
+    const config = [{ region: RICHMOND, rooms: ROOMS, sources, fromCode: true }];
     // A show from an earlier read of the source that is about to fail: it must be kept.
     await server.doc('venueEvents/ember-old').set({ sourceId: 'ember', title: 'Kept', start: Timestamp.fromDate(new Date('2026-12-30T01:00:00Z')) });
 
-    const summary = await refreshVenueEventsNow({ db: server, fetchImpl, now, sources, pauseMs: 0, log: quiet });
+    const summary = await refreshVenueEventsNow({ db: server, fetchImpl, now, config, pauseMs: 0, log: quiet, allowOrigins: TEST_SITES });
 
     expect(summary.canalclub.shows).toBe(1);
+    expect((await server.doc('venueEvents/canalclub-2026-12-20-a-made-up-band').get()).data()).toMatchObject({ regionId: 'richmond-va', sourceId: 'canalclub' });
     expect(summary.ember.error).toContain('503');
     const good = (await server.doc('regions/richmond-va/sources/canalclub').get()).data();
     expect(good.lastRun).toMatchObject({ ok: true, shows: 1, pages: 1, byRoom: { canalclub: 1 } });
@@ -206,12 +219,12 @@ describe('what the reader records', () => {
     await env.clearFirestore();
     const fetchImpl = async (): Promise<Response> => new Response('', { status: 200 });
     const quiet = { log: () => undefined, warn: () => undefined, error: () => undefined };
-    const sources = [{ id: 'canalclub', label: 'canal.test', kind: 'jsonld-list', listUrls: ['https://canal.test/'], defaultRoom: 'canalclub' }];
-    await refreshVenueEventsNow({ db: server, fetchImpl, sources, pauseMs: 0, log: quiet, keepRuns: false });
+    const sources = [{ id: 'canalclub', label: 'canal.test', kind: 'jsonld-list', listUrls: ['https://canal.test/'], defaultRoom: 'canalclub', status: 'live' }];
+    await refreshVenueEventsNow({ db: server, fetchImpl, config: [{ region: RICHMOND, rooms: ROOMS, sources, fromCode: true }], pauseMs: 0, log: quiet, keepRuns: false, allowOrigins: TEST_SITES });
     expect((await server.collection('regions').get()).size).toBe(0);
 
     // A region with an id the database refuses: recording fails, the summary still comes back.
-    const summary = await refreshVenueEventsNow({ db: server, fetchImpl, sources, pauseMs: 0, log: quiet, region: { ...RICHMOND, id: '' } });
+    const summary = await refreshVenueEventsNow({ db: server, fetchImpl, config: [{ region: { ...RICHMOND, id: '' }, rooms: ROOMS, sources, fromCode: true }], pauseMs: 0, log: quiet, allowOrigins: TEST_SITES });
     expect(summary.canalclub.shows).toBe(0);
   });
 });

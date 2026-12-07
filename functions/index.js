@@ -7,6 +7,7 @@ const { askStub } = require("./askStub");
 const { findTicketUrl } = require("./findTicketUrl");
 const { deleteMyAccount } = require("./deleteAccount");
 const { refreshVenueEvents } = require("./venueEvents");
+const regionAdmin = require("./regionAdmin");
 const { setlistfmKey, base, secretValue } = require("./services");
 const { planSetlistfm, stripPrefix, rateLimiter } = require("./proxyLogic");
 exports.generateArtistBriefing = generateArtistBriefing;
@@ -17,6 +18,13 @@ exports.askStub = askStub;
 exports.findTicketUrl = findTicketUrl;
 exports.deleteMyAccount = deleteMyAccount;
 exports.refreshVenueEvents = refreshVenueEvents;
+// The admin's actions (regionAdmin.js). Each checks that the caller is an admin of the region.
+exports.previewSource = regionAdmin.previewSource;
+exports.saveRegion = regionAdmin.saveRegion;
+exports.saveRoom = regionAdmin.saveRoom;
+exports.saveSource = regionAdmin.saveSource;
+exports.setSourceStatus = regionAdmin.setSourceStatus;
+exports.removeSource = regionAdmin.removeSource;
 // Apple Music (Playlists) is switched on per project, once its key is set up: see the top of
 // appleMusic.js. Until then these two functions are not part of a deploy, because the deploy
 // tool refuses to go ahead while any function in the code lacks its secret.

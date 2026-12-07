@@ -108,7 +108,9 @@ export function PrivacyPage(): React.JSX.Element {
         <p>
           When your browser contacts these services directly, they also see your IP address and browser
           details, as with any website, and their own privacy policies apply. The app also reads the
-          public show listings on some venues' own websites; nothing about you is sent to them.
+          public show listings on some venues' own websites; nothing about you is sent to them. The
+          people who run the app choose which venue websites are read and may take a listing out. They
+          do this in a part of the app that shows nothing about the people who use it.
         </p>
       </LegalSection>
 

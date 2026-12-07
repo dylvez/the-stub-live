@@ -31,6 +31,13 @@ export function AdminHomePage(): React.JSX.Element {
       </p>
 
       <h2 className="mt-6 font-display text-lg font-extrabold uppercase text-stub-text">Regions</h2>
+      {admin?.role === 'owner' && (
+        <p className="mt-2">
+          <Link to="/admin/regions/new" className="inline-flex min-h-11 items-center justify-center rounded-md border-2 border-stub-text px-4 text-sm font-semibold text-stub-text hover:bg-stub-surface-hover">
+            Add a region
+          </Link>
+        </p>
+      )}
       {failed ? (
         <p role="alert" className="mt-2 text-stub-coral">The regions could not be loaded. Check your connection and reload the page.</p>
       ) : regions === null ? (
@@ -52,7 +59,7 @@ export function AdminHomePage(): React.JSX.Element {
                   <span className="mt-0.5 block font-mono text-xs text-stub-muted">
                     {region.status === 'live' ? 'Live' : 'Draft'}
                     {region.radiusMiles ? ` · ${region.radiusMiles} miles around the centre` : ''}
-                    <span className="sr-only">. Open its health page.</span>
+                    <span className="sr-only">. Open its pages.</span>
                   </span>
                 </span>
                 <ChevronRight className="h-5 w-5 shrink-0 text-stub-muted" aria-hidden="true" />

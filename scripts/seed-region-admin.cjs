@@ -1,6 +1,9 @@
 // Fills the LOCAL EMULATORS with made-up admin data, to try the admin screens by hand:
-// three test accounts (an owner, a Richmond operator, a visitor with no role), two regions, and
-// Richmond's sources with reads in every state the Health page can show.
+// three test accounts (an owner, an operator of both regions, a visitor with no role), and two
+// regions. Richmond is as the live site has it before its sources are moved: kept in code,
+// with reads in every state the Health page can show. Norfolk keeps its sources in the
+// database, so they can be added, tried, made live, paused and removed; its one source reads
+// the stand-in venue site (npm run fake:services).
 //
 //   npm run emulators            (in one terminal)
 //   node scripts/seed-region-admin.cjs
@@ -17,10 +20,13 @@ const { getFirestore, Timestamp } = require("../functions/node_modules/firebase-
 const { getAuth } = require("../functions/node_modules/firebase-admin/lib/auth/index.js");
 const { recordRun, RICHMOND } = require("../functions/regionRunsLogic.js");
 const { ROOMS, SOURCES } = require("../functions/venueSources.js");
+const admin = require("../functions/regionAdminLogic.js");
+
+const STAND_IN = "http://127.0.0.1:8787";
 
 const ACCOUNTS = [
   { uid: "seed-owner", email: "owner@example.test", displayName: "Test Owner", admin: { role: "owner", regions: [] } },
-  { uid: "seed-operator", email: "operator@example.test", displayName: "Test Operator", admin: { role: "operator", regions: ["richmond-va"] } },
+  { uid: "seed-operator", email: "operator@example.test", displayName: "Test Operator", admin: { role: "operator", regions: ["richmond-va", "norfolk-va"] } },
   { uid: "seed-visitor", email: "visitor@example.test", displayName: "Test Visitor", admin: null },
 ];
 // Emulator-only. Not a real password for anything.
@@ -34,6 +40,8 @@ async function main() {
   const app = initializeApp({ projectId: "demo-stub-live" });
   const db = getFirestore(app);
   const auth = getAuth(app);
+  // Loaded after the app exists: this file starts a default app of its own if there is none.
+  const { placeShows, clearShows } = require("../functions/venueEvents.js");
   const now = Date.now();
   const toTimestamp = (d) => Timestamp.fromDate(d);
   const read = (id, hoursAgo, outcome) => recordRun(db, { source: source(id), rooms: ROOMS, outcome, now: new Date(now - hoursAgo * HOUR), toTimestamp });
@@ -59,13 +67,22 @@ async function main() {
   // Not read for days.
   await read("reveler", 80, ok({ reveler: 32 }));
 
-  // A second region, in draft, that the operator is not named on.
+  // A second region whose sources are kept in the database. Everything in it is made through
+  // the same functions the admin screens call, so the log has lines to show.
   const { id: _richmondId, ...richmondFields } = RICHMOND;
-  await db.doc("regions/norfolk-va").set({ ...richmondFields, name: "Norfolk", lat: 36.8508, lng: -76.2859, status: "draft" });
+  await db.doc("regions/norfolk-va").set({ ...richmondFields, name: "Norfolk", lat: 36.8508, lng: -76.2859, radiusMiles: 40, status: "live", sourcesFrom: "database" });
+  const deps = { now: () => new Date(), toTimestamp, placeShows, clearShows, allowOrigins: [STAND_IN] };
+  const { roomKey: hall } = await admin.saveRoom(db, "seed-owner", { regionId: "norfolk-va", room: { name: "The Stand-In Hall", address: "1 Made-Up St", city: "Norfolk", state: "VA", lat: 36.8497, lng: -76.2893 } }, deps);
+  const { roomKey: back } = await admin.saveRoom(db, "seed-owner", { regionId: "norfolk-va", room: { name: "The Back Room", address: "1 Made-Up St (rear)", city: "Norfolk", state: "VA", lat: 36.8498, lng: -76.2895 } }, deps);
+  await admin.saveSource(db, "seed-operator", {
+    regionId: "norfolk-va",
+    source: { kind: "jsonld-list", listUrls: [`${STAND_IN}/venue-list/`], roomMap: { "the stand-in hall": hall, "the back room": back }, defaultRoom: hall },
+  }, deps);
 
   console.log("Seeded the emulators. Sign in on the emulator build with one of:");
   for (const account of ACCOUNTS) console.log(`  ${account.email}  (${account.admin ? account.admin.role : "no role"})`);
   console.log("The password is in this script.");
+  console.log("Norfolk's source reads the stand-in venue site. To read it: node scripts/read-venues-emu.cjs");
   await app.delete();
 }
 

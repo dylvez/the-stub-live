@@ -1,9 +1,9 @@
 // Reading the admin's records. Nothing here writes: every admin change goes through a Cloud
 // Function (docs/superpowers/specs/2026-12-06-region-admin-design.md, section 4).
 
-import { Timestamp, collection, doc, getDoc, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { Timestamp, collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { db } from './config';
-import type { AdminRecord, Region, SourceInfo, SourceRoom, SourceRun } from '@/types/admin';
+import type { AdminRecord, LogLine, Region, Room, SourceInfo, SourceRoom, SourceRun, SourceStatus, TrialShow } from '@/types/admin';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
@@ -31,7 +31,13 @@ function toRegion(id: string, data: Record<string, unknown>): Region {
     radiusMiles: count(data.radiusMiles),
     timeZone: text(data.timeZone),
     status: data.status === 'live' ? 'live' : 'draft',
+    editable: data.sourcesFrom === 'database',
   };
+}
+
+/** Whether an admin may see a region: the owner sees all, an operator the ones they are named on. */
+export function canSee(admin: AdminRecord | null, regionId: string): boolean {
+  return !!admin && (admin.role === 'owner' || admin.regions.includes(regionId));
 }
 
 /** One region, or null if it does not exist or this person may not see it. */
@@ -54,23 +60,72 @@ export async function listRegions(admin: AdminRecord): Promise<Region[]> {
   return found.filter((r): r is Region => r !== null).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+function toSource(id: string, data: Record<string, unknown>): SourceInfo {
+  const rooms: SourceRoom[] = Array.isArray(data.rooms)
+    ? data.rooms.filter((r: unknown): r is SourceRoom => !!r && typeof (r as SourceRoom).key === 'string').map((r: SourceRoom) => ({ key: r.key, name: text(r.name) || r.key, ...(r.fallback === true ? { fallback: true } : {}) }))
+    : [];
+  const managedIn = data.managedIn === 'database' ? 'database' : 'code';
+  const status: SourceStatus = managedIn === 'code' ? 'live' : data.status === 'live' || data.status === 'paused' ? data.status : 'trial';
+  const roomMap: Record<string, string> = {};
+  if (data.roomMap && typeof data.roomMap === 'object') {
+    for (const [name, key] of Object.entries(data.roomMap as Record<string, unknown>)) if (typeof key === 'string') roomMap[name] = key;
+  }
+  return {
+    id,
+    label: text(data.label) || id,
+    kind: text(data.kind),
+    listUrls: Array.isArray(data.listUrls) ? data.listUrls.filter((u: unknown) => typeof u === 'string') : [],
+    rooms,
+    status,
+    managedIn,
+    linkPrefix: text(data.linkPrefix),
+    roomMap,
+    defaultRoom: text(data.defaultRoom),
+  };
+}
+
 export async function listSources(regionId: string): Promise<SourceInfo[]> {
   const snap = await getDocs(collection(db, 'regions', regionId, 'sources'));
+  return snap.docs.map((d) => toSource(d.id, d.data())).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** One source, or null if it does not exist. */
+export async function getSource(regionId: string, sourceId: string): Promise<SourceInfo | null> {
+  const snap = await getDoc(doc(db, 'regions', regionId, 'sources', sourceId));
+  return snap.exists() ? toSource(snap.id, snap.data()) : null;
+}
+
+/** A region's rooms, by name. */
+export async function listRooms(regionId: string): Promise<Room[]> {
+  const snap = await getDocs(collection(db, 'regions', regionId, 'rooms'));
   return snap.docs
-    .map((d): SourceInfo => {
+    .map((d): Room => {
       const data = d.data();
-      const rooms: SourceRoom[] = Array.isArray(data.rooms)
-        ? data.rooms.filter((r: unknown): r is SourceRoom => !!r && typeof (r as SourceRoom).key === 'string').map((r: SourceRoom) => ({ key: r.key, name: text(r.name) || r.key }))
-        : [];
-      return {
-        id: d.id,
-        label: text(data.label) || d.id,
-        kind: text(data.kind),
-        listUrls: Array.isArray(data.listUrls) ? data.listUrls.filter((u: unknown) => typeof u === 'string') : [],
-        rooms,
-      };
+      return { key: d.id, name: text(data.name) || d.id, address: text(data.address), city: text(data.city), state: text(data.state), lat: count(data.lat), lng: count(data.lng) };
     })
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The shows of a source that is not live, soonest first. Only that region's admins can read them. */
+export async function listTrialShows(regionId: string, sourceId: string): Promise<TrialShow[]> {
+  const snap = await getDocs(query(collection(db, 'trialEvents'), where('regionId', '==', regionId), where('sourceId', '==', sourceId)));
+  return snap.docs
+    .flatMap((d): TrialShow[] => {
+      const data = d.data();
+      if (!(data.start instanceof Timestamp)) return [];
+      return [{ id: d.id, title: text(data.title) || d.id, venueName: text(data.venueName), start: data.start.toDate(), hasTime: typeof data.time === 'string' }];
+    })
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
+/** What admins have changed in a region, newest first. */
+export async function listLog(regionId: string, howMany = 50): Promise<LogLine[]> {
+  const snap = await getDocs(query(collection(db, 'adminLog'), where('regionId', '==', regionId), orderBy('at', 'desc'), limit(howMany)));
+  return snap.docs.flatMap((d): LogLine[] => {
+    const data = d.data();
+    if (!(data.at instanceof Timestamp)) return [];
+    return [{ id: d.id, at: data.at.toDate(), by: text(data.by), action: text(data.action), target: text(data.target), before: data.before ?? null, after: data.after ?? null }];
+  });
 }
 
 /** A source's most recent reads, newest first. */

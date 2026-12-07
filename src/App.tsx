@@ -47,6 +47,12 @@ const TermsPage = lazyPage(() => import('@/features/legal/TermsPage').then((m) =
 const PrivacyPage = lazyPage(() => import('@/features/legal/PrivacyPage').then((m) => m.PrivacyPage));
 const AdminHomePage = lazyPage(() => import('@/features/admin/AdminHomePage').then((m) => m.AdminHomePage));
 const RegionHealthPage = lazyPage(() => import('@/features/admin/RegionHealthPage').then((m) => m.RegionHealthPage));
+const RegionSourcesPage = lazyPage(() => import('@/features/admin/RegionSourcesPage').then((m) => m.RegionSourcesPage));
+const SourceFormPage = lazyPage(() => import('@/features/admin/SourceFormPage').then((m) => m.SourceFormPage));
+const SourceShowsPage = lazyPage(() => import('@/features/admin/SourceShowsPage').then((m) => m.SourceShowsPage));
+const RegionLogPage = lazyPage(() => import('@/features/admin/RegionLogPage').then((m) => m.RegionLogPage));
+const RegionSettingsPage = lazyPage(() => import('@/features/admin/RegionFormPage').then((m) => m.RegionSettingsPage));
+const NewRegionPage = lazyPage(() => import('@/features/admin/RegionFormPage').then((m) => m.NewRegionPage));
 
 /**
  * A page that starts afresh for each id. Without this, going from one artist straight to
@@ -106,7 +112,14 @@ export default function App(): React.JSX.Element {
               <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
               {/* The admin: for admins only; anyone else sees "Page not found". */}
               <Route path="/admin" element={<RequireAdmin><AdminHomePage /></RequireAdmin>} />
+              <Route path="/admin/regions/new" element={<RequireAdmin><NewRegionPage /></RequireAdmin>} />
               <Route path="/admin/:regionId" element={<RequireAdmin><RegionHealthPage /></RequireAdmin>} />
+              <Route path="/admin/:regionId/sources" element={<RequireAdmin><RegionSourcesPage /></RequireAdmin>} />
+              <Route path="/admin/:regionId/sources/new" element={<RequireAdmin><SourceFormPage /></RequireAdmin>} />
+              <Route path="/admin/:regionId/sources/:sourceId" element={<RequireAdmin><SourceFormPage /></RequireAdmin>} />
+              <Route path="/admin/:regionId/sources/:sourceId/shows" element={<RequireAdmin><SourceShowsPage /></RequireAdmin>} />
+              <Route path="/admin/:regionId/log" element={<RequireAdmin><RegionLogPage /></RequireAdmin>} />
+              <Route path="/admin/:regionId/settings" element={<RequireAdmin><RegionSettingsPage /></RequireAdmin>} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

@@ -91,6 +91,10 @@ describe('a source\'s health', () => {
 
     const empty = healthOf(threeRooms, [run(2, rooms(21, 15, 0))], now);
     expect(empty.rooms.at(2)).toEqual({ key: 'c', name: 'Room C', shows: 0, usual: null, warning: 'No shows listed.' });
+    // A catch-all room, for shows that name no room, is not a fault when it is empty.
+    const catchAll = healthOf({ rooms: [{ key: 'a', name: 'Room A' }, { key: 'c', name: 'Room C', fallback: true }] }, [run(2, { shows: 9, byRoom: { a: 9, c: 0 } })], now);
+    expect(catchAll.state).toBe('working');
+    expect(catchAll.rooms.at(1)).toMatchObject({ key: 'c', shows: 0, warning: undefined });
     expect(empty.state).toBe('look');
   });
 

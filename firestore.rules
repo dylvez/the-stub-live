@@ -166,11 +166,20 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
-    // Regions, their sources and each source's reads: for that region's admins to read.
-    // Written only by Cloud Functions. None of it holds anything about users.
+    // Regions, their rooms, sources and each source's reads. Written only by Cloud Functions.
+    // None of it holds anything about users.
+    //
+    // A live region's own record (name, centre, radius, time zone) is public, so the app can
+    // tell which regions are near a visitor. A draft region, and everything under any region,
+    // is for that region's admins only.
     match /regions/{regionId} {
-      allow read: if adminOf(regionId);
+      allow read: if resource.data.status == 'live' || adminOf(regionId);
       allow write: if false;
+
+      match /rooms/{roomKey} {
+        allow read: if adminOf(regionId);
+        allow write: if false;
+      }
 
       match /sources/{sourceId} {
         allow read: if adminOf(regionId);
@@ -181,6 +190,13 @@ service cloud.firestore {
           allow write: if false;
         }
       }
+    }
+
+    // Shows from a source that is not live yet: on trial, paused, or in a draft region. The
+    // same shape as venueEvents, but only that region's admins can read them.
+    match /trialEvents/{eventId} {
+      allow read: if adminOf(resource.data.regionId);
+      allow write: if false;
     }
 
     // What admins have changed. Read by the admins of the region a line is about.
