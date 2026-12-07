@@ -105,7 +105,7 @@ export interface LogLine {
 
 /** What "Try it" found at an address. */
 export interface SourcePreview {
-  kind: 'jsonld-pages' | 'jsonld-list' | 'squarespace' | null;
+  kind: 'jsonld-pages' | 'jsonld-list' | 'squarespace' | 'event-data' | null;
   found: number;
   upcoming: number;
   sample: { title: string; day: string; time: string | null; place: string }[];

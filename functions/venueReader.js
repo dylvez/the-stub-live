@@ -362,6 +362,93 @@ function revelerCalendar(html, pageUrl) {
   return out;
 }
 
+// ---------- show pages with an #event-data block (The Camel's Webflow template) ----------
+//
+// Each show page carries <div id="event-data" data-name=… data-start="Dec 08, 2026" …>, from
+// which the page's own script builds schema.org data in the browser. That script writes 19:00
+// Central for every show whatever its real time, so its output is not used. The date and the
+// rest come from the block; the time from the page's visible "Show:" (else "Doors:") line.
+
+const MONTH_ABBR = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** "Dec 08, 2026" or "December 8, 2026" as { year, month, day }, or null. */
+function monthDayYear(text) {
+  const m = /([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/i.exec(text || "");
+  if (!m) return null;
+  const month = MONTH_ABBR.indexOf(m[1].toLowerCase()) + 1;
+  const day = Number(m[2]);
+  if (month < 1 || day < 1 || day > 31) return null;
+  return { year: Number(m[3]), month, day };
+}
+
+/** The first clock time ("7:30 pm", "8PM") within the text after `label`, as { hour, minute }, or null. */
+function timeAfter(html, label) {
+  const at = html.search(new RegExp(`>\\s*${label}\\s*<`, "i"));
+  if (at < 0) return null;
+  const near = cleanText(html.slice(at, at + 400), 200);
+  const t = /(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m\b/i.exec(near.replace(new RegExp(`^.*?${label}`, "i"), ""));
+  if (!t) return null;
+  const hour = (Number(t[1]) % 12) + (/p/i.test(t[3]) ? 12 : 0);
+  const minute = Number(t[2] || 0);
+  return hour < 24 && minute < 60 ? { hour, minute } : null;
+}
+
+/** The data-* attributes of the element with id="event-data", decoded, or null. */
+function eventDataBlock(html) {
+  const tag = /<[a-z]+\b[^>]*\bid\s*=\s*["']event-data["'][^>]*>/i.exec(html);
+  if (!tag) return null;
+  const data = {};
+  for (const m of tag[0].matchAll(/\bdata-([a-z0-9-]+)\s*=\s*"([^"]*)"/gi)) data[m[1].toLowerCase()] = decodeEntities(m[2]);
+  return data;
+}
+
+/** One show page with an #event-data block. Null if the page is not one, or has no name or date. */
+function fromEventDataPage(html, pageUrl, timeZone = TZ) {
+  const data = eventDataBlock(html);
+  if (!data) return null;
+  const title = cleanText(data.name, 160);
+  const day = monthDayYear(data.start);
+  if (!title || !day) return null;
+  const clock = timeAfter(html, "Show:") || timeAfter(html, "Doors:");
+  const start = zonedTime(timeZone, day.year, day.month, day.day, clock ? clock.hour : 0, clock ? clock.minute : 0);
+  const price = /(\d+(?:\.\d{1,2})?)/.exec(String(data.price || "").replace(/,/g, ""));
+  const amount = price ? Number(price[1]) : null;
+  const page = safeLink(data.id, pageUrl) || safeLink(pageUrl);
+  return {
+    title,
+    performers: [],
+    start,
+    hasTime: !!clock,
+    pageUrl: page,
+    ticketUrl: safeLink(data["ticket-url"], pageUrl) || page,
+    image: safeLink(data.image, pageUrl),
+    priceMin: amount && amount > 0 ? amount : null,
+    priceMax: amount && amount > 0 ? amount : null,
+    soldOut: /sold\s*out/i.test(title),
+    status: /\bcancel+ed\b/i.test(title) ? "cancelled" : /\bpostponed\b/i.test(title) ? "postponed" : "scheduled",
+    locationName: cleanText(data.venue, 120),
+    description: cleanText(data.description, MAX_TEXT),
+    genre: "",
+  };
+}
+
+/**
+ * Whether a show page's address says the show is over: The Camel's end "-08-dec". The year is
+ * not in it, so only a day between two days and three months behind today is taken as past.
+ * Anything else is read: a show skipped by mistake would be lost, while a past show read by
+ * mistake costs one request and is then dropped. An address with no date is always read.
+ */
+function pastByAddress(url, now, timeZone = TZ) {
+  const m = /-(\d{1,2})-([a-z]{3})\/?$/i.exec(String(url).split(/[?#]/)[0]);
+  if (!m) return false;
+  const month = MONTH_ABBR.indexOf(m[2].toLowerCase()) + 1;
+  if (month < 1) return false;
+  const today = localParts(now, timeZone).day.split("-").map(Number);
+  const then = Date.UTC(today[0], month - 1, Number(m[1]));
+  const days = (Date.UTC(today[0], today[1] - 1, today[2]) - then) / 86400000;
+  return days > 2 && days <= 92;
+}
+
 // ---------- robots.txt ----------
 
 /** Whether robots.txt lets `agent` fetch `path`. Longest matching rule wins; Allow wins ties. */
@@ -405,7 +492,9 @@ function robotsAllows(robotsTxt, path, agent = "thestublive") {
 function splitActs(title) {
   let text = title.replace(/^.{0,60}\bpresents?\s*:\s*/i, "").trim();
   const parts = text.split(/\s+(?:w\/|with|feat\.?|featuring|special guests?:?)\s+|\s+\+\s+|\s*,\s+/i).map((p) => p.trim()).filter(Boolean);
-  return { headliner: parts[0] || text, support: parts.slice(1, 6) };
+  // "w/ TBA support", "+ special guests": placeholders, not acts.
+  const placeholder = (p) => /^(?:tba|tbd|tbc|more)\b|^(?:special\s+)?guests?$|^support$/i.test(p);
+  return { headliner: parts[0] || text, support: parts.slice(1).filter((p) => !placeholder(p)).slice(0, 5) };
 }
 
 const slug = (s) => String(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "show";
@@ -478,5 +567,6 @@ function roomFor(raw, source, rooms) {
 module.exports = {
   cleanText, safeLink, titleCase, localParts, zonedTime, isTimeZone, richmondTime, parseEventDate,
   extractJsonLd, isEvent, fromJsonLd, extractLinks, parseLinkPrefix, extractLinksByPrefix, fromSquarespace,
-  fromRevelerPage, revelerCalendar, robotsAllows, splitActs, actKey, slug, toRecord, roomFor,
+  fromRevelerPage, revelerCalendar, fromEventDataPage, eventDataBlock, monthDayYear, pastByAddress,
+  robotsAllows, splitActs, actKey, slug, toRecord, roomFor,
 };

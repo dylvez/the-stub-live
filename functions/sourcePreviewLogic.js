@@ -66,7 +66,8 @@ const eventsIn = (html, url, timeZone) => reader.extractJsonLd(html).filter(read
  *   get(url): fetches a page as text; throws with a message when it cannot.
  *   linkPrefix: where the show pages are, if the admin has said.
  * Returns:
- *   kind      which reader worked: "jsonld-list", "jsonld-pages", "squarespace", or null
+ *   kind      which reader worked: "jsonld-list", "jsonld-pages", "event-data", "squarespace",
+ *             or null
  *   found     how many shows (jsonld-list, squarespace) or show pages (jsonld-pages) there are
  *   sample    the first few shows: { title, day, time, place }
  *   places    the room names the shows give, with counts
@@ -92,21 +93,31 @@ async function previewSource({ url, linkPrefix = "", get, now = new Date(), time
 
   if (linkPrefix) {
     const links = reader.extractLinksByPrefix(html, url, linkPrefix, { allowOrigins });
+    // Try pages that are not plainly over, when the addresses say so.
+    const ahead = links.filter((link) => !reader.pastByAddress(link, now, timeZone));
     const raws = [];
     let pagesRead = 1;
     let unrecognised = 0;
-    for (const link of links.slice(0, PREVIEW_PAGES)) {
+    let byBlock = 0;
+    for (const link of (ahead.length ? ahead : links).slice(0, PREVIEW_PAGES)) {
       pagesRead += 1;
       let found = [];
       try {
-        found = eventsIn(await get(link), link, timeZone);
+        const page = await get(link);
+        found = eventsIn(page, link, timeZone);
+        if (!found.length) {
+          // No schema.org data as served: a block of show details, as The Camel's pages have.
+          const raw = reader.fromEventDataPage(page, link, timeZone);
+          if (raw) { found = [raw]; byBlock += 1; }
+        }
       } catch {
         found = [];
       }
       if (found.length) raws.push(...found); else unrecognised += 1;
     }
-    // Pages were found and at least one carried show data: this reader works.
-    if (raws.length) return result("jsonld-pages", raws, { found: links.length, pagesRead, unrecognised });
+    // Pages were found and at least one carried show details: this reader works. Schema.org
+    // data is preferred where both are found.
+    if (raws.length) return result(byBlock === raws.length ? "event-data" : "jsonld-pages", raws, { found: links.length, pagesRead, unrecognised });
     return result(null, [], { found: links.length, pagesRead, unrecognised });
   }
 

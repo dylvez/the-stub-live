@@ -129,7 +129,7 @@ async function readSource(source, get, now, log = console, where = {}) {
       notes.pages += 1;
       raws.push(...reader.extractJsonLd(html).filter(reader.isEvent).map((x) => reader.fromJsonLd(x, url, timeZone)).filter(Boolean));
     }
-  } else if (source.kind === "jsonld-pages" || source.kind === "reveler") {
+  } else if (source.kind === "jsonld-pages" || source.kind === "reveler" || source.kind === "event-data") {
     const links = new Map();
     for (const url of source.listUrls) {
       const html = await get(url);
@@ -140,7 +140,12 @@ async function readSource(source, get, now, log = console, where = {}) {
         // A pattern: only on the sources moved over from the code's own list.
         for (const link of reader.extractLinks(html, url, source.linkPattern)) links.set(link, null);
       } else {
-        for (const link of reader.extractLinksByPrefix(html, url, source.linkPrefix, { allowOrigins })) links.set(link, null);
+        for (const link of reader.extractLinksByPrefix(html, url, source.linkPrefix, { allowOrigins })) {
+          // A listing that also links to past shows names their day in the address: skip those
+          // rather than spend a read on each.
+          if (source.kind === "event-data" && reader.pastByAddress(link, now, timeZone)) continue;
+          links.set(link, null);
+        }
       }
     }
     for (const [link, image] of [...links].slice(0, MAX_PAGES)) {
@@ -149,6 +154,9 @@ async function readSource(source, get, now, log = console, where = {}) {
         notes.pages += 1;
         if (source.kind === "reveler") {
           const raw = reader.fromRevelerPage(html, link, image, timeZone);
+          if (raw) raws.push(raw); else notes.unrecognised += 1;
+        } else if (source.kind === "event-data") {
+          const raw = reader.fromEventDataPage(html, link, timeZone);
           if (raw) raws.push(raw); else notes.unrecognised += 1;
         } else {
           const found = reader.extractJsonLd(html).filter(reader.isEvent).map((x) => reader.fromJsonLd(x, link, timeZone)).filter(Boolean);

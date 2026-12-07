@@ -7,7 +7,7 @@ import { actionProblem, previewSource, saveRoom, saveSource } from '@/services/f
 import type { AdminRecord, Region, Room, SourceInfo, SourcePreview } from '@/types/admin';
 import { RegionFrame } from './RegionFrame';
 import { Field, control } from './Field';
-import { kindWords, lines, parsePosition } from './lib/forms';
+import { kindWords, lines, parsePosition, readsPages } from './lib/forms';
 
 type Tried = { address: string; prefix: string; result: SourcePreview | { problem: string } };
 
@@ -77,7 +77,7 @@ function Found({ tried, onUsePrefix, busy }: FoundProps): React.JSX.Element {
         <dd className="text-stub-text">{kindWords(result.kind)}</dd>
         <dt className="text-stub-muted">Found</dt>
         <dd className="text-stub-text">
-          {result.kind === 'jsonld-pages'
+          {readsPages(result.kind)
             ? `${result.found} show pages. The first ${result.pagesRead - 1} were read for this try${result.unrecognised ? `, and ${result.unrecognised} of them carried no show details` : ''}.`
             : `${result.found} shows, ${result.upcoming} of them still to come.`}
         </dd>
@@ -207,7 +207,7 @@ function SourceForm({ region, existing }: FormProps): React.JSX.Element {
       await saveSource(region.id, existing?.id ?? '', {
         kind,
         listUrls: [address.trim(), ...lines(more)],
-        linkPrefix: kind === 'jsonld-pages' ? prefix.trim() : '',
+        linkPrefix: readsPages(kind) ? prefix.trim() : '',
         roomMap: Object.fromEntries(Object.entries(roomMap).filter(([, key]) => key)),
         defaultRoom,
       });

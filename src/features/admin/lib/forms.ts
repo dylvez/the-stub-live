@@ -20,6 +20,7 @@ export function lines(value: string): string[] {
 /** How a source is read, in words. */
 export function kindWords(kind: string): string {
   if (kind === 'jsonld-pages') return 'One page per show, each carrying show details';
+  if (kind === 'event-data') return 'One page per show, each with a block of show details';
   if (kind === 'jsonld-list') return 'One page carrying every show’s details';
   if (kind === 'squarespace') return 'A Squarespace calendar';
   if (kind === 'reveler') return 'A reader written for this site';
@@ -49,3 +50,9 @@ export const TIME_ZONES: { value: string; label: string }[] = [
   { value: 'America/Anchorage', label: 'Alaska (America/Anchorage)' },
   { value: 'Pacific/Honolulu', label: 'Hawaii (Pacific/Honolulu)' },
 ];
+
+/** Whether a source reads one page per show, found under the start of an address. */
+export function readsPages(kind: string | null | undefined): boolean {
+  return kind === 'jsonld-pages' || kind === 'event-data';
+}
+

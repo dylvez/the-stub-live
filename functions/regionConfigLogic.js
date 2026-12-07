@@ -20,7 +20,9 @@ const { ROOMS, SOURCES } = require("./venueSources");
 const { RICHMOND } = require("./regionRunsLogic");
 
 /** The readers an admin can choose. "reveler" exists only for the source that was moved from code. */
-const GENERAL_KINDS = ["jsonld-pages", "jsonld-list", "squarespace"];
+const GENERAL_KINDS = ["jsonld-pages", "jsonld-list", "squarespace", "event-data"];
+/** The kinds that read one page per show, found under an address prefix. */
+const PAGE_KINDS = ["jsonld-pages", "event-data"];
 const KNOWN_KINDS = [...GENERAL_KINDS, "reveler"];
 const STATUSES = ["trial", "live", "paused"];
 
@@ -143,7 +145,7 @@ function validSource(input, { roomKeys, allowOrigins = [] }) {
   }
 
   let linkPrefix = null;
-  if (data.kind === "jsonld-pages") {
+  if (PAGE_KINDS.includes(data.kind)) {
     const prefix = typeof data.linkPrefix === "string" ? data.linkPrefix.trim() : "";
     if (!reader.parseLinkPrefix(prefix, { allowOrigins })) {
       throw new NotValid("Say where the show pages are: the start of their address, for example https://venue.com/event/");
@@ -204,7 +206,7 @@ function readableSource(id, data, rooms) {
   // The database never supplies a pattern: only the start of an address (A4). The patterns in
   // venueSources.js are used only when Richmond is read from the code.
   if (typeof data.linkPrefix === "string" && data.linkPrefix) source.linkPrefix = data.linkPrefix;
-  if (data.kind === "jsonld-pages" && !source.linkPrefix) return { source: null, why: "it does not say where its show pages are" };
+  if (PAGE_KINDS.includes(data.kind) && !source.linkPrefix) return { source: null, why: "it does not say where its show pages are" };
   return { source, why: "" };
 }
 
@@ -260,7 +262,7 @@ function isPublic(region, source) {
 }
 
 module.exports = {
-  GENERAL_KINDS, KNOWN_KINDS, STATUSES, NotValid,
+  GENERAL_KINDS, PAGE_KINDS, KNOWN_KINDS, STATUSES, NotValid,
   validRegion, regionIdFor, validRoom, roomKeyFor, milesBetween, assertInRegion, validSource, sourceIdFor,
   readableSource, codeConfig, loadConfig, isPublic,
 };
