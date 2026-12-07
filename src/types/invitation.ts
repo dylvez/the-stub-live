@@ -43,3 +43,30 @@ export interface ShowGroup {
   createdBy: string;
   createdAt: Timestamp;
 }
+
+/** One of a person's photos, as the people linked on a show see it. It always has a description. */
+export interface SharedPhoto {
+  url: string;
+  alt: string;
+  thumbUrl?: string;
+  caption?: string;
+  width?: number;
+  height?: number;
+}
+
+/**
+ * What one person shares of a night with the others on it (`showGroups/{id}/pages/{uid}`).
+ * A copy of a few fields of their own show, made by a Cloud Function. Never their private
+ * notes, saved links or the names they typed.
+ */
+export interface SharedPage {
+  /** Whose page this is. */
+  uid: string;
+  stubId: string;
+  rating?: number;
+  vibeRating?: Partial<Record<'energy' | 'crowd' | 'sound' | 'intimacy', number>>;
+  highlights?: string[];
+  standoutSong?: string;
+  writeUp?: string;
+  photos?: SharedPhoto[];
+}

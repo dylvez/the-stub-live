@@ -7,9 +7,14 @@ import { db, functions } from './config';
 // happen in Cloud Functions (functions/invitations.js); reading one is a plain fetch by its id.
 
 /** Make (or fetch again) the invitation for one typed name on one of my shows. Returns its id. */
-export async function createInvitation(stubId: string, name: string): Promise<string> {
-  const call = httpsCallable<{ stubId: string; name: string }, { inviteId: string }>(functions, 'createInvitation');
-  return (await call({ stubId, name })).data.inviteId;
+/**
+ * `share` is the choice made in the invite dialog: whether my rating, write-up and described
+ * photos of this show are shared with the people linked on it. It only takes effect if I have
+ * not already chosen on the show itself.
+ */
+export async function createInvitation(stubId: string, name: string, share = true): Promise<string> {
+  const call = httpsCallable<{ stubId: string; name: string; share: boolean }, { inviteId: string }>(functions, 'createInvitation');
+  return (await call({ stubId, name, share })).data.inviteId;
 }
 
 export async function cancelInvitation(inviteId: string): Promise<void> {

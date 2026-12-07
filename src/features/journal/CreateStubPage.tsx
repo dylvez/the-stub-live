@@ -286,7 +286,9 @@ export function CreateStubPage(): React.JSX.Element {
       if (data.companions) setCompanionsText(data.companions.join(', '));
       if (Array.isArray(data.companionLinks)) setCompanionLinks(data.companionLinks);
       if (data.narrative?.body) setNarrative(data.narrative.body);
-      if (data.visibility) setVisibility(data.visibility);
+      // "Friends only" never did anything and is no longer offered (D8). A show saved with it
+      // has always behaved as Private, and is shown as Private here.
+      if (data.visibility) setVisibility(data.visibility === 'friends' ? 'private' : data.visibility);
       if (data.photos?.length > 0) setExistingPhotos(data.photos);
       if (data.showDate) setExistingShowDate(data.showDate);
       if (data.genre) setGenre(data.genre);
@@ -1457,7 +1459,6 @@ export function CreateStubPage(): React.JSX.Element {
                 <div className="space-y-2">
                   {([
                     { value: 'public' as const, label: 'Public', desc: 'Anyone signed in can see this show' },
-                    { value: 'friends' as const, label: 'Friends Only', desc: 'Works like Private for now' },
                     { value: 'private' as const, label: 'Private', desc: 'Just for you' },
                   ]).map(({ value, label, desc }) => (
                     <button
@@ -1492,7 +1493,6 @@ export function CreateStubPage(): React.JSX.Element {
               <div className="space-y-2 mb-6" role="group" aria-label="Who can see this show">
                 {([
                   { value: 'public' as const, label: 'Public', desc: 'Anyone signed in can see this show' },
-                  { value: 'friends' as const, label: 'Friends Only', desc: 'Works like Private for now' },
                   { value: 'private' as const, label: 'Private', desc: 'Just for you' },
                 ]).map(({ value, label, desc }) => (
                   <button

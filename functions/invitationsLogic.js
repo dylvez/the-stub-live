@@ -16,6 +16,7 @@ const crypto = require("node:crypto");
 const path = require("node:path");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { spend, cleanText } = require("./shared");
+const { removeMember, mirrorPage } = require("./sharingLogic");
 
 const LIMITS = {
   /** Invitations one person may make in a day. */
@@ -126,7 +127,10 @@ async function createInvitation(tools, uid, input, callerName) {
       createdAt: Timestamp.fromMillis(now),
       expiresAt: Timestamp.fromMillis(now + LIMITS.daysOpen * DAY_MS),
     });
-    tx.update(stubRef, { companionLinks: [...links, { name, inviteId }] });
+    // D2: the person inviting shares their night with the people on the show, as the dialog
+    // says, unless they chose not to there or have already chosen on the show itself.
+    const share = typeof stub.shareWithGroup === "boolean" ? {} : { shareWithGroup: !(input && input.share === false) };
+    tx.update(stubRef, { companionLinks: [...links, { name, inviteId }], ...share });
   });
   return { inviteId, reused: false };
 }
@@ -337,6 +341,17 @@ async function acceptInvitation(tools, uid, input, callerName) {
       console.warn("acceptInvitation: the poster was not copied", err && err.message);
     }
   }
+  // What the inviter shares is copied now, before this returns, so it is there when the
+  // accepting person first opens their show. (The function that follows every write to a show
+  // would copy it a moment later; a moment later is too late for a first look.)
+  if (outcome.from) {
+    try {
+      const theirs = await db.doc(`stubs/${outcome.from.stubId}`).get();
+      if (theirs.exists) await mirrorPage(tools, outcome.from.stubId, undefined, theirs.data());
+    } catch (err) {
+      console.warn("acceptInvitation: the inviter's shared page was not copied yet", err && err.message);
+    }
+  }
   return { stubId: outcome.stubId, created: outcome.created };
 }
 
@@ -352,24 +367,9 @@ async function forgetPerson(tools, uid) {
 
   const groups = await db.collection("showGroups").where("members", "array-contains", uid).get();
   for (const doc of groups.docs) {
-    const group = doc.data();
-    const stubOf = { ...(group.stubOf || {}) };
-    delete stubOf[uid];
-    const members = (group.members || []).filter((m) => m !== uid);
-    for (const stubId of Object.values(stubOf)) {
-      const ref = db.doc(`stubs/${stubId}`);
-      const snap = await ref.get();
-      if (!snap.exists) continue;
-      const links = linksOf(snap.data());
-      const change = {};
-      // The typed name stays in `companions`; only the link to the person goes.
-      if (links.some((l) => l.uid === uid)) change.companionLinks = links.filter((l) => l.uid !== uid);
-      if (members.length < 2) change.groupId = tools.FieldValue.delete();
-      if (Object.keys(change).length > 0) await ref.update(change);
-    }
-    // A group of one is not a group.
-    if (members.length < 2) await doc.ref.delete();
-    else await doc.ref.update({ members, stubOf });
+    // Their page, their place, and the links to them on other people's shows. Their own shows
+    // are deleted with the rest of the account, so there is nothing of theirs to tidy here.
+    await removeMember(tools, doc, uid, { stubGone: true });
     done.groups += 1;
   }
 

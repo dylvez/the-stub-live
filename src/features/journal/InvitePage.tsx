@@ -184,7 +184,8 @@ export function InvitePage(): React.JSX.Element {
             <>
               <p className="text-stub-text">
                 You already have this show: {mine.artistName} at {mine.venueName}. Linking it changes nothing you
-                have written, rated or added. It only records that you and {from} were both there.
+                have written, rated or added. It records that you and {from} were both there, and lets you see
+                what {from} chose to share of the night. They see nothing of yours unless you switch on sharing.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" className={primaryButton} onClick={() => accept(mine.id)} disabled={working}>
@@ -200,7 +201,8 @@ export function InvitePage(): React.JSX.Element {
             <>
               <p className="text-stub-text">
                 It is added to your own shows with its setlist and poster, and starts as private. {from} is told
-                that you accepted. They do not see anything you add to it.
+                that you accepted. You can then see what {from} chose to share of the night. They see nothing
+                you add to your copy unless you switch on sharing for it.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" className={primaryButton} onClick={() => accept()} disabled={working}>

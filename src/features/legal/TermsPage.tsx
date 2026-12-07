@@ -39,6 +39,7 @@ export function TermsPage(): React.JSX.Element {
         <ul className={list}>
           <li>Break the law, or help anyone else to.</li>
           <li>Harass, threaten or impersonate anyone.</li>
+          <li>Invite anyone to a show except the people who were there with you, or who are going with you.</li>
           <li>Post spam, hateful material, or anything sexual involving minors.</li>
           <li>
             Try to get around the app's daily limits or security, copy the app's data in bulk, or use

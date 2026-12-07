@@ -138,6 +138,11 @@ function InviteDialog({ stub, person, onClose }: { stub: StubRecord; person: Per
   // Closing goes through the dialog itself, so it hands focus back before this is removed.
   const [open, setOpen] = useState(true);
   const [inviteId, setInviteId] = useState(person.inviteId ?? '');
+  // D2: sharing is on for the person inviting, said here, and theirs to switch off. Once they
+  // have chosen on the show itself, that choice stands and this dialog only reports it.
+  const chosen = typeof stub.shareWithGroup === 'boolean';
+  const [share, setShare] = useState(stub.shareWithGroup ?? true);
+  const sharing = chosen ? stub.shareWithGroup === true : share;
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState('');
   const [said, setSaid] = useState('');
@@ -154,7 +159,7 @@ function InviteDialog({ stub, person, onClose }: { stub: StubRecord; person: Per
     setWorking(true);
     setProblem('');
     try {
-      setInviteId(await createInvitation(stub.id, person.name));
+      setInviteId(await createInvitation(stub.id, person.name, share));
       setSaid('The link is ready.');
       // The button just pressed is replaced by the link; put focus on the link.
       requestAnimationFrame(() => field.current?.focus());
@@ -213,12 +218,28 @@ function InviteDialog({ stub, person, onClose }: { stub: StubRecord; person: Per
           Before they sign in, they see your name and the show: {stub.artistName} at {stub.venueName}
           {day ? `, ${day}` : ''}. Nothing else.
         </li>
+        <li>When they accept, the show is added to their own shows with its setlist and poster.</li>
         <li>
-          When they accept, the show is added to their own shows with its setlist and poster. They do not see
-          your rating, photos, write-up or notes.
+          {sharing
+            ? 'They also see your rating, scores, highlights, standout song, write-up and described photos of this show, because sharing is on.'
+            : 'They see nothing else of yours, because sharing is off.'}
+          {' '}They never see your private notes, your links, or the other names you typed.
         </li>
+        <li>What they add to their own copy stays theirs unless they choose to share it with you.</li>
         <li>The link works once and lasts 30 days. You can cancel it before it is used.</li>
       </ul>
+
+      {!link && !chosen && (
+        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3">
+          <input type="checkbox" className="h-6 w-6 shrink-0" checked={share} onChange={(e) => setShare(e.target.checked)} />
+          <span className="text-stub-text">Share my rating, write-up and described photos of this show with the people linked on it</span>
+        </label>
+      )}
+      {(link || chosen) && (
+        <p className="mt-3 text-sm text-stub-muted">
+          Sharing with the people on this show is {sharing ? 'on' : 'off'}. You can change it on the show’s page, under “People on this show”, once someone has accepted.
+        </p>
+      )}
 
       {!link && (
         <div className="mt-4">

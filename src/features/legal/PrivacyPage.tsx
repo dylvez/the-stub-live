@@ -59,12 +59,51 @@ export function PrivacyPage(): React.JSX.Element {
             <strong>Public:</strong> anyone signed in to The Stub Live can see the show, react to it and
             comment on it. Its photos can be seen by anyone who has their web address.
           </li>
-          <li><strong>Friends only:</strong> works like Private for now.</li>
         </ul>
         <p>
           Every show you add starts as private. You choose to make one public, and you can change it
-          later.
+          later. (An older choice, "Friends only", has been removed. It always worked like Private, and
+          shows saved with it are still private.)
         </p>
+      </LegalSection>
+
+      <LegalSection id="people-on-a-show" title="The people you went with">
+        <p>
+          You can type the names of the people you went to a show with. Those names are yours alone to
+          see. The app never contacts anyone: it sends no email or text message, and it never learns
+          anyone's address or phone number.
+        </p>
+        <ul className={list}>
+          <li>
+            <strong>Inviting someone:</strong> the app makes a link, and you send it yourself. Anyone
+            who has the link, signed in or not, sees your name and the show's artist, venue and date.
+            Nothing else. A link works once, lasts 30 days, and can be cancelled before it is used.
+          </li>
+          <li>
+            <strong>When they accept:</strong> the show is added to their own shows with its setlist and
+            poster, and your show and theirs are linked. Each of you can see that the other is on the
+            show. Nobody can read or change another person's show.
+          </li>
+          <li>
+            <strong>Sharing with the people on a show:</strong> a switch on each show, separate from
+            Private and Public. When it is on, the people linked on that show can see your rating,
+            scores, highlights, standout song, write-up and the photos you have described. They never
+            see your private notes, your links, or the names you typed. It is on for the person who
+            sends an invitation, who is told so and can switch it off, and off for the person who
+            accepts until they switch it on.
+          </li>
+          <li>
+            <strong>Leaving and removing:</strong> you can leave the people on a show at any time, and
+            you can remove someone who accepted an invitation you sent. Each person keeps their own copy
+            of the show. Switching sharing off, leaving or being removed stops the others seeing your
+            part of the show at once.
+          </li>
+          <li>
+            <strong>One limit, about photos:</strong> a photo is fetched by a long web address. Anyone
+            who has already opened a photo you shared can still reach it by that address afterwards, as
+            with photos on a public show, until you delete the photo.
+          </li>
+        </ul>
       </LegalSection>
 
       <LegalSection id="services" title="Other services the app uses">
@@ -127,9 +166,12 @@ export function PrivacyPage(): React.JSX.Element {
 
       <LegalSection id="how-long" title="How long it's kept">
         <p>
-          Until you delete it. Deleting a show deletes it and its photos. Deleting your account deletes
-          your shows, photos, profile, imports, playlists, venue notes and daily counts, your reactions
-          and comments on other people's shows, and your sign-in account. Google keeps the servers'
+          Until you delete it. Deleting a show deletes it and its photos, and takes you off the people
+          linked on it. Deleting your account deletes your shows, photos, profile, imports, playlists,
+          venue notes and daily counts, your reactions and comments on other people's shows, the
+          invitations you sent or used, your place among the people on any show, and your sign-in
+          account. A name that someone else typed for you on their own show stays, because they typed
+          it. Google keeps the servers'
           technical logs, which can include IP addresses, for a limited time.
         </p>
       </LegalSection>
@@ -139,6 +181,7 @@ export function PrivacyPage(): React.JSX.Element {
           <li><strong>Get a copy:</strong> Profile, then "Download my archive": your shows and notes in one file, and your photos a year at a time.</li>
           <li><strong>Delete your account:</strong> Profile, then "Delete my account". It can't be undone.</li>
           <li><strong>Change who sees a show:</strong> edit the show.</li>
+          <li><strong>Stop sharing with the people on a show, or leave them:</strong> open the show, and look under "People on this show".</li>
           <li><strong>Anything else</strong>, such as correcting something: see Contact below.</li>
         </ul>
       </LegalSection>

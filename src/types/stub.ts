@@ -192,6 +192,11 @@ export interface StubRecord {
   companionLinks?: CompanionLink[];
   /** The group of linked people this show belongs to, once anyone has accepted. */
   groupId?: string;
+  /**
+   * True when the owner shares their rating, write-up and described photos of this show with
+   * the people linked on it. Separate from `visibility`: a show can be private and shared.
+   */
+  shareWithGroup?: boolean;
 
   setlist?: StubSetlist;
   narrative?: StubNarrative;

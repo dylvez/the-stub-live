@@ -15,6 +15,7 @@ import { PhotoGallery } from './components/PhotoGallery';
 import { SetlistView } from './components/SetlistView';
 import { ShowArt } from './components/ShowCard';
 import { VideoList } from './components/VideoList';
+import { PeopleOnShow } from './components/PeopleOnShow';
 import { WhoCame } from './components/WhoCame';
 import { stubShowDate } from './lib/dates';
 import { festivalOf } from './lib/festival';
@@ -33,7 +34,8 @@ const VIBES = [
 
 const VISIBILITY_WORDS = {
   public: 'Public: anyone signed in can see this',
-  friends: 'Friends only',
+  // No longer offered. It never did anything: such a show has always behaved as Private.
+  friends: 'Private',
   private: 'Private: only you can see this',
 } as const;
 
@@ -244,7 +246,8 @@ export function ShowPage(): React.JSX.Element {
           <div className="mb-3 rounded-lg border border-stub-amber bg-stub-surface p-3">
             <p className="font-semibold text-stub-amber">This show is in your Showbook, linked with {justLinked}.</p>
             <p className="mt-1 text-sm text-stub-text">
-              It has the facts only. Your rating, photos and write-up are yours to add, and only you see them.
+              It has the facts only. Your rating, photos and write-up are yours to add, and only you see them
+              unless you switch on sharing below. What {justLinked} shared of the night is under “People on this show”.
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Link to={editLink} className={quietButton}>Add yours</Link>
@@ -339,6 +342,8 @@ export function ShowPage(): React.JSX.Element {
 
       {/* Other people's names are the owner's to see. A visitor to a public show is not shown them. */}
       {isOwner && <WhoCame stub={stub} editLink={editLink} />}
+      {/* What the people linked on this show chose to share of the night, on my own copy of it. */}
+      {isOwner && user && <PeopleOnShow stub={stub} me={user.uid} editLink={editLink} />}
 
       {highlights.length > 0 && (
         <section className="mt-5" aria-labelledby="highlights-heading">

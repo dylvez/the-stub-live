@@ -78,7 +78,8 @@ service cloud.firestore {
         let links = request.resource.data.get('links', []);
         let notes = request.resource.data.get('privateNotes', '');
         let coverage = request.resource.data.get('coveragePhotos', []);
-        return photos is list && photos.size() <= 60
+        return request.resource.data.get('shareWithGroup', false) is bool
+          && photos is list && photos.size() <= 60
           && coverage is list && coverage.size() <= 40
           && links is list && links.size() <= 20
           && notes is string && notes.size() <= 5000;
@@ -128,6 +129,16 @@ service cloud.firestore {
     match /showGroups/{groupId} {
       allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow write: if false;
+
+      // What each person shares of the night with the others: a copy of a few fields of their
+      // own show, made by a Cloud Function (functions/sharingLogic.js). The people in the
+      // group read these; nobody writes them from the app, and nobody reads another person's
+      // show itself.
+      match /pages/{userId} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/showGroups/$(groupId)).data.members;
+        allow write: if false;
+      }
     }
 
     // An invitation to add a show. Its id is a long random string sent as a link, so whoever
