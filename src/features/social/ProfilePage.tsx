@@ -13,6 +13,7 @@ import { useLocation } from '@/contexts/LocationContext';
 import { db } from '@/services/firebase/config';
 import { sortStubs } from '@/features/journal/lib/filters';
 import { useMyStubs } from '@/features/journal/useMyStubs';
+import { useAdmin } from '@/features/admin/useAdmin';
 import { THEMES, setTheme, useTheme } from '@/utils/theme';
 import type { SocialLinks } from '@/types';
 
@@ -28,6 +29,7 @@ const SOCIAL_PLATFORMS = [
 export function ProfilePage(): React.JSX.Element {
   const navigate = useNavigate();
   const { user, userData, signOut } = useAuth();
+  const { admin } = useAdmin();
   const { location: userLocation } = useLocation();
   const [isEditing, setIsEditing] = useState(false);
   const [editBio, setEditBio] = useState(userData?.bio ?? '');
@@ -280,6 +282,14 @@ export function ProfilePage(): React.JSX.Element {
           <Link to="/terms" className="text-stub-text underline underline-offset-4">Terms</Link>
         </p>
       </section>
+
+      {/* Shown only to people who look after the app's listings. */}
+      {admin && (
+        <p className="mt-6 border-t border-stub-border pt-6 text-sm text-stub-muted">
+          You look after this app's listings:{' '}
+          <Link to="/admin" className="inline-flex min-h-6 items-center text-stub-text underline underline-offset-4">open the admin</Link>.
+        </p>
+      )}
 
       {/* Sign out */}
       <div className="mt-6 pt-6 border-t border-stub-border">

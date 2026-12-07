@@ -6,6 +6,20 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Admins (docs/superpowers/specs/2026-12-06-region-admin-design.md). A person is an admin
+    // if admins/{their id} exists: the owner sees every region, an operator only the regions
+    // named on their record. Admin records are made by hand or by Cloud Functions, never
+    // from the app.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function adminRecord() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+    function adminOf(regionId) {
+      return isAdmin() && (adminRecord().role == 'owner' || regionId in adminRecord().regions);
+    }
+
     // A person's own record: home location, linked accounts, preferences. Theirs alone.
     // What others may see is in profiles/{userId}.
     match /users/{userId} {
@@ -143,6 +157,36 @@ service cloud.firestore {
     // How many Apple Music lookups each person has used today. Cloud Functions only.
     match /appleUsage/{userId} {
       allow read, write: if false;
+    }
+
+    // A person's own admin record, so the app knows whether to show them the admin. Nobody
+    // can read anyone else's, and nobody can write one from the app.
+    match /admins/{userId} {
+      allow get: if signedIn() && request.auth.uid == userId;
+      allow list, write: if false;
+    }
+
+    // Regions, their sources and each source's reads: for that region's admins to read.
+    // Written only by Cloud Functions. None of it holds anything about users.
+    match /regions/{regionId} {
+      allow read: if adminOf(regionId);
+      allow write: if false;
+
+      match /sources/{sourceId} {
+        allow read: if adminOf(regionId);
+        allow write: if false;
+
+        match /runs/{runId} {
+          allow read: if adminOf(regionId);
+          allow write: if false;
+        }
+      }
+    }
+
+    // What admins have changed. Read by the admins of the region a line is about.
+    match /adminLog/{entryId} {
+      allow read: if adminOf(resource.data.regionId);
+      allow write: if false;
     }
 
     // Venue notes: users can only read/write their own notes

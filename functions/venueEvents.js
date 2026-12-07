@@ -11,6 +11,7 @@ const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { ticketmasterKey, base, secretValue } = require("./services");
 const reader = require("./venueReader");
 const { ROOMS, SOURCES } = require("./venueSources");
+const { RICHMOND, recordRun } = require("./regionRunsLogic");
 
 if (getApps().length === 0) initializeApp();
 
@@ -179,19 +180,33 @@ async function store(db, sourceId, records, now) {
   return { written: writes.length, removed: stale.length };
 }
 
-/** Read every source and store what was found. Returns a summary per source. */
-async function refreshVenueEvents({ db, fetchImpl = fetch, tmKey = "", now = new Date(), sources = SOURCES, pauseMs = PAUSE_MS, log = console }) {
+/**
+ * Read every source and store what was found. Returns a summary per source.
+ * Each read's outcome is also kept for the admin's Health page (regionRunsLogic.js). Keeping
+ * that record is never allowed to stop the reading itself.
+ */
+async function refreshVenueEvents({ db, fetchImpl = fetch, tmKey = "", now = new Date(), sources = SOURCES, pauseMs = PAUSE_MS, log = console, region = RICHMOND, keepRuns = true }) {
   const { get } = politeFetcher(fetchImpl, { pauseMs });
   const summary = {};
+  const remember = async (source, outcome) => {
+    if (!keepRuns) return;
+    try {
+      await recordRun(db, { region, source, rooms: ROOMS, outcome, now, toTimestamp: (d) => Timestamp.fromDate(d) });
+    } catch (err) {
+      log.warn(`venue reader: ${source.id}: the run was not recorded: ${err.message}`);
+    }
+  };
   for (const source of sources) {
     try {
       const { records, notes } = await readSource(source, get, now, log);
       await linkActs(db, records, { key: tmKey, fetchImpl, now });
       const saved = await store(db, source.id, records, now);
       summary[source.id] = { shows: records.length, linkedActs: records.filter((r) => r.tmAttractionIds.length).length, ...notes, ...saved };
+      await remember(source, { records, notes });
     } catch (err) {
       summary[source.id] = { error: err.message };
       log.error(`venue reader: ${source.id} not read, keeping last read: ${err.message}`);
+      await remember(source, { error: err.message });
     }
   }
   log.log("venue reader:", JSON.stringify(summary));

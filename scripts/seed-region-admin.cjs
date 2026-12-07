@@ -1,0 +1,72 @@
+// Fills the LOCAL EMULATORS with made-up admin data, to try the admin screens by hand:
+// three test accounts (an owner, a Richmond operator, a visitor with no role), two regions, and
+// Richmond's sources with reads in every state the Health page can show.
+//
+//   npm run emulators            (in one terminal)
+//   node scripts/seed-region-admin.cjs
+//   npm run dev:emu              then open http://localhost:5199/admin
+//
+// It only ever talks to the emulators: the hosts are set here, and "demo-" projects cannot
+// reach real Firebase services. The accounts exist only in the Auth emulator.
+
+process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8686";
+process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || "127.0.0.1:9099";
+
+const { initializeApp } = require("../functions/node_modules/firebase-admin/lib/app/index.js");
+const { getFirestore, Timestamp } = require("../functions/node_modules/firebase-admin/lib/firestore/index.js");
+const { getAuth } = require("../functions/node_modules/firebase-admin/lib/auth/index.js");
+const { recordRun, RICHMOND } = require("../functions/regionRunsLogic.js");
+const { ROOMS, SOURCES } = require("../functions/venueSources.js");
+
+const ACCOUNTS = [
+  { uid: "seed-owner", email: "owner@example.test", displayName: "Test Owner", admin: { role: "owner", regions: [] } },
+  { uid: "seed-operator", email: "operator@example.test", displayName: "Test Operator", admin: { role: "operator", regions: ["richmond-va"] } },
+  { uid: "seed-visitor", email: "visitor@example.test", displayName: "Test Visitor", admin: null },
+];
+// Emulator-only. Not a real password for anything.
+const PASSWORD = "emulator-only-123";
+
+const HOUR = 3600 * 1000;
+const source = (id) => SOURCES.find((s) => s.id === id);
+const shows = (counts) => Object.entries(counts).flatMap(([venueKey, n]) => Array.from({ length: n }, () => ({ venueKey })));
+
+async function main() {
+  const app = initializeApp({ projectId: "demo-stub-live" });
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+  const now = Date.now();
+  const toTimestamp = (d) => Timestamp.fromDate(d);
+  const read = (id, hoursAgo, outcome) => recordRun(db, { source: source(id), rooms: ROOMS, outcome, now: new Date(now - hoursAgo * HOUR), toTimestamp });
+  const ok = (counts, notes = {}) => ({ records: shows(counts), notes: { pages: 20, unrecognised: 0, failed: 0, ...notes } });
+
+  for (const account of ACCOUNTS) {
+    await auth.deleteUser(account.uid).catch(() => undefined);
+    await auth.createUser({ uid: account.uid, email: account.email, password: PASSWORD, displayName: account.displayName, emailVerified: true });
+    if (account.admin) await db.doc(`admins/${account.uid}`).set(account.admin);
+  }
+
+  // One room far below its usual count, as The Camel was.
+  for (const h of [62, 50, 38, 26, 14]) await read("broadberry", h, ok({ broadberry: 21, richmondmusichall: 15, camel: 9 }));
+  await read("broadberry", 2, ok({ broadberry: 21, richmondmusichall: 15, camel: 1 }));
+  // Working.
+  for (const h of [38, 26, 14, 2]) await read("ember", h, ok({ ember: 13 }));
+  // The last read failed; the earlier shows are kept.
+  for (const h of [38, 26, 14]) await read("canalclub", h, ok({ canalclub: 22 }));
+  await read("canalclub", 2, { error: "503 for https://thecanalclub.com/" });
+  // Read, but pages were not recognised.
+  await read("gallery5", 14, ok({ gallery5: 11 }));
+  await read("gallery5", 2, ok({ gallery5: 4 }, { unrecognised: 7 }));
+  // Not read for days.
+  await read("reveler", 80, ok({ reveler: 32 }));
+
+  // A second region, in draft, that the operator is not named on.
+  const { id: _richmondId, ...richmondFields } = RICHMOND;
+  await db.doc("regions/norfolk-va").set({ ...richmondFields, name: "Norfolk", lat: 36.8508, lng: -76.2859, status: "draft" });
+
+  console.log("Seeded the emulators. Sign in on the emulator build with one of:");
+  for (const account of ACCOUNTS) console.log(`  ${account.email}  (${account.admin ? account.admin.role : "no role"})`);
+  console.log("The password is in this script.");
+  await app.delete();
+}
+
+main().catch((err) => { console.error(err); process.exit(1); });

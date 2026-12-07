@@ -7,6 +7,7 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import { LocationProvider } from '@/contexts/LocationContext';
 import { MyStubsProvider } from '@/features/journal/MyStubsProvider';
 import { RequireAuth } from '@/components/auth/RequireAuth';
+import { RequireAdmin } from '@/features/admin/RequireAdmin';
 
 import { PageUnavailable } from '@/components/layout/PageUnavailable';
 import { NotFound } from '@/components/layout/NotFound';
@@ -44,6 +45,8 @@ const AskStubPage = lazyPage(() => import('@/features/recommendations/AskStubPag
 const EventPage = lazyPage(() => import('@/features/event/EventPage').then((m) => m.EventPage));
 const TermsPage = lazyPage(() => import('@/features/legal/TermsPage').then((m) => m.TermsPage));
 const PrivacyPage = lazyPage(() => import('@/features/legal/PrivacyPage').then((m) => m.PrivacyPage));
+const AdminHomePage = lazyPage(() => import('@/features/admin/AdminHomePage').then((m) => m.AdminHomePage));
+const RegionHealthPage = lazyPage(() => import('@/features/admin/RegionHealthPage').then((m) => m.RegionHealthPage));
 
 /**
  * A page that starts afresh for each id. Without this, going from one artist straight to
@@ -101,6 +104,9 @@ export default function App(): React.JSX.Element {
               <Route path="/analytics" element={<Navigate to="/stubs/stats" replace />} />
               <Route path="/ask" element={<RequireAuth><AskStubPage /></RequireAuth>} />
               <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
+              {/* The admin: for admins only; anyone else sees "Page not found". */}
+              <Route path="/admin" element={<RequireAdmin><AdminHomePage /></RequireAdmin>} />
+              <Route path="/admin/:regionId" element={<RequireAdmin><RegionHealthPage /></RequireAdmin>} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
