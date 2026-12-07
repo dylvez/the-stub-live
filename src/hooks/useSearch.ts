@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useListingFixes } from './useListingFixes';
+import { applyFixes } from '@/services/api/listingFixes';
 import { isTicketmasterConfigured, isSetlistFmConfigured, isBandsintownConfigured, isSeatGeekConfigured, isEventbriteConfigured } from '@/services/api/config';
 import { useLocation } from '@/contexts/LocationContext';
 import { searchEvents, searchAttractions, searchVenues as searchTmVenues, parseTmEvents, mapTmAttractionToArtistData, mapTmVenueToVenueData } from '@/services/api/ticketmaster';
@@ -259,7 +261,11 @@ export function useSearch(query: string, debounceMs = 300): UseSearchReturn {
     };
   }, [query, debounceMs, userLocation]);
 
-  return { artists, venues, events, eventArtists, eventVenues, isSearching, error };
+  // Fixes made in the admin: hidden shows taken out, others marked sold out or cancelled.
+  const fixes = useListingFixes();
+  const shownEvents = useMemo(() => applyFixes(events, fixes), [events, fixes]);
+
+  return { artists, venues, events: shownEvents, eventArtists, eventVenues, isSearching, error };
 }
 
 /** Dedupe venues by normalized name + city, merging data from multiple sources */

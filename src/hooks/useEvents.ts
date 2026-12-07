@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { isTicketmasterConfigured, isSeatGeekConfigured, isEventbriteConfigured, DEFAULT_RADIUS_MILES } from '@/services/api/config';
 import { useLocation } from '@/contexts/LocationContext';
 import { searchEvents, parseTmEvents } from '@/services/api/ticketmaster';
@@ -9,6 +9,8 @@ import { cacheGet, cacheSet, CacheTTL } from '@/services/api/cache';
 import { mergeArtistData, mergeVenueData } from '@/utils/entityMerge';
 import { trackImageUrl, isDuplicateImage, resetImageTracker } from '@/utils/artistImage';
 import { useImageEnrichment } from './useImageEnrichment';
+import { useListingFixes } from './useListingFixes';
+import { applyFixes } from '@/services/api/listingFixes';
 import type { EventData, ArtistData, VenueData } from '@/types';
 
 export interface UseEventsOptions {
@@ -481,8 +483,12 @@ export function useEvents(options: UseEventsOptions = {}): UseEventsReturn {
 
   useImageEnrichment(artists, handleImageFound, !isLoading);
 
+  // Fixes made in the admin: hidden shows taken out, others marked sold out or cancelled.
+  const fixes = useListingFixes();
+  const shownEvents = useMemo(() => applyFixes(events, fixes), [events, fixes]);
+
   return {
-    events,
+    events: shownEvents,
     artists,
     venues,
     isLoading,

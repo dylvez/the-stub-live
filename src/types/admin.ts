@@ -114,3 +114,15 @@ export interface SourcePreview {
   pagesRead: number;
   unrecognised: number;
 }
+
+/** A show an admin may fix: one read from a venue's website, or one of Ticketmaster's. */
+export interface FixableShow {
+  /** The app's id for the show: vv-… or tm-…. */
+  eventId: string;
+  title: string;
+  venueName: string;
+  start: Date;
+  /** Where the listing comes from, in words. */
+  from: string;
+}
+

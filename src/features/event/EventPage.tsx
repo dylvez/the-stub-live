@@ -12,6 +12,9 @@ import { BrandedSpinner } from '@/components/ui/BrandedSpinner';
 import { ShowbookButton } from '@/features/journal/components/ShowbookButton';
 import { prefillFromEvent } from '@/utils/showPrefill';
 import { useEvent } from '@/hooks/useEvent';
+import { useListingFixes } from '@/hooks/useListingFixes';
+import { applyFix } from '@/services/api/listingFixes';
+import { FixThisListing } from '@/features/admin/FixThisListing';
 import { useTicketLookup } from '@/hooks/useTicketLookup';
 import { isTicketPurchaseUrl } from '@/utils/ticketUrl';
 import { formatPriceRange } from '@/utils/formatPrice';
@@ -46,7 +49,12 @@ function toDate(ts: unknown): Date {
 export function EventPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { event, artist, venue, supportActNames, isLoading, error } = useEvent(id);
+  const { event: listedEvent, artist, venue, supportActNames, isLoading, error } = useEvent(id);
+  // A fix made in the admin: the show hidden, or marked sold out or cancelled.
+  const listingFixes = useListingFixes();
+  const listingFix = listedEvent ? listingFixes.get(listedEvent.id) : undefined;
+  const hiddenByAdmin = !!listingFix?.hidden;
+  const event = listedEvent && !hiddenByAdmin ? applyFix(listedEvent, listingFix) : listedEvent;
   const [briefing, setBriefing] = useState<AiEventBriefing | null>(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
   const [shareStatus, setShareStatus] = useState('');
@@ -88,6 +96,20 @@ export function EventPage(): React.JSX.Element {
       <div className="flex items-center justify-center h-64">
         <BrandedSpinner size={32} />
       </div>
+    );
+  }
+
+  if (hiddenByAdmin) {
+    return (
+      <>
+        <Helmet><title>Show no longer listed — The Stub Live</title></Helmet>
+        <EmptyState
+          pageHeading
+          title="This show is no longer listed."
+          description="It was taken down because it was a duplicate, a private event, or not a show."
+          action={{ label: 'Back to Discovery', to: '/' }}
+        />
+      </>
     );
   }
 
@@ -215,20 +237,27 @@ export function EventPage(): React.JSX.Element {
           </div>
         )}
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          {/* Sold out: the venue's page stays reachable, but no longer as the main "Tickets" button. */}
+          {/* Sold out or cancelled: the ticket page stays reachable, but no longer as the main "Tickets" button. */}
           {hasTicketUrl && resolvedTicketUrl && (
-            <Button variant={event.soldOut ? 'secondary' : 'primary'} size="md"
+            <Button variant={event.soldOut || isCancelled ? 'secondary' : 'primary'} size="md"
               href={resolvedTicketUrl} target="_blank" rel="noopener noreferrer"
               icon={<Ticket className="w-4 h-4" aria-hidden="true" />}
             >
-              {event.soldOut ? "Venue's ticket page" : ticketButtonLabel(event)}
+              {event.soldOut || isCancelled ? 'Ticket page' : ticketButtonLabel(event)}
             </Button>
           )}
           <ShowbookButton show={prefillFromEvent(event, artist, venue)} />
         </div>
+        <FixThisListing event={event} venue={venue} title={artist?.name ?? 'Show'} />
+        {isCancelled && (
+          <p className="mb-2 text-sm text-stub-text">
+            This show is cancelled.
+            {hasTicketUrl && resolvedTicketUrl ? ' Its ticket page is linked in case you have tickets.' : ''}
+          </p>
+        )}
         {event.soldOut && !isCancelled && (
           <p className="mb-2 text-sm text-stub-muted">
-            The venue lists this show as sold out.
+            {listingFix?.soldOut ? 'This show is sold out.' : 'The venue lists this show as sold out.'}
             {hasTicketUrl && resolvedTicketUrl ? ' Its ticket page is linked in case that changes.' : ''}
           </p>
         )}

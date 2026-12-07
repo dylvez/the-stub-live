@@ -6,12 +6,13 @@ import { canSee, getRegion } from '@/services/firebase/admin';
 import type { AdminRecord, Region } from '@/types/admin';
 import { useAdmin } from './useAdmin';
 
-export type RegionTab = 'health' | 'sources' | 'rooms' | 'log' | 'settings';
+export type RegionTab = 'health' | 'sources' | 'rooms' | 'listings' | 'log' | 'settings';
 
 const TABS: { tab: RegionTab; label: string; path: string; ownerOnly?: boolean }[] = [
   { tab: 'health', label: 'Health', path: '' },
   { tab: 'sources', label: 'Sources', path: '/sources' },
   { tab: 'rooms', label: 'Rooms', path: '/rooms' },
+  { tab: 'listings', label: 'Listings', path: '/listings' },
   { tab: 'log', label: 'Log', path: '/log' },
   { tab: 'settings', label: 'Settings', path: '/settings', ownerOnly: true },
 ];

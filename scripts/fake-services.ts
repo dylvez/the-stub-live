@@ -236,6 +236,15 @@ createServer(async (request, response) => {
     delete rest.apikey;
     remember({ service: 'ticketmaster', path: url.pathname.slice('/ticketmaster'.length), query: rest, keyOk });
     if (!keyOk) { json(401, { error: 'bad key' }); return; }
+    // One made-up show by id, at a place in Norfolk, for trying a listing fix in the emulator.
+    const one = /^\/ticketmaster\/discovery\/v2\/events\/([A-Za-z0-9_-]+)\.json$/.exec(url.pathname);
+    if (one) {
+      if (one[1] !== 'StandIn1') { json(404, { errors: [{ detail: 'Resource not found' }] }); return; }
+      const day = new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10);
+      json(200, { id: 'StandIn1', name: 'A Made-Up Touring Band', dates: { start: { localDate: day, dateTime: `${day}T01:00:00Z` } },
+        _embedded: { venues: [{ id: 'StandInVenue', name: 'The Stand-In Arena', location: { latitude: '36.8500', longitude: '-76.2900' } }] } });
+      return;
+    }
     json(200, { _embedded: { events: [] } });
     return;
   }

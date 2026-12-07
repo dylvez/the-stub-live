@@ -3,7 +3,8 @@
 
 import { Timestamp, collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { db } from './config';
-import type { AdminRecord, LogLine, Region, Room, SourceInfo, SourceRoom, SourceRun, SourceStatus, TrialShow } from '@/types/admin';
+import type { AdminRecord, FixableShow, LogLine, Region, Room, SourceInfo, SourceRoom, SourceRun, SourceStatus, TrialShow } from '@/types/admin';
+import { toFix, type ListingFix } from '@/services/api/listingFixes';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
@@ -152,3 +153,23 @@ export async function listRuns(regionId: string, sourceId: string, howMany = 8):
     }];
   });
 }
+
+/** The fixes in force in a region, soonest show first. */
+export async function listFixes(regionId: string): Promise<ListingFix[]> {
+  const snap = await getDocs(query(collection(db, 'eventFixes'), where('regionId', '==', regionId), where('until', '>=', Timestamp.now())));
+  return snap.docs
+    .flatMap((d) => { const fix = toFix(d.id, d.data()); return fix ? [fix] : []; })
+    .sort((a, b) => a.show.start.getTime() - b.show.start.getTime());
+}
+
+/** The region's upcoming shows read from venues' own websites, soonest first. */
+export async function listRegionShows(regionId: string): Promise<FixableShow[]> {
+  const since = Timestamp.fromMillis(Date.now() - 6 * 3600 * 1000);
+  const snap = await getDocs(query(collection(db, 'venueEvents'), where('regionId', '==', regionId), where('start', '>=', since), orderBy('start'), limit(800)));
+  return snap.docs.flatMap((d): FixableShow[] => {
+    const data = d.data();
+    if (!(data.start instanceof Timestamp)) return [];
+    return [{ eventId: `vv-${d.id}`, title: text(data.title) || d.id, venueName: text(data.venueName), start: data.start.toDate(), from: text(data.sourceLabel) || 'a venue\u2019s website' }];
+  });
+}
+

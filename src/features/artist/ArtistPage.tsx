@@ -375,9 +375,10 @@ export function ArtistPage(): React.JSX.Element {
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          {/* A sold-out show gets a label, not a Tickets button. */}
-                          {event.soldOut && <Badge variant="amber">Sold out</Badge>}
-                          {!event.soldOut && event.ticketUrl && (
+                          {/* A cancelled or sold-out show gets a label, not a Tickets button. */}
+                          {event.status === 'cancelled' && <Badge variant="coral">Cancelled</Badge>}
+                          {event.status !== 'cancelled' && event.soldOut && <Badge variant="amber">Sold out</Badge>}
+                          {event.status !== 'cancelled' && !event.soldOut && event.ticketUrl && (
                             <span onClick={(e) => e.stopPropagation()}>
                               <Button variant="tinted" tintColor="amber" shape="pill" size="sm"
                                 href={event.ticketUrl} target="_blank" rel="noopener noreferrer"

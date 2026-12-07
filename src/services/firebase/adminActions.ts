@@ -72,6 +72,21 @@ export async function removeRoomPicture(regionId: string, roomKey: string): Prom
   await call<{ regionId: string; roomKey: string }, unknown>('removeRoomPicture')({ regionId, roomKey });
 }
 
+export interface FixInput {
+  hidden: boolean;
+  soldOut: boolean;
+  cancelled: boolean;
+  reason: string;
+}
+
+export async function setListingFix(regionId: string, eventId: string, fix: FixInput): Promise<void> {
+  await call<{ regionId: string; eventId: string; fix: FixInput }, unknown>('setListingFix')({ regionId, eventId, fix });
+}
+
+export async function removeListingFix(regionId: string, eventId: string): Promise<void> {
+  await call<{ regionId: string; eventId: string }, unknown>('removeListingFix')({ regionId, eventId });
+}
+
 /** "Try it". Returns what was found, or { problem } in words when the page could not be read. */
 export async function previewSource(regionId: string, url: string, linkPrefix: string): Promise<SourcePreview | { problem: string }> {
   return (await call<{ regionId: string; url: string; linkPrefix: string }, SourcePreview | { problem: string }>('previewSource')({ regionId, url, linkPrefix })).data;

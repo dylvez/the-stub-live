@@ -10,6 +10,8 @@ const { requireUser, spend, APP_CHECK, noteAppCheck } = require("./shared");
 const logic = require("./regionAdminLogic");
 const { previewSource } = require("./sourcePreviewLogic");
 const pictures = require("./roomPictureLogic");
+const fixes = require("./listingFixLogic");
+const { ticketmasterKey, base, secretValue } = require("./services");
 const { publicHttpsUrl, guardedFetch, testOrigins, AddressRefused } = require("./urlGuard");
 const { politeFetcher, placeShows, clearShows } = require("./venueEvents");
 const reader = require("./venueReader");
@@ -79,6 +81,29 @@ exports.setRoomPicture = onCall({ ...APP_CHECK, ...BASE, memory: "512MiB", timeo
 exports.removeRoomPicture = onCall({ ...APP_CHECK, ...BASE, timeoutSeconds: 120 }, async (request) => {
   noteAppCheck(request, "removeRoomPicture");
   return run("removeRoomPicture", request, (db, uid, data) => pictures.removeRoomPicture({ db, bucket: getStorage().bucket() }, uid, data, deps()));
+});
+
+/** Ticketmaster's record of one show, or null when it has none. Throws when it does not answer. */
+async function lookUpTicketmaster(tmId) {
+  const key = secretValue(ticketmasterKey);
+  if (!key) throw new Error("TICKETMASTER_API_KEY is not set");
+  const url = new URL(`${base("TICKETMASTER_API_BASE")}/discovery/v2/events/${encodeURIComponent(tmId)}.json`);
+  url.searchParams.set("apikey", key);
+  const res = await fetch(url.toString(), { signal: AbortSignal.timeout(10000) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Ticketmaster answered ${res.status}`);
+  return res.json();
+}
+
+// Fixing one listing: hide a show, or mark it sold out or cancelled.
+exports.setListingFix = onCall({ ...APP_CHECK, ...BASE, secrets: [ticketmasterKey] }, async (request) => {
+  noteAppCheck(request, "setListingFix");
+  return run("setListingFix", request, (db, uid, data) => fixes.setListingFix(db, uid, data, { ...deps(), lookUpTicketmaster }));
+});
+
+exports.removeListingFix = onCall({ ...APP_CHECK, ...BASE }, async (request) => {
+  noteAppCheck(request, "removeListingFix");
+  return run("removeListingFix", request, (db, uid, data) => fixes.removeListingFix(db, uid, data, deps()));
 });
 
 /** Why a page could not be read, in words for the admin. Never the site's own error text. */

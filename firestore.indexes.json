@@ -80,6 +80,14 @@
       ]
     },
     {
+      "collectionGroup": "eventFixes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "regionId", "order": "ASCENDING" },
+        { "fieldPath": "until", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "adminLog",
       "queryScope": "COLLECTION",
       "fields": [

@@ -226,6 +226,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // A fix to one listing, made in the admin: a show hidden, or marked sold out or cancelled.
+    // Public, because the app applies fixes itself (Ticketmaster's shows are fetched by each
+    // visitor's browser). It never says who made it. Written only by Cloud Functions.
+    match /eventFixes/{eventId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // What admins have changed. Read by the admins of the region a line is about.
     match /adminLog/{entryId} {
       allow read: if adminOf(resource.data.regionId);

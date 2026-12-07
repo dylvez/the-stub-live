@@ -16,6 +16,8 @@ import type { ShowPrefill } from '@/features/journal/lib/showbookLink';
 import { prefillFromEvent } from '@/utils/showPrefill';
 import { Card, Badge, Button, EmptyState, SectionHeader } from '@/components/ui';
 import { useVenue } from '@/hooks/useVenue';
+import { useListingFixes } from '@/hooks/useListingFixes';
+import { applyFixes } from '@/services/api/listingFixes';
 import { useEvents } from '@/hooks/useEvents';
 import { isSetlistFmConfigured, isGoogleMapsConfigured } from '@/services/api/config';
 import { fetchVenueContact, PHOTOS_AT_FIRST, type PlacesContact } from '@/services/api/places';
@@ -32,6 +34,8 @@ export function VenuePage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { venue, isLoading, error: venueError, retry } = useVenue(id);
+  // Shows found in other pages' caches have not had the admin's fixes applied yet.
+  const listingFixes = useListingFixes();
 
   // Upcoming events from APIs (may miss cross-source events)
   const { events: apiEvents, artists: apiArtists } = useEvents({ venueId: id });
@@ -195,7 +199,7 @@ export function VenuePage(): React.JSX.Element {
   }
 
   const now = new Date();
-  const upcomingEvents = allEvents
+  const upcomingEvents = applyFixes(allEvents, listingFixes)
     .filter((e) => e.date.toDate() > now)
     .sort((a, b) => a.date.toDate().getTime() - b.date.toDate().getTime());
 
@@ -661,8 +665,9 @@ function EventRow({
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           {/* A sold-out show gets a label, not a Tickets button. */}
-          {!isPast && event.soldOut && <Badge variant="amber">Sold out</Badge>}
-          {!isPast && !event.soldOut && event.ticketUrl && (
+          {!isPast && event.status === 'cancelled' && <Badge variant="coral">Cancelled</Badge>}
+          {!isPast && event.status !== 'cancelled' && event.soldOut && <Badge variant="amber">Sold out</Badge>}
+          {!isPast && event.status !== 'cancelled' && !event.soldOut && event.ticketUrl && (
             <span onClick={(e) => e.stopPropagation()}>
               <Button variant="tinted" tintColor="amber" shape="pill" size="sm"
                 href={event.ticketUrl} target="_blank" rel="noopener noreferrer"
