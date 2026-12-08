@@ -7,9 +7,15 @@
 // Any other source that is read (on trial, or in a draft region) has them in trialEvents,
 // which only that region's admins can read.
 //
-// Manners: names itself in every request, honours robots.txt, waits between requests to the
-// same site, reads at most MAX_PAGES pages per site and MAX_BYTES per page. A site that fails
-// keeps the shows read last time; only a successful read replaces them.
+// Manners: names itself in every request, honours robots.txt, asks one site for one page at a
+// time and waits between requests to it, reads at most MAX_PAGES pages per site and MAX_BYTES
+// per page. A site that fails keeps the shows read last time; only a successful read replaces
+// them.
+//
+// Sources are read side by side, up to SOURCES_AT_ONCE at a time, so a run takes about as long
+// as its slowest site rather than all of them added up. The pacing is per site, so two sources
+// on one site still take turns. A source still reading after READ_BUDGET_MS is stopped and keeps
+// its last read, so one slow site cannot use up the run's time limit.
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { getApps, initializeApp } = require("firebase-admin/app");
@@ -28,6 +34,11 @@ const MAX_PAGES = 80;
 const MAX_BYTES = 2_000_000;
 const ACT_LOOKUPS_PER_RUN = 30;
 const RECHECK_MISSES_DAYS = 14;
+const SOURCES_AT_ONCE = 6;
+/** Time a source may spend reading pages: the run's 9-minute limit, less two for storing. */
+const READ_BUDGET_MS = 7 * 60 * 1000;
+/** Time between Ticketmaster lookups, across every source: four a second, under its five. */
+const TM_SPACING_MS = 250;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -49,23 +60,38 @@ function failureWords(err) {
 
 /**
  * A fetcher that paces requests per site and asks robots.txt first. A dropped connection is
- * tried once more.
+ * tried once more. Safe to share between sources read at the same time: each site is asked for
+ * one page at a time, in the order asked, at least pauseMs apart.
  */
 function politeFetcher(fetchImpl = fetch, { pauseMs = PAUSE_MS } = {}) {
   const lastAt = new Map();
-  const robots = new Map();
+  const turns = new Map(); // site -> the request before this one, settled or not
+  const robots = new Map(); // site -> its robots.txt, being read or read
 
-  /** One request, paced. Throws on a refused address, a dropped connection, or a time-out. */
+  /**
+   * One request, paced, with its body read. Waits for the site's previous request to finish,
+   * then for the pause since that one started. Throws on a refused address, a dropped
+   * connection, or a time-out.
+   */
   async function request(url) {
     const origin = new URL(url).origin;
-    const wait = (lastAt.get(origin) || 0) + pauseMs - Date.now();
-    if (wait > 0) await sleep(wait);
-    lastAt.set(origin, Date.now());
-    return fetchImpl(url, {
-      headers: { "User-Agent": AGENT, Accept: "text/html,application/json;q=0.9,*/*;q=0.5" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(15000),
-    });
+    const before = turns.get(origin) || Promise.resolve();
+    let done;
+    turns.set(origin, new Promise((resolve) => { done = resolve; }));
+    await before;
+    try {
+      const wait = (lastAt.get(origin) || 0) + pauseMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      lastAt.set(origin, Date.now());
+      const res = await fetchImpl(url, {
+        headers: { "User-Agent": AGENT, Accept: "text/html,application/json;q=0.9,*/*;q=0.5" },
+        redirect: "follow",
+        signal: AbortSignal.timeout(15000),
+      });
+      return { ok: res.ok, status: res.status, text: res.ok ? await res.text() : "" };
+    } finally {
+      done();
+    }
   }
 
   async function raw(url) {
@@ -83,19 +109,14 @@ function politeFetcher(fetchImpl = fetch, { pauseMs = PAUSE_MS } = {}) {
       }
     }
     if (!res.ok) throw new Error(`${res.status} for ${url}`);
-    const text = await res.text();
-    if (text.length > MAX_BYTES) throw new Error(`too large: ${url}`);
-    return text;
+    if (res.text.length > MAX_BYTES) throw new Error(`too large: ${url}`);
+    return res.text;
   }
 
   async function allowed(url) {
     const { origin, pathname, search } = new URL(url);
-    if (!robots.has(origin)) {
-      let txt = "";
-      try { txt = await raw(`${origin}/robots.txt`); } catch { txt = ""; }
-      robots.set(origin, txt);
-    }
-    return reader.robotsAllows(robots.get(origin), pathname + search);
+    if (!robots.has(origin)) robots.set(origin, raw(`${origin}/robots.txt`).catch(() => ""));
+    return reader.robotsAllows(await robots.get(origin), pathname + search);
   }
 
   return {
@@ -107,32 +128,42 @@ function politeFetcher(fetchImpl = fetch, { pauseMs = PAUSE_MS } = {}) {
 }
 
 /**
- * Every show one source lists, as records. Throws if its listing page cannot be read.
- *   where: { region, rooms, allowOrigins } - the region the source belongs to (its id and time
- *   zone), that region's rooms by key, and any stand-in site allowed on the local emulator.
+ * Every show one source lists, as records. Throws if its listing page cannot be read, or if it
+ * is still reading at `stopAt`.
+ *   where: { region, rooms, allowOrigins, stopAt } - the region the source belongs to (its id
+ *   and time zone), that region's rooms by key, any stand-in site allowed on the local
+ *   emulator, and the time (ms) by which it must be done reading.
  */
 async function readSource(source, get, now, log = console, where = {}) {
-  const { region = {}, rooms = {}, allowOrigins = [] } = where;
+  const { region = {}, rooms = {}, allowOrigins = [], stopAt = Infinity } = where;
   const timeZone = region.timeZone;
+  const started = Date.now();
+  const read = async (url) => {
+    if (Date.now() >= stopAt) {
+      const minutes = Math.max(1, Math.round((Date.now() - started) / 60000));
+      throw new Error(`stopped after ${minutes} minute${minutes === 1 ? "" : "s"} with pages still to read, so the last read is kept`);
+    }
+    return get(url);
+  };
   const raws = [];
   const notes = { pages: 0, unrecognised: 0, failed: 0 };
 
   if (source.kind === "squarespace") {
     for (const url of source.listUrls) {
-      const json = JSON.parse(await get(url));
+      const json = JSON.parse(await read(url));
       raws.push(...reader.fromSquarespace(json, url));
       notes.pages += 1;
     }
   } else if (source.kind === "jsonld-list") {
     for (const url of source.listUrls) {
-      const html = await get(url);
+      const html = await read(url);
       notes.pages += 1;
       raws.push(...reader.extractJsonLd(html).filter(reader.isEvent).map((x) => reader.fromJsonLd(x, url, timeZone)).filter(Boolean));
     }
   } else if (source.kind === "jsonld-pages" || source.kind === "reveler" || source.kind === "event-data") {
     const links = new Map();
     for (const url of source.listUrls) {
-      const html = await get(url);
+      const html = await read(url);
       notes.pages += 1;
       if (source.kind === "reveler") {
         for (const tile of reader.revelerCalendar(html, url)) links.set(tile.link, tile.image);
@@ -149,8 +180,9 @@ async function readSource(source, get, now, log = console, where = {}) {
       }
     }
     for (const [link, image] of [...links].slice(0, MAX_PAGES)) {
+      if (Date.now() >= stopAt) await read(link); // throws: out of time ends the whole source
       try {
-        const html = await get(link);
+        const html = await read(link);
         notes.pages += 1;
         if (source.kind === "reveler") {
           const raw = reader.fromRevelerPage(html, link, image, timeZone);
@@ -181,8 +213,42 @@ async function readSource(source, get, now, log = console, where = {}) {
   return { records: [...records.values()], notes };
 }
 
+/**
+ * Asks Ticketmaster for an act's id by exact name, for every source in a run. Lookups are
+ * spaced across all sources together, and an act asked for twice in a run (two venues listing
+ * one show) is asked once. Answers a `tm-` id, null when Ticketmaster has no such act, or
+ * undefined when it did not answer properly (busy, failing, or slow): that is asked again next
+ * run rather than stored as a miss.
+ */
+function actLookup({ key, fetchImpl = fetch, spacingMs = TM_SPACING_MS }) {
+  const asked = new Map();
+  let nextAt = 0;
+  async function ask(k, name) {
+    const at = Math.max(Date.now(), nextAt);
+    nextAt = at + spacingMs;
+    if (at > Date.now()) await sleep(at - Date.now());
+    try {
+      const url = new URL(`${base("TICKETMASTER_API_BASE")}/discovery/v2/attractions.json`);
+      url.searchParams.set("apikey", key);
+      url.searchParams.set("keyword", name);
+      url.searchParams.set("size", "10");
+      const res = await fetchImpl(url.toString(), { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) return undefined;
+      const data = await res.json();
+      const hit = (data?._embedded?.attractions ?? []).find((a) => reader.actKey(a.name) === k);
+      return hit ? `tm-${hit.id}` : null;
+    } catch {
+      return undefined;
+    }
+  }
+  return (k, name) => {
+    if (!asked.has(k)) asked.set(k, ask(k, name));
+    return asked.get(k);
+  };
+}
+
 /** Ticketmaster's id for each headliner, from a stored answer or one lookup by exact name. */
-async function linkActs(db, records, { key, fetchImpl = fetch, limit = ACT_LOOKUPS_PER_RUN, now = new Date() }) {
+async function linkActs(db, records, { lookUp = null, limit = ACT_LOOKUPS_PER_RUN, now = new Date() }) {
   const wanted = new Map();
   for (const rec of records) {
     const k = reader.actKey(rec.headliner);
@@ -196,26 +262,12 @@ async function linkActs(db, records, { key, fetchImpl = fetch, limit = ACT_LOOKU
     const stored = snap.exists ? snap.data() : null;
     const stale = stored && !stored.tmId && now.getTime() - stored.checkedAt.toMillis() > RECHECK_MISSES_DAYS * 86400000;
     if (stored && !stale) { answers.set(k, stored.tmId || null); continue; }
-    if (!key || lookups >= limit) continue;
+    if (!lookUp || lookups >= limit) continue;
     lookups += 1;
-    let tmId = null;
-    try {
-      const url = new URL(`${base("TICKETMASTER_API_BASE")}/discovery/v2/attractions.json`);
-      url.searchParams.set("apikey", key);
-      url.searchParams.set("keyword", name);
-      url.searchParams.set("size", "10");
-      const res = await fetchImpl(url.toString(), { signal: AbortSignal.timeout(10000) });
-      if (res.ok) {
-        const data = await res.json();
-        const hit = (data?._embedded?.attractions ?? []).find((a) => reader.actKey(a.name) === k);
-        tmId = hit ? `tm-${hit.id}` : null;
-      }
-    } catch {
-      continue; // try again next run
-    }
+    const tmId = await lookUp(k, name);
+    if (tmId === undefined) continue; // try again next run
     answers.set(k, tmId);
     await ref.set({ name: name.slice(0, 160), tmId, checkedAt: Timestamp.fromDate(now) });
-    await sleep(250);
   }
   for (const rec of records) {
     const tmId = answers.get(reader.actKey(rec.headliner));
@@ -279,20 +331,44 @@ async function placeShows(db, sourceId, isLive) {
   return existing.size;
 }
 
+/** Run `work` on every item, at most `limit` at a time. `work` must not throw. */
+async function atMost(limit, items, work) {
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const i = next++;
+      await work(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, lane));
+}
+
 /**
- * Read every source of every region and store what was found. Returns a summary per source.
- * Each read's outcome is also kept for the admin's Health page (regionRunsLogic.js). Keeping
- * that record is never allowed to stop the reading itself.
+ * Read every source of every region and store what was found. Returns a summary per source,
+ * in the order the sources were listed. Each read's outcome is also kept for the admin's
+ * Health page (regionRunsLogic.js). Keeping that record is never allowed to stop the reading
+ * itself.
  *   config: what to read, as loadConfig() gives it. Loaded from the database when not given.
  *   lookup: how host names are resolved for the address guard (tests pass their own).
+ *   atOnce, readBudgetMs, tmSpacingMs: how many sources at a time, how long each may read,
+ *   and the time between Ticketmaster lookups (tests pass their own).
  */
-async function refreshVenueEvents({ db, fetchImpl = fetch, tmKey = "", now = new Date(), config = null, pauseMs = PAUSE_MS, log = console, keepRuns = true, lookup, allowOrigins = testOrigins() }) {
+async function refreshVenueEvents({ db, fetchImpl = fetch, tmKey = "", now = new Date(), config = null, pauseMs = PAUSE_MS, log = console, keepRuns = true, lookup, allowOrigins = testOrigins(), atOnce = SOURCES_AT_ONCE, readBudgetMs = READ_BUDGET_MS, tmSpacingMs = TM_SPACING_MS }) {
+  const startedAt = Date.now();
   const guarded = guardedFetch(fetchImpl, { lookup, allowOrigins });
   const { get } = politeFetcher(guarded, { pauseMs });
+  const lookUp = tmKey ? actLookup({ key: tmKey, fetchImpl, spacingMs: tmSpacingMs }) : null;
   const entries = config || await loadConfig(db, log);
-  const summary = {};
+  const stopAt = startedAt + readBudgetMs;
+
+  const jobs = [];
   for (const { region, rooms, sources, fromCode } of entries) {
-    const remember = async (source, outcome) => {
+    for (const source of sources) jobs.push({ region, rooms, source, fromCode });
+  }
+  const outcomes = new Array(jobs.length);
+
+  await atMost(atOnce, jobs, async ({ region, rooms, source, fromCode }, i) => {
+    const remember = async (outcome) => {
       if (!keepRuns) return;
       try {
         await recordRun(db, { region, source, rooms, outcome, now, toTimestamp: (d) => Timestamp.fromDate(d), fromCode });
@@ -300,21 +376,22 @@ async function refreshVenueEvents({ db, fetchImpl = fetch, tmKey = "", now = new
         log.warn(`venue reader: ${source.id}: the run was not recorded: ${err.message}`);
       }
     };
-    for (const source of sources) {
-      try {
-        const { records, notes } = await readSource(source, get, now, log, { region, rooms, allowOrigins });
-        await linkActs(db, records, { key: tmKey, fetchImpl, now });
-        const saved = await store(db, source.id, records, now, { isLive: isPublic(region, source) });
-        summary[source.id] = { shows: records.length, linkedActs: records.filter((r) => r.tmAttractionIds.length).length, ...notes, ...saved };
-        await remember(source, { records, notes });
-      } catch (err) {
-        summary[source.id] = { error: err.message };
-        log.error(`venue reader: ${source.id} not read, keeping last read: ${err.message}`);
-        await remember(source, { error: err.message });
-      }
+    try {
+      const { records, notes } = await readSource(source, get, now, log, { region, rooms, allowOrigins, stopAt });
+      await linkActs(db, records, { lookUp, now });
+      const saved = await store(db, source.id, records, now, { isLive: isPublic(region, source) });
+      outcomes[i] = { shows: records.length, linkedActs: records.filter((r) => r.tmAttractionIds.length).length, ...notes, ...saved };
+      await remember({ records, notes });
+    } catch (err) {
+      outcomes[i] = { error: err.message };
+      log.error(`venue reader: ${source.id} not read, keeping last read: ${err.message}`);
+      await remember({ error: err.message });
     }
-  }
-  log.log("venue reader:", JSON.stringify(summary));
+  });
+
+  const summary = {};
+  jobs.forEach(({ source }, i) => { summary[source.id] = outcomes[i]; });
+  log.log("venue reader:", JSON.stringify(summary), `in ${Math.round((Date.now() - startedAt) / 1000)}s`);
   return summary;
 }
 
@@ -330,6 +407,8 @@ module.exports.politeFetcher = politeFetcher;
 module.exports.isDroppedConnection = isDroppedConnection;
 module.exports.failureWords = failureWords;
 module.exports.readSource = readSource;
+module.exports.actLookup = actLookup;
+module.exports.atMost = atMost;
 module.exports.placeShows = placeShows;
 module.exports.clearShows = clearShows;
 module.exports.AGENT = AGENT;
