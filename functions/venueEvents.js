@@ -37,8 +37,12 @@ const RECHECK_MISSES_DAYS = 14;
 const SOURCES_AT_ONCE = 6;
 /** Time a source may spend reading pages: the run's 9-minute limit, less two for storing. */
 const READ_BUDGET_MS = 7 * 60 * 1000;
-/** Time between Ticketmaster lookups, across every source: four a second, under its five. */
-const TM_SPACING_MS = 250;
+/**
+ * Time between Ticketmaster lookups, across every source: one a second. Ticketmaster's default
+ * allowance is two a second per key, and the app's visitors use the same allowance as they
+ * browse, so the reader takes half of it at most.
+ */
+const TM_SPACING_MS = 1000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
