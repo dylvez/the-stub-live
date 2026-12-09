@@ -23,28 +23,7 @@ import { generateEventBriefing } from '@/services/ai/briefings';
 import { getArtistDisplayImage } from '@/utils/artistImage';
 import type { AiEventBriefing } from '@/types';
 import { stripFootnotes } from '@/utils/stripFootnotes';
-
-/**
- * Safely convert a Firebase Timestamp (or its serialized form from router state)
- * to a JS Date. Router state serialization strips Timestamp methods, leaving
- * a plain { seconds, nanoseconds } object.
- */
-function toDate(ts: unknown): Date {
-  if (!ts) return new Date();
-  if (ts instanceof Date) return ts;
-  if (typeof ts === 'object' && ts !== null) {
-    // Firebase Timestamp with toDate method
-    if ('toDate' in ts && typeof (ts as { toDate: () => Date }).toDate === 'function') {
-      return (ts as { toDate: () => Date }).toDate();
-    }
-    // Serialized Timestamp from router state: { seconds: number, nanoseconds: number }
-    if ('seconds' in ts && typeof (ts as { seconds: number }).seconds === 'number') {
-      return new Date((ts as { seconds: number }).seconds * 1000);
-    }
-  }
-  if (typeof ts === 'string' || typeof ts === 'number') return new Date(ts);
-  return new Date();
-}
+import { toEventDate as toDate } from '@/utils/eventDate';
 
 export function EventPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();

@@ -4,6 +4,7 @@ import { loadLiveRegions } from '@/services/api/venueEvents';
 import { canSee } from '@/services/firebase/admin';
 import type { EventData, VenueData } from '@/types';
 import type { FixableShow } from '@/types/admin';
+import { toEventDate } from '@/utils/eventDate';
 import { useAdmin } from './useAdmin';
 
 const MILES_PER_DEGREE = 69;
@@ -41,7 +42,8 @@ export function FixThisListing({ event, venue, title }: { event: EventData; venu
     eventId: event.id,
     title,
     venueName: venue?.name ?? '',
-    start: event.date.toDate(),
+    // Not event.date.toDate(): a show opened from a list has a plain { seconds } date.
+    start: toEventDate(event.date),
     from: event.source === 'venue-site' ? event.sourcePage?.label ?? 'a venue’s website' : 'Ticketmaster',
   };
   return (
