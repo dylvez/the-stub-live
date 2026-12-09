@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-
 import { HelmetProvider } from 'react-helmet-async';
 import { MotionConfig } from 'framer-motion';
 import { AppShell } from '@/components/layout';
+import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { LocationProvider } from '@/contexts/LocationContext';
 import { MyStubsProvider } from '@/features/journal/MyStubsProvider';
@@ -77,6 +78,8 @@ function LoadingSpinner(): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   return (
+    // Last resort, for errors outside a page (sign-in, the top bar, the providers). Pages have their own in AppShell.
+    <ErrorBoundary fullPage>
     <HelmetProvider>
     {/* Animations follow the device's Reduce Motion setting. */}
     <MotionConfig reducedMotion="user">
@@ -139,5 +142,6 @@ export default function App(): React.JSX.Element {
     </AuthProvider>
     </MotionConfig>
     </HelmetProvider>
+    </ErrorBoundary>
   );
 }
